@@ -163,6 +163,22 @@ pub fn open_in_obsidian(path: Option<String>) -> Result<String, String> {
     }
     let cfg = config_path();
     let was_registered = find_vault_id(&cfg, &root).is_some();
+    // Obsidian ne relit pas obsidian.json en cours de route et le réécrit en quittant : si le vault
+    // est nouveau, on ferme Obsidian proprement AVANT d'écrire, puis on le rouvre sur le vault.
+    let mut restarted = false;
+    if !was_registered && running() {
+        if cfg!(target_os = "macos") {
+            let _ = Command::new("osascript").args(["-e", "tell application \"Obsidian\" to quit"]).output();
+        }
+        for _ in 0..40 {
+            if !running() { break; }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+        if running() {
+            return Err("Obsidian est ouvert et ne se ferme pas : quitte-le (⌘Q) puis clique à nouveau.".into());
+        }
+        restarted = true;
+    }
     let id = register_vault(&cfg, &root)?;
     let mut url = format!("obsidian://open?vault={}", id);
     if let Some(p) = path {
@@ -170,12 +186,14 @@ pub fn open_in_obsidian(path: Option<String>) -> Result<String, String> {
         let rel = p.trim_end_matches(".md");
         url.push_str(&format!("&file={}", enc(rel)));
     }
-    let was_running = running();
+    if restarted {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
     open_url(&url)?;
-    Ok(match (was_registered, was_running) {
+    Ok(match (was_registered, restarted) {
         (true, _) => "Ouverture dans Obsidian…".into(),
         (false, false) => "Vault ajouté à Obsidian, ouverture…".into(),
-        (false, true) => "Vault ajouté à Obsidian. Obsidian était déjà ouvert : quitte-le complètement (⌘Q) puis clique à nouveau pour qu'il le prenne en compte.".into(),
+        (false, true) => "Vault ajouté : Obsidian a été redémarré pour le prendre en compte.".into(),
     })
 }
 

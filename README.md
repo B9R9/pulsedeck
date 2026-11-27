@@ -25,7 +25,7 @@ les étapes, les pulses, l'agent actif, les fichiers qu'il lit ou modifie et les
 - **Trouver un projet dans le Finder** : 📁 dans le sélecteur de projet, à l'onboarding ou dans la fiche projet. Le dossier est analysé (nom, préfixe, branche git, stack, README, CLAUDE.md, workflows /wf, docs/runs) et la fiche se remplit seule.
 - **+ CYCLE / + PULSE / + FIX** créent des éléments sans parent (groupes « … · sans parent »). La hiérarchie est facultative ; ▲ range un élément sous un cycle.
 - **Fix** (type `bug`) : cause connue → `/wf-fix`, inconnue → `/wf-debug` (lecture seule). Pour le renommer : `TYPE_LABELS.bug` dans `src/lib/types.ts`.
-- **Obsidian** : le vault doit être enregistré dans Obsidian (`obsidian.json`), sinon le lien `obsidian://` échoue. PulseDeck l'enregistre automatiquement ; si Obsidian tournait, quitte-le (⌘Q) puis relance. ⚙ Réglages affiche un diagnostic et permet de changer le dossier du vault (`~/.pulsedeck.json`).
+- **Obsidian** : le vault doit être enregistré dans Obsidian (`obsidian.json`), sinon le lien `obsidian://` échoue. PulseDeck l'enregistre automatiquement ; si Obsidian tourne, PulseDeck le ferme et le rouvre tout seul. ⚙ Réglages affiche un diagnostic et permet de changer le dossier du vault (`~/.pulsedeck.json`).
 
 ## Workflows /wf et suivi des agents
 
