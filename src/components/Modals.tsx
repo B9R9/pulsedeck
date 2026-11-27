@@ -1,0 +1,335 @@
+import { useState, type ReactNode } from "react";
+import { api } from "../lib/api";
+import type { CycleProposal, PulseProposal } from "../lib/ai";
+import { useStore } from "../lib/store";
+import type { LinkType, PermissionMode, Project, RunMode, Status, Ticket } from "../lib/types";
+import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
+import { addLink, deleteTicket, saveProject, saveSettings, saveTicket, slugify } from "../lib/vault";
+
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`modal ${wide ? "wide" : ""}`}>
+        <div className="modal-head">
+          <h2>{title}</h2>
+          <button className="ghost" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+export function ProjectModal({ initial, onClose }: { initial?: Project; onClose: () => void }) {
+  const { projects, reloadProjects, selectProject, setError } = useStore();
+  const [p, setP] = useState<Project>(
+    initial ?? { slug: "", name: "", prefix: "", repo: "", mode: "human", permissionMode: "acceptEdits", body: "" },
+  );
+  const set = (k: Partial<Project>) => setP((cur) => ({ ...cur, ...k }));
+  const save = async () => {
+    if (!p.name.trim()) return;
+    let slug = p.slug || slugify(p.name);
+    if (!initial) {
+      let n = 2;
+      const base = slug;
+      while (projects.some((x) => x.slug === slug)) slug = `${base}-${n++}`;
+    }
+    const prefix = (p.prefix.trim() || p.name.replace(/[^A-Za-z]/g, "").slice(0, 3) || "PD").toUpperCase();
+    try {
+      await saveProject({ ...p, slug, prefix });
+      await reloadProjects();
+      selectProject(slug);
+      onClose();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+  return (
+    <Modal title={initial ? "Modifier le projet" : "Nouveau projet"} onClose={onClose}>
+      <label>
+        Nom
+        <input autoFocus value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder="Mon projet" />
+      </label>
+      <div className="row">
+        <label>
+          Préfixe des tickets
+          <input
+            value={p.prefix}
+            onChange={(e) => set({ prefix: e.target.value.toUpperCase() })}
+            placeholder="ex. AFT"
+            disabled={!!initial}
+          />
+        </label>
+        <label>
+          Mode d'exécution
+          <select value={p.mode} onChange={(e) => set({ mode: e.target.value as RunMode })}>
+            <option value="human">Humain : je valide avant la pulse suivante</option>
+            <option value="auto">Auto : les pulses s'enchaînent</option>
+          </select>
+        </label>
+      </div>
+      <label>
+        Dossier du code (où Claude Code travaille)
+        <input value={p.repo} onChange={(e) => set({ repo: e.target.value })} placeholder="/Users/baptiste/mon-projet (facultatif)" />
+      </label>
+      <label>
+        Permissions de Claude Code dans les sessions lancées par PulseDeck
+        <select value={p.permissionMode} onChange={(e) => set({ permissionMode: e.target.value as PermissionMode })}>
+          <option value="acceptEdits">Accepte les modifications de fichiers (recommandé)</option>
+          <option value="default">Par défaut (les actions non autorisées échouent)</option>
+          <option value="plan">Plan uniquement (aucune modification)</option>
+          <option value="bypassPermissions">Tout autoriser (commandes comprises)</option>
+        </select>
+      </label>
+      <label>
+        Contexte du projet (injecté dans chaque session, Markdown, [[liens]] vers le cerveau)
+        <textarea rows={6} value={p.body} onChange={(e) => set({ body: e.target.value })} />
+      </label>
+      <div className="actions">
+        <button onClick={onClose}>Annuler</button>
+        <button className="primary" onClick={save} disabled={!p.name.trim()}>
+          Enregistrer
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () => void }) {
+  const { tickets, reloadTickets, setError } = useStore();
+  const [t, setT] = useState<Ticket>({ ...ticket, links: { ...ticket.links } });
+  const [linkType, setLinkType] = useState<LinkType>("depends_on");
+  const [linkTarget, setLinkTarget] = useState("");
+  const set = (k: Partial<Ticket>) => setT((cur) => ({ ...cur, ...k }));
+  const others = tickets.filter((x) => x.id !== t.id);
+
+  const save = async () => {
+    try {
+      await saveTicket(t);
+      await reloadTickets();
+      onClose();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+  const [confirmDel, setConfirmDel] = useState(false);
+  const kids = tickets.filter((x) => x.parent === t.id);
+  const remove = async () => {
+    if (!confirmDel) return setConfirmDel(true);
+    await deleteTicket(t);
+    await reloadTickets();
+    onClose();
+  };
+
+  return (
+    <Modal title={`${TYPE_LABELS[t.type]} ${t.id}`} onClose={onClose} wide>
+      <div className="row">
+        <label className="grow">
+          Titre
+          <input value={t.title} onChange={(e) => set({ title: e.target.value })} />
+        </label>
+        <label>
+          Statut
+          <select value={t.status} onChange={(e) => set({ status: e.target.value as Status })}>
+            {(Object.keys(STATUS_LABELS) as Status[]).map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label>
+        Description (Markdown — un [[lien]] vers une note du cerveau l'ajoute au contexte de la session)
+        <textarea rows={12} value={t.body} onChange={(e) => set({ body: e.target.value })} />
+      </label>
+      <div className="links">
+        <div className="label">Liens</div>
+        {LINK_TYPES.flatMap((lt) =>
+          (t.links[lt] ?? []).map((id) => (
+            <span key={lt + id} className="chip">
+              {LINK_LABELS[lt]} {id}
+              <button
+                className="ghost"
+                onClick={() => set({ links: { ...t.links, [lt]: (t.links[lt] ?? []).filter((x) => x !== id) } })}
+              >
+                ✕
+              </button>
+            </span>
+          )),
+        )}
+        <div className="row">
+          <select value={linkType} onChange={(e) => setLinkType(e.target.value as LinkType)}>
+            {LINK_TYPES.map((lt) => (
+              <option key={lt} value={lt}>
+                {LINK_LABELS[lt]}
+              </option>
+            ))}
+          </select>
+          <select value={linkTarget} onChange={(e) => setLinkTarget(e.target.value)}>
+            <option value="">— ticket —</option>
+            {others.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.id} · {o.title}
+              </option>
+            ))}
+          </select>
+          <button
+            disabled={!linkTarget}
+            onClick={() => {
+              const copy = { ...t, links: { ...t.links } };
+              addLink(copy, linkType, linkTarget);
+              setT(copy);
+              setLinkTarget("");
+            }}
+          >
+            Ajouter
+          </button>
+        </div>
+      </div>
+      <div className="actions">
+        <button className="danger" onClick={remove}>
+          {confirmDel ? (kids.length ? `Confirmer (${kids.length} enfant(s) orphelin(s))` : "Confirmer la suppression") : "Supprimer"}
+        </button>
+        <button onClick={() => api.openInObsidian(t.path)}>Ouvrir dans Obsidian</button>
+        <span className="spacer" />
+        <button onClick={onClose}>Annuler</button>
+        <button className="primary" onClick={save}>
+          Enregistrer
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+/** Aperçu des propositions de l'IA : on coche ce qu'on garde avant création. */
+export function ProposalModal({
+  title,
+  cycles,
+  pulses,
+  onAccept,
+  onClose,
+}: {
+  title: string;
+  cycles?: CycleProposal[];
+  pulses?: PulseProposal[];
+  onAccept: (cycles: CycleProposal[], pulses: PulseProposal[]) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [cs, setCs] = useState(() => (cycles ?? []).map((c) => ({ ...c, on: true, pulses: c.pulses.map((p) => ({ ...p, on: true })) })));
+  const [ps, setPs] = useState(() => (pulses ?? []).map((p) => ({ ...p, on: true })));
+  const [busy, setBusy] = useState(false);
+  const accept = async () => {
+    setBusy(true);
+    await onAccept(
+      cs.filter((c) => c.on).map((c) => ({ ...c, pulses: c.pulses.filter((p) => p.on) })),
+      ps.filter((p) => p.on),
+    );
+    setBusy(false);
+    onClose();
+  };
+  return (
+    <Modal title={title} onClose={onClose} wide>
+      <div className="proposal">
+        {cs.map((c, i) => (
+          <div key={i} className="prop-cycle">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={c.on}
+                onChange={(e) => setCs(cs.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))}
+              />
+              <strong>{c.title}</strong>
+            </label>
+            <div className="muted pre">{c.description}</div>
+            {c.pulses.map((p, k) => (
+              <label key={k} className="check prop-pulse">
+                <input
+                  type="checkbox"
+                  checked={p.on && c.on}
+                  disabled={!c.on}
+                  onChange={(e) =>
+                    setCs(
+                      cs.map((x, j) =>
+                        j === i ? { ...x, pulses: x.pulses.map((y, l) => (l === k ? { ...y, on: e.target.checked } : y)) } : x,
+                      ),
+                    )
+                  }
+                />
+                <span>
+                  {p.title}
+                  <span className="muted pre"> — {p.description}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        ))}
+        {ps.map((p, k) => (
+          <label key={k} className="check prop-pulse">
+            <input
+              type="checkbox"
+              checked={p.on}
+              onChange={(e) => setPs(ps.map((y, l) => (l === k ? { ...y, on: e.target.checked } : y)))}
+            />
+            <span>
+              {p.title}
+              <span className="muted pre"> — {p.description}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <div className="actions">
+        <button onClick={onClose}>Annuler</button>
+        <button className="primary" onClick={accept} disabled={busy}>
+          Créer la sélection
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+export function SettingsModal({ onClose }: { onClose: () => void }) {
+  const { settings, setSettings, vaultRoot } = useStore();
+  const [claudePath, setClaudePath] = useState(settings.claudePath);
+  return (
+    <Modal title="Réglages" onClose={onClose}>
+      <label>
+        Vault (cerveau Obsidian)
+        <input value={vaultRoot} disabled />
+      </label>
+      <p className="muted">Pour utiliser un autre dossier, lance l'app avec la variable PULSEDECK_VAULT.</p>
+      <label>
+        Commande Claude Code
+        <input value={claudePath} onChange={(e) => setClaudePath(e.target.value)} placeholder="claude" />
+      </label>
+      <p className="muted">
+        « claude » suffit si la commande marche dans ton terminal. Sinon, mets le chemin complet (résultat de{" "}
+        <code>which claude</code>).
+      </p>
+      <div className="actions">
+        <button onClick={onClose}>Annuler</button>
+        <button
+          className="primary"
+          onClick={async () => {
+            const s = { ...settings, claudePath: claudePath.trim() || "claude" };
+            await saveSettings(s);
+            setSettings(s);
+            onClose();
+          }}
+        >
+          Enregistrer
+        </button>
+      </div>
+    </Modal>
+  );
+}

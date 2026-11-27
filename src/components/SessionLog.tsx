@@ -1,0 +1,91 @@
+import { useEffect, useRef } from "react";
+
+/** Affiche lisiblement le flux stream-json d'une session Claude Code. */
+export function SessionLog({ lines }: { lines: string[] }) {
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [lines.length]);
+  return (
+    <div className="log">
+      {lines.map((l, i) => (
+        <Line key={i} raw={l} />
+      ))}
+      <div ref={end} />
+    </div>
+  );
+}
+
+function short(v: unknown, n = 160) {
+  const s = typeof v === "string" ? v : JSON.stringify(v);
+  return s.length > n ? s.slice(0, n) + "…" : s;
+}
+
+function toolSummary(name: string, input: any): string {
+  if (!input) return name;
+  const key = input.file_path ?? input.path ?? input.command ?? input.pattern ?? input.url ?? input.description;
+  return key ? `${name} · ${short(key, 120)}` : name;
+}
+
+function Line({ raw }: { raw: string }) {
+  let j: any;
+  try {
+    j = JSON.parse(raw);
+  } catch {
+    return <div className="log-raw">{raw}</div>;
+  }
+  switch (j.type) {
+    case "system":
+      if (j.subtype === "init")
+        return (
+          <div className="log-sys">
+            Session démarrée · modèle {j.model ?? "?"} · {j.cwd ?? ""}
+          </div>
+        );
+      return null;
+    case "assistant": {
+      const parts = (j.message?.content ?? []) as any[];
+      return (
+        <>
+          {parts.map((c, i) =>
+            c.type === "text" ? (
+              <div key={i} className="log-text">
+                {c.text}
+              </div>
+            ) : c.type === "tool_use" ? (
+              <div key={i} className="log-tool">
+                ⚙ {toolSummary(c.name, c.input)}
+              </div>
+            ) : null,
+          )}
+        </>
+      );
+    }
+    case "user": {
+      const parts = (j.message?.content ?? []) as any[];
+      const errs = parts.filter((c) => c.type === "tool_result" && c.is_error);
+      return (
+        <>
+          {errs.map((c, i) => (
+            <div key={i} className="log-err">
+              ✗ {short(Array.isArray(c.content) ? c.content.map((x: any) => x.text).join(" ") : c.content, 240)}
+            </div>
+          ))}
+        </>
+      );
+    }
+    case "result":
+      return (
+        <div className={j.is_error ? "log-result err" : "log-result"}>
+          <strong>{j.is_error ? "Échec" : "Terminé"}</strong>
+          {typeof j.total_cost_usd === "number" && ` · ${j.total_cost_usd.toFixed(2)} $`}
+          {typeof j.num_turns === "number" && ` · ${j.num_turns} tours`}
+          {j.result && <div className="log-text">{j.result}</div>}
+        </div>
+      );
+    case "stderr":
+      return <div className="log-err">{j.text}</div>;
+    default:
+      return null;
+  }
+}

@@ -1,0 +1,84 @@
+# PulseDeck
+
+Gestion locale de **features → cycles → pulses**, pilotée par Claude Code. Générique et multi-projets.
+
+- Un projet = un dossier de code (facultatif) + des tickets.
+- Une **feature** se découpe en **cycles** (étapes ordonnées), chaque cycle en **pulses** (une pulse = une session Claude Code).
+- Chaque ticket est un fichier Markdown dans le vault Obsidian `~/PulseDeck/` (le « cerveau »).
+- ▶ sur une pulse, un cycle ou une feature lance les sessions Claude Code avec le ticket injecté dans le prompt.
+  - **Mode humain** : après chaque pulse, tu valides (ou relances) avant que la suivante parte.
+  - **Mode auto** : les pulses s'enchaînent seules ; arrêt au premier échec.
+- ✨ demande à Claude (qui lit le code du projet) de proposer des cycles et des pulses ; tu coches ce que tu gardes.
+- ⌨ ouvre une session Claude Code **interactive** dans Terminal avec le même ticket.
+
+## Prérequis (une seule fois, sur le Mac)
+
+```bash
+xcode-select --install                                           # outils de compilation Apple
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh   # Rust
+brew install node                                                # Node 20+ (ou via nvm)
+```
+
+Claude Code doit marcher dans ton terminal (`claude --version`). PulseDeck utilise ton abonnement via la commande `claude`, aucune clé API.
+
+## Lancer
+
+```bash
+cd /Users/baptiste/pulsesdeck
+npm install
+npm run app        # mode développement (la 1re compilation Rust prend quelques minutes)
+```
+
+Pour une vraie app à mettre dans Applications :
+
+```bash
+npm run bundle     # produit src-tauri/target/release/bundle/macos/PulseDeck.app
+```
+
+## Le vault (cerveau)
+
+Créé au premier lancement dans `~/PulseDeck/` (autre dossier : variable `PULSEDECK_VAULT`). Ouvre-le dans Obsidian
+(« Open folder as vault », ou bouton 🧠 dans l'app).
+
+```
+~/PulseDeck/
+  projects/<projet>/project.md          réglages + contexte du projet
+  projects/<projet>/features/AFT-1.md
+  projects/<projet>/cycles/AFT-2.md
+  projects/<projet>/pulses/AFT-3.md
+  brain/                                tes notes ; un [[lien]] vers une note depuis un ticket l'injecte dans la session
+  brain/journal/                        compte rendu automatique de chaque session
+```
+
+Format d'un ticket :
+
+```markdown
+---
+id: AFT-3
+type: pulse
+title: Créer le modèle d'inventaire
+status: todo            # todo | running | review | done | failed
+parent: "[[AFT-2]]"
+order: 1
+depends_on: ["[[AFT-9]]"]   # aussi : blocks, related, duplicate
+---
+
+Description, critères d'acceptation, [[note-du-cerveau]]…
+```
+
+Tu peux éditer ces fichiers à la main ou dans Obsidian : l'app relit le disque.
+
+## Permissions des sessions
+
+Les sessions lancées avec ▶ tournent sans terminal (`claude -p`), donc personne ne peut répondre à une demande de
+permission. Le mode est réglé par projet (✎ Projet) : « accepte les modifications » par défaut ; « tout autoriser »
+laisse aussi Claude lancer des commandes (tests, build). Pour une session où tu veux garder la main, utilise ⌨.
+
+## Architecture
+
+- `src-tauri/src/lib.rs` : accès au vault, lancement de `claude -p --output-format stream-json`, diffusion du flux aux fenêtres.
+- `src/lib/vault.ts` : modèle de données Markdown + frontmatter.
+- `src/lib/store.tsx` : état de l'app et moteur d'exécution (file de pulses, modes auto / humain, journal).
+- `src/lib/prompt.ts` : construction du prompt injecté (projet, feature, cycle, pulse, liens, notes du cerveau).
+- `src/lib/ai.ts` : propositions de cycles / pulses.
+- `src/components/` : tableau, modales, sessions (panneau latéral + fenêtre séparée).

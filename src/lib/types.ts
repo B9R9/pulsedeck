@@ -1,0 +1,74 @@
+export type TicketType = "feature" | "cycle" | "pulse";
+export type Status = "todo" | "running" | "review" | "done" | "failed";
+export type RunMode = "auto" | "human";
+export type PermissionMode = "default" | "acceptEdits" | "plan" | "bypassPermissions";
+
+export const LINK_TYPES = ["blocks", "depends_on", "related", "duplicate"] as const;
+export type LinkType = (typeof LINK_TYPES)[number];
+
+export const LINK_LABELS: Record<LinkType, string> = {
+  blocks: "bloque",
+  depends_on: "dépend de",
+  related: "lié à",
+  duplicate: "doublon de",
+};
+
+export const STATUS_LABELS: Record<Status, string> = {
+  todo: "À faire",
+  running: "En cours",
+  review: "À valider",
+  done: "Terminé",
+  failed: "Échec",
+};
+
+export const TYPE_LABELS: Record<TicketType, string> = {
+  feature: "Feature",
+  cycle: "Cycle",
+  pulse: "Pulse",
+};
+
+export interface Project {
+  slug: string;
+  name: string;
+  prefix: string;
+  /** Dossier du code sur lequel Claude Code travaille (facultatif). */
+  repo: string;
+  mode: RunMode;
+  permissionMode: PermissionMode;
+  body: string;
+}
+
+export interface Ticket {
+  id: string;
+  project: string;
+  type: TicketType;
+  title: string;
+  status: Status;
+  parent: string | null;
+  order: number;
+  links: Partial<Record<LinkType, string[]>>;
+  created: string;
+  body: string;
+  /** Chemin relatif au vault. */
+  path: string;
+}
+
+export interface Settings {
+  claudePath: string;
+}
+
+export interface SessionMeta {
+  sessionId: string;
+  ticketId: string;
+  project: string;
+  title: string;
+  cwd: string;
+  startedAt: number;
+}
+
+export interface SessionRecord {
+  meta: SessionMeta;
+  lines: string[];
+  running: boolean;
+  exitCode: number | null;
+}

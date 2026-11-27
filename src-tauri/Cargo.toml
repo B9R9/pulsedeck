@@ -1,0 +1,17 @@
+[package]
+name = "pulsedeck"
+version = "0.1.0"
+description = "PulseDeck : gestion locale de features, cycles et pulses pilotées par Claude Code"
+edition = "2021"
+
+[lib]
+name = "pulsedeck_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
