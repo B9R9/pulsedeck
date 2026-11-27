@@ -50,6 +50,8 @@ export interface Project {
   workflow: string;
   /** Carnet de suivi rempli par les agents (chemin absolu ou relatif au dossier du code). Vide = détection automatique. */
   notebook: string;
+  /** Fichier CSV de synchronisation des tickets (chemin absolu ou relatif au dossier du code). Vide = détection automatique. */
+  ticketsCsv: string;
   body: string;
 }
 
@@ -64,14 +66,20 @@ export interface Ticket {
   links: Partial<Record<LinkType, string[]>>;
   /** Bug uniquement : cause connue ou non (choisit le workflow). */
   cause?: BugCause;
+  /** Workflow imposé à ce ticket (ex. « wf-cycle »), prioritaire sur celui du projet. Vide = automatique. */
+  workflow?: string;
   created: string;
   body: string;
   /** Chemin relatif au vault. */
   path: string;
 }
 
+export type AiEngine = "claude" | "agy";
+
 export interface Settings {
+  engine: AiEngine;
   claudePath: string;
+  agyPath: string;
 }
 
 export interface SessionMeta {

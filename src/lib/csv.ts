@@ -59,7 +59,7 @@ export function toCsv(header: string[], rows: Record<string, string>[]): string 
 
 // ---------- colonnes ----------
 
-export const STD_COLS = ["id", "type", "parent", "title", "description", "status", "order", "links", "cause", "created", "updated"] as const;
+export const STD_COLS = ["id", "type", "parent", "title", "description", "status", "order", "links", "cause", "workflow", "created", "updated"] as const;
 
 /** Noms de colonnes acceptés en lecture pour un fichier existant (tout est ramené aux colonnes standard à l'écriture). */
 const ALIASES: Record<string, string[]> = {
@@ -72,6 +72,7 @@ const ALIASES: Record<string, string[]> = {
   order: ["order", "position", "rank"],
   links: ["links", "liens"],
   cause: ["cause"],
+  workflow: ["workflow"],
   created: ["created", "created_at", "date"],
   updated: ["updated", "updated_at"],
 };
@@ -86,6 +87,23 @@ export function normalizeRow(row: Record<string, string>): Record<string, string
       out[std] = row[key];
       used.add(key);
     }
+  }
+  // Colonnes de liens dédiées (blocks, depends_on, related, duplicate) → fusionnées dans `links`.
+  const extraLinks: string[] = [];
+  for (const lt of ["blocks", "depends_on", "related", "duplicate"] as const) {
+    const key = Object.keys(row).find((k) => !used.has(k) && k.toLowerCase().replace(/\s+/g, "_") === lt);
+    if (key !== undefined) {
+      const val = row[key].trim();
+      if (val) {
+        for (const id of val.split(/[;,\n]/).map((x) => x.trim()).filter(Boolean)) {
+          extraLinks.push(`${lt}:${id}`);
+        }
+      }
+      used.add(key);
+    }
+  }
+  if (extraLinks.length) {
+    out.links = [out.links, ...extraLinks].filter(Boolean).join(";");
   }
   for (const [k, v] of Object.entries(row)) if (!used.has(k)) out[k] = v;
   return out;

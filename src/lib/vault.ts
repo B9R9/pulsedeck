@@ -53,7 +53,9 @@ const link = (id: string) => `[[${id}]]`;
 // ---------- réglages ----------
 
 const SETTINGS_PATH = ".pulsedeck/settings.json";
-const DEFAULT_SETTINGS: Settings = { claudePath: "claude" };
+const DEFAULT_SETTINGS: Settings = { engine: "claude", claudePath: "claude", agyPath: "agy" };
+
+export const engineBin = (s: Settings): string => (s.engine === "agy" ? s.agyPath || "agy" : s.claudePath || "claude");
 
 export async function loadSettings(): Promise<Settings> {
   const raw = await api.readText(SETTINGS_PATH);
@@ -98,6 +100,7 @@ export async function loadProjects(): Promise<Project[]> {
       permissionMode: (data.permission_mode as Project["permissionMode"]) ?? "acceptEdits",
       workflow: String(data.workflow ?? "wf-pulse"),
       notebook: String(data.notebook ?? ""),
+      ticketsCsv: String(data.tickets_csv ?? ""),
       body,
     });
   }
@@ -108,7 +111,17 @@ export async function loadProjects(): Promise<Project[]> {
 
 export async function saveProject(p: Project): Promise<void> {
   const content = serializeMd(
-    { type: "project", name: p.name, prefix: p.prefix, repo: p.repo, mode: p.mode, permission_mode: p.permissionMode, workflow: p.workflow, notebook: p.notebook },
+    {
+      type: "project",
+      name: p.name,
+      prefix: p.prefix,
+      repo: p.repo,
+      mode: p.mode,
+      permission_mode: p.permissionMode,
+      workflow: p.workflow,
+      notebook: p.notebook,
+      tickets_csv: p.ticketsCsv,
+    },
     p.body || `# ${p.name}\n\nDescription du projet, conventions, liens vers les notes du [[README|cerveau]].`,
   );
   await api.writeText(`projects/${p.slug}/project.md`, content);
@@ -123,7 +136,7 @@ export function draftFromDetection(d: DetectedProject): { project: Project; summ
   const bits: string[] = [];
   if (d.stack.length) bits.push(`Pile : ${d.stack.join(", ")}.`);
   if (d.isGit) bits.push(`Dépôt git${d.branch ? ` (branche ${d.branch})` : ""}.`);
-  if (d.hasClaudeMd) bits.push("Les conventions du projet sont dans CLAUDE.md, que Claude Code lit seul.");
+  if (d.hasClaudeMd) bits.push("Les conventions du projet sont dans CLAUDE.md, que l'agent lit seul.");
   const body = [d.description, bits.join(" ")].filter(Boolean).join("\n\n");
   const summary = [
     ...d.stack,
@@ -141,8 +154,9 @@ export function draftFromDetection(d: DetectedProject): { project: Project; summ
       repo: d.path,
       mode: "auto",
       permissionMode: "acceptEdits",
-      workflow: d.workflows.includes("wf-pulse") ? "wf-pulse" : "none",
+      workflow: "wf-pulse",
       notebook: "",
+      ticketsCsv: "",
       body,
     },
   };
@@ -172,6 +186,7 @@ function toTicket(project: string, path: string, content: string): Ticket | null
     order: Number(data.order ?? 0),
     links,
     cause: type === "bug" ? (data.cause === "unknown" ? "unknown" : "known") : undefined,
+    workflow: data.workflow ? String(data.workflow) : undefined,
     created: String(data.created ?? ""),
     body,
     path,
@@ -202,6 +217,7 @@ async function saveTicketMd(t: Ticket): Promise<void> {
     order: t.order,
     created: t.created,
     cause: t.type === "bug" ? (t.cause ?? "known") : undefined,
+    workflow: t.workflow || undefined,
     // Pour Obsidian : titre lisible dans la recherche et les [[liens]], filtre par étiquette.
     aliases: [t.title],
     tags: [`pulsedeck/${t.type}`],
@@ -346,14 +362,19 @@ const CSV_READ_MAX = 50_000_000;
 
 const csvRoot = (p: Project) => p.repo.trim().replace(/\/+$/, "");
 
-/** Chemin du CSV du projet : le premier emplacement connu qui existe, sinon l'emplacement par défaut. */
-async function csvPathFor(p: Project): Promise<string | null> {
+/** Chemin du CSV du projet : fichier choisi par l'utilisateur, sinon le premier emplacement connu qui existe, sinon par défaut. */
+export async function csvPathFor(p: Project): Promise<{ path: string | null; autoDetected: boolean }> {
   const root = csvRoot(p);
-  if (!root) return null;
-  for (const c of CSV_CANDIDATES) {
-    if ((await api.readAbs(`${root}/${c}`, 1)) !== null) return `${root}/${c}`;
+  const custom = p.ticketsCsv.trim();
+  if (custom) {
+    if (custom.startsWith("/") || custom.startsWith("~")) return { path: custom, autoDetected: false };
+    return { path: root ? `${root}/${custom.replace(/^\/+/, "")}` : null, autoDetected: false };
   }
-  return `${root}/${CSV_CANDIDATES[0]}`;
+  if (!root) return { path: null, autoDetected: false };
+  for (const c of CSV_CANDIDATES) {
+    if ((await api.readAbs(`${root}/${c}`, 1)) !== null) return { path: `${root}/${c}`, autoDetected: true };
+  }
+  return { path: `${root}/${CSV_CANDIDATES[0]}`, autoDetected: false };
 }
 
 const lastSeen = new Map<string, string>(); // chemin CSV → dernier contenu lu ou écrit (pour détecter les changements externes)
@@ -365,12 +386,22 @@ const serial = <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
   return next;
 };
 
+const normLinkType = (raw: string): LinkType => {
+  const s = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if ((LINK_TYPES as readonly string[]).includes(s)) return s as LinkType;
+  if (s === "bloque" || s === "block") return "blocks";
+  if (s === "depend" || s === "depends" || s === "dépend_de" || s === "depend_de") return "depends_on";
+  if (s === "doublon" || s === "doublon_de" || s === "dup") return "duplicate";
+  return "related";
+};
+
 const parseLinks = (v: string): Ticket["links"] => {
   const out: Ticket["links"] = {};
-  for (const part of v.split(/[;\n]/).map((x) => x.trim()).filter(Boolean)) {
+  for (const part of v.split(/[;,\n]/).map((x) => x.trim()).filter(Boolean)) {
     const [a, b] = part.includes(":") ? part.split(":", 2) : ["related", part];
-    const lt = (LINK_TYPES as readonly string[]).includes(a.trim()) ? (a.trim() as LinkType) : "related";
-    (out[lt] ??= []).push(b.trim());
+    const lt = normLinkType(a);
+    const target = b.trim();
+    if (target && !(out[lt] ?? []).includes(target)) (out[lt] ??= []).push(target);
   }
   return out;
 };
@@ -389,6 +420,7 @@ function rowToTicket(p: Project, row: Record<string, string>, id: string): Ticke
     order: Number(row.order) || 0,
     links: parseLinks(row.links ?? ""),
     cause: type === "bug" ? (row.cause === "unknown" ? "unknown" : "known") : undefined,
+    workflow: row.workflow?.trim() || undefined,
     created: row.created ?? "",
     body: row.description ?? "",
     path: `projects/${p.slug}/${FOLDER[type]}/${id}.md`,
@@ -407,6 +439,7 @@ function ticketToRow(t: Ticket, base: Record<string, string> = {}): Record<strin
     order: String(t.order),
     links: linksToString(t.links),
     cause: t.type === "bug" ? (t.cause ?? "known") : "",
+    workflow: t.workflow ?? "",
     created: t.created,
     updated: base.updated ?? "",
   };
@@ -453,7 +486,7 @@ async function mirror(t: Ticket): Promise<void> {
 
 export async function loadTickets(slug: string): Promise<Ticket[]> {
   const p = projectIndex.get(slug);
-  const path = p ? await csvPathFor(p) : null;
+  const path = p ? (await csvPathFor(p)).path : null;
   if (!p || !path) return loadTicketsMd(slug);
   return serial(path, async () => {
     const f = await readCsv(path);
@@ -486,7 +519,7 @@ export async function loadTickets(slug: string): Promise<Ticket[]> {
 
 export async function saveTicket(t: Ticket): Promise<void> {
   const p = projectIndex.get(t.project);
-  const path = p ? await csvPathFor(p) : null;
+  const path = p ? (await csvPathFor(p)).path : null;
   if (!p || !path) return saveTicketMd(t);
   await serial(path, async () => {
     const f = await readCsv(path); // relecture : on ne perd pas ce qui a changé hors de l'app
@@ -505,7 +538,7 @@ export async function saveTicket(t: Ticket): Promise<void> {
 
 export async function deleteTicket(t: Ticket): Promise<void> {
   const p = projectIndex.get(t.project);
-  const path = p ? await csvPathFor(p) : null;
+  const path = p ? (await csvPathFor(p)).path : null;
   if (p && path) {
     await serial(path, async () => {
       const f = await readCsv(path);
@@ -524,7 +557,7 @@ export function watchTickets(slug: string, onChange: () => void): () => void {
     if (stop) return;
     try {
       const p = projectIndex.get(slug);
-      const path = p ? await csvPathFor(p) : null;
+      const path = p ? (await csvPathFor(p)).path : null;
       if (path) {
         const text = await api.readAbs(path, CSV_READ_MAX);
         const seen = lastSeen.get(path);

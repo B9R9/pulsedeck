@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { api } from "../lib/api";
 import { useStore } from "../lib/store";
 import type { Project, Ticket, TicketType } from "../lib/types";
-import { childrenOf, draftFromDetection, pulsesUnder, saveProject, slugify } from "../lib/vault";
+import { childrenOf, draftFromDetection, pulsesUnder, saveProject, saveSettings, slugify } from "../lib/vault";
 import { setVoiceEnabled, voiceEnabled } from "../lib/voice";
-import { NewTicketModal, ProjectModal, SettingsModal, TicketModal } from "./Modals";
+import { NewTicketModal, ProjectModal, SettingsModal, TicketModal, TicketsMapModal } from "./Modals";
 import { Graph } from "./Graph";
 import { Reactor, type ReactorState } from "./Reactor";
 import { SessionLog } from "./SessionLog";
 import { useSessions } from "./Sessions";
 import { WorkflowTrack } from "./WorkflowTrack";
+import { WorkflowMap } from "./WorkflowMap";
 import { Tree } from "./Tree";
 import { activeNodes, workflowFor, workflowState } from "../lib/workflow";
 import { TYPE_LABELS } from "../lib/types";
@@ -57,8 +59,9 @@ export function Hud() {
   const [input, setInput] = useState("");
   const [editing, setEditing] = useState<Ticket | null>(null);
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
-  const [modal, setModal] = useState<"project" | "new-project" | "settings" | null>(null);
+  const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "map" | null>(null);
   const [voice, setVoice] = useState(voiceEnabled());
+  const [stageView, setStageView] = useState<"map" | "workflow">("map");
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -153,6 +156,28 @@ export function Hud() {
     }
   };
 
+  const menuHandlerRef = useRef<(id: string) => void>(() => {});
+  menuHandlerRef.current = (id: string) => {
+    if (id === "settings") setModal("settings");
+    else if (id === "new-project") setModal("new-project");
+    else if (id === "open-folder") openFolder();
+    else if (id === "project" && project) setModal("project");
+    else if (id === "check" && project) setModal("check");
+    else if (id === "map" && project) setModal("map");
+    else if (id === "obsidian") s.openInObsidian();
+    else if (id === "sessions") api.openSessionsWindow();
+    else if (id === "toggle-voice") {
+      setVoiceEnabled(!voice);
+      setVoice(!voice);
+    }
+  };
+  useEffect(() => {
+    const unlisten = listen<string>("menu-action", (e) => menuHandlerRef.current(e.payload));
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+
   if (!project) return <Onboarding />;
 
   const cycleIndex = cycle ? cycles.findIndex((c) => c.id === cycle.id) : -1;
@@ -177,6 +202,20 @@ export function Hud() {
         <span className={`status-tag ${state}`}>{status}</span>
         <span className="spacer" />
         <button
+          className={`toggle ${s.settings.engine === "agy" ? "on" : ""}`}
+          title={`Moteur IA : ${s.settings.engine === "agy" ? "Antigravity (agy)" : "Claude Code (claude)"} — cliquer pour basculer`}
+          onClick={() => {
+            const next = { ...s.settings, engine: (s.settings.engine === "agy" ? "claude" : "agy") as "claude" | "agy" };
+            s.setSettings(next);
+            saveSettings(next).catch((e) => s.setError(String(e)));
+          }}
+        >
+          <span className="knob" />
+          <span style={{ display: "inline-block", minWidth: "4.8em", textAlign: "left" }}>
+            {s.settings.engine === "agy" ? "AGY" : "CLAUDE"}
+          </span>
+        </button>
+        <button
           className={`toggle ${project.mode === "auto" ? "on" : ""}`}
           title="Auto : les pulses s'enchaînent. Désactivé : je m'arrête après chaque pulse pour ta validation."
           onClick={async () => {
@@ -198,14 +237,8 @@ export function Hud() {
         >
           {voice ? "◉ VOIX" : "○ VOIX"}
         </button>
-        <button className="icon" title="Ouvrir le cerveau dans Obsidian" onClick={() => s.openInObsidian()}>
-          CERVEAU
-        </button>
-        <button className="icon" title="Fenêtre Sessions (autre écran)" onClick={() => api.openSessionsWindow()}>
-          ⧉
-        </button>
-        <button className="icon" title="Réglages du projet" onClick={() => setModal("project")}>
-          ⚙
+        <button className="icon" title="Carte analytique des tickets (volume par feature, blocages, liens)" onClick={() => setModal("map")}>
+          🗺 CARTE
         </button>
         <span className="clock">{clock}</span>
       </header>
@@ -242,33 +275,66 @@ export function Hud() {
         </div>
 
         <div className="stage-area">
-          {feature && (
-            <Graph
-              feature={feature}
-              tickets={tickets}
-              session={session && tickets.some((t) => t.id === session.meta.ticketId) ? session : undefined}
-              currentId={currentId ?? null}
-              agents={session?.running ? agents : []}
-              onOpen={setEditing}
-            />
-          )}
-          <div className={`core-slot ${feature ? "" : "alone"}`} onClick={() => feature && setEditing(feature)}>
-            <Reactor
-              state={state}
-              progress={pulses.length ? done / pulses.length : 0}
-              label={state === "planning" ? "…" : pulses.length ? `${done}/${pulses.length}` : "◇"}
-              sub={state === "planning" ? "planification" : pulses.length ? "pulses" : undefined}
-            />
+          <div className="stage-switch" role="tablist" aria-label="Vue de la toile">
+            <button
+              role="tab"
+              aria-selected={stageView === "map"}
+              className={stageView === "map" ? "on" : ""}
+              onClick={() => setStageView("map")}
+              title="Carte du cycle et des pulses"
+            >
+              Carte
+            </button>
+            <button
+              role="tab"
+              aria-selected={stageView === "workflow"}
+              className={stageView === "workflow" ? "on" : ""}
+              onClick={() => setStageView("workflow")}
+              title="Carte du workflow et des agents"
+            >
+              Workflow
+            </button>
           </div>
-          {feature && (
-            <div className="legend">
-              <span><i className="lg pulse" /> pulse</span>
-              <span><i className="lg cycle" /> étape</span>
-              <span><i className="lg file" /> fichier lu</span>
-              <span><i className="lg file write" /> fichier modifié</span>
-              <span><i className="lg note" /> note du cerveau</span>
-              <span><i className="lg link" /> lien entre tickets</span>
-            </div>
+
+          {stageView === "map" ? (
+            <>
+              {feature && (
+                <Graph
+                  feature={feature}
+                  tickets={tickets}
+                  session={session && tickets.some((t) => t.id === session.meta.ticketId) ? session : undefined}
+                  currentId={currentId ?? null}
+                  agents={session?.running ? agents : []}
+                  onOpen={setEditing}
+                />
+              )}
+              <div className={`core-slot ${feature ? "" : "alone"}`} onClick={() => feature && setEditing(feature)}>
+                <Reactor
+                  state={state}
+                  progress={pulses.length ? done / pulses.length : 0}
+                  label={state === "planning" ? "…" : pulses.length ? `${done}/${pulses.length}` : "◇"}
+                  sub={state === "planning" ? "planification" : pulses.length ? "pulses" : undefined}
+                />
+              </div>
+              {feature && (
+                <div className="legend">
+                  <span><i className="lg pulse" /> pulse</span>
+                  <span><i className="lg cycle" /> étape</span>
+                  <span><i className="lg file" /> fichier lu</span>
+                  <span><i className="lg file write" /> fichier modifié</span>
+                  <span><i className="lg note" /> note du cerveau</span>
+                  <span><i className="lg link" /> lien entre tickets</span>
+                </div>
+              )}
+            </>
+          ) : (
+            <WorkflowMap
+              wf={wf}
+              notes={lastNote}
+              awaiting={!!run.awaiting}
+              validated={current?.status === "done"}
+              current={current ?? null}
+            />
           )}
         </div>
 
@@ -298,7 +364,7 @@ export function Hud() {
               )}
               {run.current && run.mode === "human" && <span className="faint">Pause prévue après cette pulse.</span>}
               {run.error && current && (
-                <button className="hud-btn" onClick={() => s.launch(current, project.mode)}>
+                <button className="hud-btn" onClick={() => s.openInTerminal(current)}>
                   ↻ RELANCER {current.id}
                 </button>
               )}
@@ -316,7 +382,7 @@ export function Hud() {
               rows={1}
               value={input}
               disabled={!!planning}
-              placeholder={planning ? "Claude prépare le plan…" : "Que construit-on ?  ex. « ajoute un système d'inventaire avec sauvegarde »"}
+              placeholder={planning ? "L'IA prépare le plan…" : "Que construit-on ?  ex. « ajoute un système d'inventaire avec sauvegarde »"}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -346,7 +412,7 @@ export function Hud() {
           session ? (
             <SessionLog lines={session.lines} />
           ) : (
-            <div className="faint">Le flux de Claude Code apparaîtra ici.</div>
+            <div className="faint">Le flux de la session apparaîtra ici.</div>
           )
         ) : (
           <div className="carnet">
@@ -382,7 +448,9 @@ export function Hud() {
         />
       )}
       {editing && <TicketModal ticket={editing} onClose={() => setEditing(null)} />}
-      {modal === "project" && <ProjectModal initial={project} onClose={() => setModal(null)} onSettings={() => setModal("settings")} />}
+      {(modal === "project" || modal === "check") && (
+        <ProjectModal initial={project} autoCheck={modal === "check"} onClose={() => setModal(null)} onSettings={() => setModal("settings")} />
+      )}
       {modal === "new-project" && (
         <ProjectModal
           draft={folderDraft?.project}
@@ -394,6 +462,7 @@ export function Hud() {
         />
       )}
       {modal === "settings" && <SettingsModal onClose={() => setModal(null)} />}
+      {modal === "map" && <TicketsMapModal onClose={() => setModal(null)} onFocusFeature={(id) => s.setFocus(id)} onOpenTicket={setEditing} />}
     </div>
   );
 }
@@ -421,7 +490,7 @@ function Onboarding() {
     const slug = slugify(name);
     const base: Project = draft?.project ?? {
       slug: "", name: "", prefix: (name.replace(/[^A-Za-z]/g, "").slice(0, 3) || "PD").toUpperCase(), repo: "",
-      mode: "auto", permissionMode: "acceptEdits", workflow: "wf-pulse", notebook: "", body: "",
+      mode: "auto", permissionMode: "acceptEdits", workflow: "wf-pulse", notebook: "", ticketsCsv: "", body: "",
     };
     await saveProject({ ...base, slug, name: name.trim(), repo: repo.trim() });
     await s.reloadProjects();

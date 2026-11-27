@@ -8,6 +8,7 @@ import type { Project, RunMode, Settings, Ticket } from "./types";
 import { isLeaf } from "./types";
 import {
   childrenOf,
+  engineBin,
   initVault,
   loadProjects,
   loadSettings,
@@ -116,7 +117,7 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [vaultRoot, setVaultRoot] = useState("");
-  const [settings, setSettings] = useState<Settings>({ claudePath: "claude" });
+  const [settings, setSettings] = useState<Settings>({ engine: "claude", claudePath: "claude", agyPath: "agy" });
   const [projects, setProjects] = useState<Project[]>([]);
   const [slug, setSlug] = useState<string | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -207,7 +208,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         cwd: projectCwd(p),
         prompt,
         permissionMode: p.permissionMode,
-        claudePath: settingsRef.current.claudePath,
+        claudePath: engineBin(settingsRef.current),
+        engine: settingsRef.current.engine,
       });
     },
     [setRun],
@@ -295,6 +297,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     [next, setRun],
   );
+
+  // Session ouverte dans le Terminal (hors exécuteur) : le verdict de la session met à jour le ticket.
+  const finishTerminal = useCallback(async (sessionId: string, code: number | null) => {
+    const rec = (await api.listSessions()).find((x) => x.meta.sessionId === sessionId);
+    if (!rec) return;
+    const lastResult = [...rec.lines].reverse().map((l) => { try { return JSON.parse(l); } catch { return null; } }).find((j) => j?.type === "result");
+    const success = code === 0 && !lastResult?.is_error;
+    const all = await loadTickets(rec.meta.project);
+    const t = all.find((x) => x.id === rec.meta.ticketId);
+    if (!t || t.status === "done") return;
+    t.status = success ? "review" : "failed";
+    await saveTicket(t);
+    for (const x of rollupStatuses(all)) await saveTicket(x);
+    if (slugRef.current === rec.meta.project) setTickets(all);
+  }, []);
 
   const command = useCallback(
     async (c: RunnerCommand) => {
@@ -390,7 +407,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       title: `${ticket.title} (Terminal)`,
       cwd: projectCwd(p),
       prompt,
-      claudePath: settingsRef.current.claudePath,
+      claudePath: engineBin(settingsRef.current),
+      engine: settingsRef.current.engine,
     });
   }, []);
 
@@ -406,7 +424,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       }),
       listen<{ sessionId: string; code: number | null }>("session-exit", (e) => {
-        finishPulse(e.payload.sessionId, e.payload.code).catch((err) => setError(errMsg(err)));
+        const { sessionId, code } = e.payload;
+        const r = runRef.current;
+        const p = r.current?.sessionId === sessionId ? finishPulse(sessionId, code) : finishTerminal(sessionId, code);
+        p.catch((err) => setError(errMsg(err)));
       }),
       listen<RunnerCommand>("runner-command", (e) => {
         command(e.payload).catch((err) => setError(errMsg(err)));
@@ -416,7 +437,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }),
     ];
     return () => un.forEach((p) => p.then((f) => f()));
-  }, [finishPulse, command]);
+  }, [finishPulse, finishTerminal, command]);
 
   const value: Store = {
     ready,

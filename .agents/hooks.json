@@ -1,0 +1,27 @@
+{
+  "pulsedeck": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "[ -n \"$PULSEDECK_SID\" ] && curl -s -m 2 -o /dev/null -X POST -H 'Content-Type: application/json' -H 'Expect:' --data-binary @- \"http://127.0.0.1:$PULSEDECK_PORT/hook/$PULSEDECK_SID\"; echo '{}'",
+            "timeout": 5
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
+    "SessionStart": [
+      {
+        "command": "[ -n \"$PULSEDECK_SID\" ] && curl -s -m 2 -o /dev/null -X POST -H 'Content-Type: application/json' -H 'Expect:' --data-binary @- \"http://127.0.0.1:$PULSEDECK_PORT/hook/$PULSEDECK_SID\"; echo '{}'",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "command": "[ -n \"$PULSEDECK_SID\" ] && curl -s -m 2 -o /dev/null -X POST -H 'Content-Type: application/json' -H 'Expect:' --data-binary @- \"http://127.0.0.1:$PULSEDECK_PORT/hook/$PULSEDECK_SID\"; echo '{}'",
+        "timeout": 5
+      }
+    ]
+  }
+}

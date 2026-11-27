@@ -1,7 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type VaultStatus } from "../lib/api";
+import { verifyProjectConfig, type ConfigCheckItem } from "../lib/configCheck";
 import { suggestTicket, type CycleProposal, type PulseProposal, type TicketSuggestion } from "../lib/ai";
 import { useStore } from "../lib/store";
+import { analyzeTickets, exportTicketMapHtml } from "../lib/ticketMap";
+import { TicketsMapCanvas } from "./TicketsMapCanvas";
 import type { LinkType, PermissionMode, Project, RunMode, Status, Ticket, TicketType } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
 import { WORKFLOW_LABELS } from "../lib/workflow";
@@ -29,6 +32,7 @@ export function ProjectModal({
   initial,
   draft,
   detected,
+  autoCheck,
   onClose,
   onSettings,
 }: {
@@ -36,14 +40,32 @@ export function ProjectModal({
   /** Nouveau projet pré-rempli (dossier déjà choisi dans le Finder). */
   draft?: Project;
   detected?: string[];
+  autoCheck?: boolean;
   onClose: () => void;
   onSettings?: () => void;
 }) {
-  const { projects, reloadProjects, selectProject, setError } = useStore();
+  const { projects, settings, reloadProjects, reloadTickets, selectProject, setError } = useStore();
+  const [tab, setTab] = useState<"general" | "tracking" | "agents" | "diag">(autoCheck ? "diag" : "general");
   const [summary, setSummary] = useState<string[]>(detected ?? []);
+  const [checks, setChecks] = useState<ConfigCheckItem[] | null>(null);
+  const [checking, setChecking] = useState(false);
   const [p, setP] = useState<Project>(
-    initial ?? draft ?? { slug: "", name: "", prefix: "", repo: "", mode: "auto", permissionMode: "acceptEdits", workflow: "wf-pulse", notebook: "", body: "" },
+    initial ?? draft ?? { slug: "", name: "", prefix: "", repo: "", mode: "auto", permissionMode: "acceptEdits", workflow: "wf-pulse", notebook: "", ticketsCsv: "", body: "" },
   );
+  const runCheck = async () => {
+    setTab("diag");
+    setChecking(true);
+    try {
+      setChecks(await verifyProjectConfig(p, settings));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setChecking(false);
+    }
+  };
+  useEffect(() => {
+    if (autoCheck) runCheck();
+  }, []);
   // Choisit un dossier dans le Finder ; un nouveau projet est pré-rempli, un projet existant ne change que de dossier.
   const pick = async () => {
     try {
@@ -52,6 +74,24 @@ export function ProjectModal({
       const d = draftFromDetection(await api.detectProject(dir));
       setSummary(d.summary);
       setP((cur) => (initial ? { ...cur, repo: d.project.repo } : { ...d.project, mode: cur.mode, permissionMode: cur.permissionMode }));
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+  const pickCsv = async () => {
+    try {
+      const start = p.ticketsCsv.trim()
+        ? p.ticketsCsv.startsWith("/") || p.ticketsCsv.startsWith("~")
+          ? p.ticketsCsv
+          : p.repo
+            ? `${p.repo.replace(/\/+$/, "")}/${p.ticketsCsv}`
+            : undefined
+        : p.repo || undefined;
+      const file = await api.pickFile("Choisis le fichier CSV des tickets", start);
+      if (!file) return;
+      const repoClean = p.repo.trim().replace(/\/+$/, "");
+      const rel = repoClean && file.startsWith(`${repoClean}/`) ? file.slice(repoClean.length + 1) : file;
+      set({ ticketsCsv: rel });
     } catch (e) {
       setError(String(e));
     }
@@ -70,6 +110,7 @@ export function ProjectModal({
       await saveProject({ ...p, slug, prefix });
       await reloadProjects();
       selectProject(slug);
+      await reloadTickets();
       onClose();
     } catch (e) {
       setError(String(e));
@@ -77,79 +118,150 @@ export function ProjectModal({
   };
   return (
     <Modal title={initial ? "Modifier le projet" : "Nouveau projet"} onClose={onClose}>
-      <label>
-        Nom
-        <input autoFocus value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder="Mon projet" />
-      </label>
-      <div className="row">
-        <label>
-          Préfixe des tickets
-          <input
-            value={p.prefix}
-            onChange={(e) => set({ prefix: e.target.value.toUpperCase() })}
-            placeholder="ex. AFT"
-            disabled={!!initial}
-          />
-        </label>
-        <label>
-          Mode d'exécution
-          <select value={p.mode} onChange={(e) => set({ mode: e.target.value as RunMode })}>
-            <option value="auto">Auto : les pulses s'enchaînent</option>
-            <option value="human">Pause : je valide après chaque pulse</option>
-          </select>
-        </label>
+      <div className="modal-tabs" role="tablist" aria-label="Thèmes des réglages du projet">
+        <button type="button" role="tab" aria-selected={tab === "general"} className={tab === "general" ? "on" : ""} onClick={() => setTab("general")}>
+          Projet
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "tracking"} className={tab === "tracking" ? "on" : ""} onClick={() => setTab("tracking")}>
+          Suivi & Carnet
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "agents"} className={tab === "agents" ? "on" : ""} onClick={() => setTab("agents")}>
+          Agents & Workflow
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "diag"} className={tab === "diag" ? "on" : ""} onClick={() => setTab("diag")}>
+          Diagnostic
+        </button>
       </div>
-      <label>
-        Dossier du code (où Claude Code travaille)
-        <div className="row">
-          <input value={p.repo} onChange={(e) => set({ repo: e.target.value })} placeholder="/Users/baptiste/mon-projet (facultatif)" />
-          <button type="button" className="primary pick" onClick={pick}>
-            📁 Choisir dans le Finder…
-          </button>
-        </div>
-      </label>
-      {summary.length > 0 && (
-        <div className="detected">
-          Détecté : {summary.map((x) => (
-            <span key={x} className="chip">{x}</span>
-          ))}
-        </div>
+
+      {tab === "general" && (
+        <>
+          <div className="row">
+            <label>
+              Nom
+              <input autoFocus value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder="Mon projet" />
+            </label>
+            <label style={{ flex: "0 0 140px" }}>
+              Préfixe des tickets
+              <input
+                value={p.prefix}
+                onChange={(e) => set({ prefix: e.target.value.toUpperCase() })}
+                placeholder="ex. AFT"
+                disabled={!!initial}
+              />
+            </label>
+          </div>
+          <label>
+            Dossier du code (où l'agent travaille)
+            <div className="row">
+              <input value={p.repo} onChange={(e) => set({ repo: e.target.value })} placeholder="/Users/baptiste/mon-projet (facultatif)" />
+              <button type="button" className="primary pick" onClick={pick}>
+                📁 Choisir dans le Finder…
+              </button>
+            </div>
+          </label>
+          {summary.length > 0 && (
+            <div className="detected">
+              Détecté : {summary.map((x) => (
+                <span key={x} className="chip">{x}</span>
+              ))}
+            </div>
+          )}
+          <label>
+            Contexte du projet (injecté dans chaque session, Markdown, [[liens]] vers le cerveau)
+            <textarea rows={6} value={p.body} onChange={(e) => set({ body: e.target.value })} />
+          </label>
+        </>
       )}
-      <label>
-        Permissions de Claude Code dans les sessions lancées par PulseDeck
-        <select value={p.permissionMode} onChange={(e) => set({ permissionMode: e.target.value as PermissionMode })}>
-          <option value="acceptEdits">Accepte les modifications de fichiers (recommandé)</option>
-          <option value="default">Par défaut (les actions non autorisées échouent)</option>
-          <option value="plan">Plan uniquement (aucune modification)</option>
-          <option value="bypassPermissions">Tout autoriser (commandes comprises)</option>
-        </select>
-      </label>
-      <div className="row">
-        <label>
-          Workflow Claude Code pour chaque pulse
-          <select value={p.workflow} onChange={(e) => set({ workflow: e.target.value })}>
-            {Object.entries(WORKFLOW_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Carnet de suivi des agents
-          <input
-            value={p.notebook}
-            onChange={(e) => set({ notebook: e.target.value })}
-            placeholder="docs/runs/run-AAAAMMJJ-HHMMSS.md"
-          />
-        </label>
-      </div>
-      <label>
-        Contexte du projet (injecté dans chaque session, Markdown, [[liens]] vers le cerveau)
-        <textarea rows={6} value={p.body} onChange={(e) => set({ body: e.target.value })} />
-      </label>
+
+      {tab === "tracking" && (
+        <>
+          <label>
+            Fichier de synchro des tickets (CSV)
+            <div className="row">
+              <input
+                value={p.ticketsCsv}
+                onChange={(e) => set({ ticketsCsv: e.target.value })}
+                placeholder=".pulsesdeck/tickets/tickets.csv (auto si vide)"
+              />
+              <button type="button" onClick={pickCsv}>
+                📄 Choisir…
+              </button>
+            </div>
+          </label>
+          <p className="muted">
+            Source de vérité des tickets dans le dossier du code (versionnable avec Git). Laissez vide pour la détection automatique.
+          </p>
+          <label>
+            Carnet de suivi des agents
+            <input
+              value={p.notebook}
+              onChange={(e) => set({ notebook: e.target.value })}
+              placeholder="docs/runs/run-AAAAMMJJ-HHMMSS.md"
+            />
+          </label>
+          <p className="muted">
+            Motif suivi en direct pendant les sessions. <code>AAAAMMJJ-HHMMSS</code> ou <code>*</code> cible le fichier le plus récent du run.
+          </p>
+        </>
+      )}
+
+      {tab === "agents" && (
+        <>
+          <label>
+            Mode d'exécution
+            <select value={p.mode} onChange={(e) => set({ mode: e.target.value as RunMode })}>
+              <option value="auto">Auto : les pulses s'enchaînent</option>
+              <option value="human">Pause : je valide après chaque pulse</option>
+            </select>
+          </label>
+          <label>
+            Permissions de l'agent dans les sessions lancées par PulseDeck
+            <select value={p.permissionMode} onChange={(e) => set({ permissionMode: e.target.value as PermissionMode })}>
+              <option value="acceptEdits">Accepte les modifications de fichiers (recommandé)</option>
+              <option value="default">Par défaut (les actions non autorisées échouent)</option>
+              <option value="plan">Plan uniquement (aucune modification)</option>
+              <option value="bypassPermissions">Tout autoriser (commandes comprises)</option>
+            </select>
+          </label>
+          <label>
+            Workflow pour chaque pulse
+            <select value={p.workflow} onChange={(e) => set({ workflow: e.target.value })}>
+              {Object.entries(WORKFLOW_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+
+      {tab === "diag" && (
+        <>
+          {checks ? (
+            <div className="diag">
+              {checks.map((c) => {
+                const icon = c.status === "ok" ? "✓" : c.status === "warn" ? "⚠" : "✗";
+                return (
+                  <div key={c.key}>
+                    <span className={c.status}>{icon}</span> <strong>{c.label}</strong> : {c.detail}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="muted">
+              Vérifie l'accès au dossier du code, au carnet de suivi, au fichier CSV des tickets, au vault Obsidian, au moteur IA et au workflow.
+            </p>
+          )}
+        </>
+      )}
+
       <div className="actions">
-        {onSettings && <button onClick={onSettings}>Réglages de Claude Code…</button>}
+        <button type="button" onClick={runCheck} disabled={checking}>
+          {checking ? "Vérification…" : "✓ Vérifier la config"}
+        </button>
+        {onSettings && <button onClick={onSettings}>Réglages du moteur IA…</button>}
         <span className="spacer" />
         <button onClick={onClose}>Annuler</button>
         <button className="primary" onClick={save} disabled={!p.name.trim()}>
@@ -216,6 +328,17 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
         </label>
       )}
       <label>
+        Workflow de ce ticket
+        <select value={t.workflow ?? ""} onChange={(e) => set({ workflow: e.target.value || undefined })}>
+          <option value="">Automatique (projet{t.type === "bug" ? " / bug" : ""})</option>
+          {Object.entries(WORKFLOW_LABELS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
         Description (Markdown — un [[lien]] vers une note du cerveau l'ajoute au contexte de la session)
         <textarea rows={12} value={t.body} onChange={(e) => set({ body: e.target.value })} />
       </label>
@@ -268,7 +391,7 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
           {confirmDel ? (kids.length ? `Confirmer (${kids.length} enfant(s) orphelin(s))` : "Confirmer la suppression") : "Supprimer"}
         </button>
         <button onClick={() => openInObsidian(t.path)}>Ouvrir dans Obsidian</button>
-        <button onClick={() => openInTerminal(t)} title="Session Claude Code interactive, suivie en direct dans PulseDeck">
+        <button onClick={() => openInTerminal(t)} title="Session interactive dans le Terminal, suivie en direct dans PulseDeck">
           ⌨ Terminal
         </button>
         <span className="spacer" />
@@ -373,7 +496,10 @@ export function ProposalModal({
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
   const { settings, setSettings, vaultRoot, openInObsidian, setError } = useStore();
+  const [tab, setTab] = useState<"vault" | "engine">("vault");
+  const [engine, setEngine] = useState(settings.engine);
   const [claudePath, setClaudePath] = useState(settings.claudePath);
+  const [agyPath, setAgyPath] = useState(settings.agyPath);
   const [vault, setVault] = useState(vaultRoot);
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const refresh = () => api.vaultStatus().then(setStatus).catch(() => setStatus(null));
@@ -387,58 +513,103 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   };
   return (
     <Modal title="Réglages" onClose={onClose}>
-      <label>
-        Vault Obsidian (cerveau : tickets, notes, journal)
-        <div className="row">
-          <input value={vault} onChange={(e) => setVault(e.target.value)} />
-          <button type="button" onClick={pickVault}>
-            📁 Choisir…
-          </button>
-        </div>
-      </label>
-      {vault !== vaultRoot && (
-        <div className="actions" style={{ marginTop: 0 }}>
-          <span className="faint">Les tickets déjà créés restent dans l'ancien dossier (rien n'est déplacé).</span>
-          <button
-            className="primary"
-            onClick={async () => {
-              await api.setVault(vault).catch((e) => setError(String(e)));
-              window.location.reload();
-            }}
-          >
-            Utiliser ce vault et recharger
-          </button>
-        </div>
+      <div className="modal-tabs" role="tablist" aria-label="Thèmes des réglages">
+        <button type="button" role="tab" aria-selected={tab === "vault"} className={tab === "vault" ? "on" : ""} onClick={() => setTab("vault")}>
+          Vault Obsidian
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "engine"} className={tab === "engine" ? "on" : ""} onClick={() => setTab("engine")}>
+          Moteur IA
+        </button>
+      </div>
+
+      {tab === "vault" && (
+        <>
+          <label>
+            Vault Obsidian (cerveau : tickets, notes, journal)
+            <div className="row">
+              <input value={vault} onChange={(e) => setVault(e.target.value)} />
+              <button type="button" onClick={pickVault}>
+                📁 Choisir…
+              </button>
+            </div>
+          </label>
+          {vault !== vaultRoot && (
+            <div className="actions" style={{ marginTop: 0 }}>
+              <span className="faint">Les tickets déjà créés restent dans l'ancien dossier (rien n'est déplacé).</span>
+              <button
+                className="primary"
+                onClick={async () => {
+                  await api.setVault(vault).catch((e) => setError(String(e)));
+                  window.location.reload();
+                }}
+              >
+                Utiliser ce vault et recharger
+              </button>
+            </div>
+          )}
+          {status && (
+            <div className="diag">
+              <div>{ok(status.vaultExists)} Dossier du vault : {status.vault} ({status.noteCount} notes Markdown)</div>
+              <div>{ok(status.installed)} Obsidian installé{status.running ? " · ouvert en ce moment" : ""}</div>
+              <div>{ok(status.registered)} Vault connu d'Obsidian{status.registered ? "" : " (sera ajouté automatiquement au premier clic sur « Ouvrir dans Obsidian »)"}</div>
+              <button
+                onClick={async () => {
+                  await openInObsidian();
+                  setTimeout(refresh, 800);
+                }}
+              >
+                🧠 Ouvrir le vault dans Obsidian
+              </button>
+            </div>
+          )}
+        </>
       )}
-      {status && (
-        <div className="diag">
-          <div>{ok(status.vaultExists)} Dossier du vault : {status.vault} ({status.noteCount} notes Markdown)</div>
-          <div>{ok(status.installed)} Obsidian installé{status.running ? " · ouvert en ce moment" : ""}</div>
-          <div>{ok(status.registered)} Vault connu d'Obsidian{status.registered ? "" : " (sera ajouté automatiquement au premier clic sur « Ouvrir dans Obsidian »)"}</div>
-          <button
-            onClick={async () => {
-              await openInObsidian();
-              setTimeout(refresh, 800);
-            }}
-          >
-            🧠 Ouvrir le vault dans Obsidian
-          </button>
-        </div>
+
+      {tab === "engine" && (
+        <>
+          <label>
+            Moteur IA
+            <select value={engine} onChange={(e) => setEngine(e.target.value as "claude" | "agy")}>
+              <option value="claude">Claude Code (claude)</option>
+              <option value="agy">Antigravity (agy)</option>
+            </select>
+          </label>
+          {engine === "agy" ? (
+            <>
+              <label>
+                Commande Antigravity
+                <input value={agyPath} onChange={(e) => setAgyPath(e.target.value)} placeholder="agy" />
+              </label>
+              <p className="muted">
+                « agy » suffit si la commande marche dans ton terminal. Sinon, mets le chemin complet (résultat de{" "}
+                <code>which agy</code>).
+              </p>
+            </>
+          ) : (
+            <>
+              <label>
+                Commande Claude Code
+                <input value={claudePath} onChange={(e) => setClaudePath(e.target.value)} placeholder="claude" />
+              </label>
+              <p className="muted">
+                « claude » suffit si la commande marche dans ton terminal. Sinon, mets le chemin complet (résultat de{" "}
+                <code>which claude</code>).
+              </p>
+            </>
+          )}
+        </>
       )}
-      <label>
-        Commande Claude Code
-        <input value={claudePath} onChange={(e) => setClaudePath(e.target.value)} placeholder="claude" />
-      </label>
-      <p className="muted">
-        « claude » suffit si la commande marche dans ton terminal. Sinon, mets le chemin complet (résultat de{" "}
-        <code>which claude</code>).
-      </p>
       <div className="actions">
         <button onClick={onClose}>Annuler</button>
         <button
           className="primary"
           onClick={async () => {
-            const s = { ...settings, claudePath: claudePath.trim() || "claude" };
+            const s = {
+              ...settings,
+              engine,
+              claudePath: claudePath.trim() || "claude",
+              agyPath: agyPath.trim() || "agy",
+            };
             await saveSettings(s);
             setSettings(s);
             onClose();
@@ -465,7 +636,7 @@ export function NewTicketModal({
   onClose: () => void;
   onCreated: (t: Ticket) => void;
 }) {
-  const { project, tickets, settings, reloadTickets, setError } = useStore();
+  const { project, tickets, settings, reloadTickets, setError, openInTerminal } = useStore();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [parent, setParent] = useState<string>(parentId ?? "");
@@ -495,7 +666,7 @@ export function NewTicketModal({
     }
   };
 
-  const create = async () => {
+  const create = async (andLaunch = false) => {
     if (!title.trim()) return;
     setBusy(true);
     try {
@@ -525,6 +696,7 @@ export function NewTicketModal({
       await reloadTickets();
       onCreated(t);
       onClose();
+      if (andLaunch) await openInTerminal(t);
     } catch (e) {
       setError(String(e));
       setBusy(false);
@@ -617,11 +789,190 @@ export function NewTicketModal({
         <button className="ghost" disabled={busy} onClick={onClose}>
           Annuler
         </button>
-        <button disabled={busy || (!title.trim() && !body.trim())} onClick={suggest} title="Claude relit ton texte, explore le code et complète le ticket">
+        <button disabled={busy || (!title.trim() && !body.trim())} onClick={suggest} title="L'IA relit ton texte, explore le code et complète le ticket">
           {busy ? "…" : "✨ Suggestion IA"}
         </button>
-        <button className="primary" disabled={busy || !title.trim()} onClick={create}>
+        <button disabled={busy || !title.trim()} onClick={() => create(false)}>
           Créer
+        </button>
+        <button
+          className="primary"
+          disabled={busy || !title.trim()}
+          onClick={() => create(true)}
+          title="Créer et lancer dans le Terminal"
+        >
+          ▶ Créer et lancer
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+export function TicketsMapModal({
+  onClose,
+  onFocusFeature,
+  onOpenTicket,
+}: {
+  onClose: () => void;
+  onFocusFeature: (featureId: string) => void;
+  onOpenTicket: (t: Ticket) => void;
+}) {
+  const { project, tickets } = useStore();
+  const [view, setView] = useState<"2d" | "list">("2d");
+  const analysis = useMemo(() => analyzeTickets(tickets), [tickets]);
+  const maxTotal = Math.max(...analysis.featureStats.map((f) => f.total), 1);
+  const topF = analysis.featureStats[0];
+
+  const downloadHtml = () => {
+    const html = exportTicketMapHtml(project?.name ?? "PulseDeck", analysis);
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${project?.slug ?? "tickets"}-map.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <Modal title={`Carte des tickets · ${project?.name ?? ""}`} onClose={onClose} wide>
+      <div className="map-kpis">
+        <div className="map-kpi">
+          <div className="v">{analysis.total}</div>
+          <div className="l">Tickets</div>
+        </div>
+        <div className="map-kpi">
+          <div className="v">{analysis.featureStats.length}</div>
+          <div className="l">Features</div>
+        </div>
+        <div className="map-kpi">
+          <div className="v">{topF ? `${topF.feature.id} (${topF.total})` : "—"}</div>
+          <div className="l">Feature la + chargée</div>
+        </div>
+        <div className="map-kpi">
+          <div className="v">{analysis.blockedCount}</div>
+          <div className="l">Bloqués</div>
+        </div>
+        <div className="map-kpi">
+          <div className="v">{analysis.crossFeatureLinks.length}</div>
+          <div className="l">Liens inter-features</div>
+        </div>
+        <div className="map-kpi">
+          <div className="v">{analysis.brokenLinks.length + analysis.orphans.length}</div>
+          <div className="l">Anomalies</div>
+        </div>
+      </div>
+
+      {view === "2d" ? (
+        <TicketsMapCanvas
+          tickets={tickets}
+          analysis={analysis}
+          onFocusFeature={(id) => {
+            onFocusFeature(id);
+            onClose();
+          }}
+          onOpenTicket={(t) => {
+            onOpenTicket(t);
+            onClose();
+          }}
+        />
+      ) : (
+        <>
+          <div className="map-section">Carte proportionnelle des features (clic sur une feature pour la cibler)</div>
+          <div className="map-treemap">
+            {analysis.featureStats.map((fs) => {
+              const flex = Math.max(1, Math.round((fs.total / maxTotal) * 5));
+              const t = Math.max(fs.total, 1);
+              return (
+                <div key={fs.feature.id} className="map-fcard" style={{ flex: `${flex} 1 210px` }}>
+                  <div
+                    className="map-fhead"
+                    onClick={() => {
+                      onFocusFeature(fs.feature.id);
+                      onClose();
+                    }}
+                  >
+                    <span className="map-fid">{fs.feature.id}</span>
+                    <span className="map-ftitle">{fs.feature.title}</span>
+                    <span className="map-fcount">{fs.total} · {fs.pct}%</span>
+                  </div>
+                  <div className="map-bar">
+                    <i className="s-done" style={{ width: `${(fs.counts.done / t) * 100}%` }} />
+                    <i className="s-running" style={{ width: `${(fs.counts.running / t) * 100}%` }} />
+                    <i className="s-review" style={{ width: `${(fs.counts.review / t) * 100}%` }} />
+                    <i className="s-failed" style={{ width: `${(fs.counts.failed / t) * 100}%` }} />
+                  </div>
+                  <div className="faint" style={{ fontSize: 11 }}>
+                    {fs.cycles} cycles · {fs.leaves} pulses/fix ({fs.bugs} fix)
+                  </div>
+                  <div className="map-pills">
+                    {fs.descendants.slice(0, 18).map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        className={`map-pill ${d.status}`}
+                        title={`${d.id} · ${d.title}`}
+                        onClick={() => {
+                          onOpenTicket(d);
+                          onClose();
+                        }}
+                      >
+                        {d.id}
+                      </button>
+                    ))}
+                    {fs.descendants.length > 18 && <span className="map-pill">+{fs.descendants.length - 18}</span>}
+                  </div>
+                </div>
+              );
+            })}
+            {analysis.featureStats.length === 0 && <div className="faint">Aucune feature détectée dans ce projet.</div>}
+          </div>
+
+          <div className="map-grid2">
+            <div className="map-box">
+              <div className="map-section" style={{ marginTop: 0 }}>Goulots d'étranglement (tickets bloquants)</div>
+              {analysis.topBlockers.length === 0 ? (
+                <div className="faint">Aucun blocage actif.</div>
+              ) : (
+                analysis.topBlockers.map((b) => (
+                  <div key={b.ticket.id} className="map-row" onClick={() => { onOpenTicket(b.ticket); onClose(); }}>
+                    <span className="map-fid">{b.ticket.id}</span>
+                    <span className="map-row-title">{b.ticket.title}</span>
+                    <span className="tree-link-badge lt-blocks">⛔ {b.count}</span>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="map-box">
+              <div className="map-section" style={{ marginTop: 0 }}>Liens inter-features</div>
+              {analysis.crossFeatureLinks.length === 0 ? (
+                <div className="faint">Aucun lien entre features distinctes.</div>
+              ) : (
+                analysis.crossFeatureLinks.slice(0, 12).map((l, i) => (
+                  <div key={i} className="map-row">
+                    <span className="map-fid">{l.from}</span>
+                    <span className={`tree-link-badge lt-${l.type}`}>{LINK_LABELS[l.type]}</span>
+                    <span className="map-fid">{l.to}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      <div className="actions">
+        <button type="button" onClick={() => setView((v) => (v === "2d" ? "list" : "2d"))}>
+          {view === "2d" ? "☰ Vue détaillée / tableaux" : "🗺 Vue carte 2D"}
+        </button>
+        <button type="button" onClick={downloadHtml}>
+          ⬇ Exporter HTML
+        </button>
+        <span className="spacer" />
+        <button className="primary" onClick={onClose}>
+          Fermer
         </button>
       </div>
     </Modal>

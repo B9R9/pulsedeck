@@ -1,7 +1,7 @@
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useStore } from "../lib/store";
-import type { Ticket, TicketType } from "../lib/types";
-import { STATUS_LABELS, TYPE_LABELS, isLeaf } from "../lib/types";
+import type { LinkType, Ticket, TicketType } from "../lib/types";
+import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS, isLeaf } from "../lib/types";
 import { childrenOf, pulsesUnder, saveTicket, sameKind } from "../lib/vault";
 
 /** Types qu'on peut ajouter sous chaque type. La hiérarchie est facultative : tout peut aussi être posé à la racine. */
@@ -23,6 +23,21 @@ export function Tree({ focus, onEdit, onCreate }: { focus: string | null; onEdit
   const toggle = (id: string) => setOpen({ ...open, [id]: !isOpen(id) });
   const ids = new Set(tickets.map((t) => t.id));
   const roots = tickets.filter((t) => !t.parent || !ids.has(t.parent));
+
+  // Liens entrants (pour afficher « bloqué par … » même si seul le bloqueur déclare le lien).
+  const incoming = useMemo(() => {
+    const map = new Map<string, { type: LinkType; from: string }[]>();
+    for (const tk of tickets) {
+      for (const lt of LINK_TYPES) {
+        for (const target of tk.links[lt] ?? []) {
+          const list = map.get(target) ?? [];
+          list.push({ type: lt, from: tk.id });
+          map.set(target, list);
+        }
+      }
+    }
+    return map;
+  }, [tickets]);
 
   const startAdd = (parent: string | null, type: TicketType) => {
     if (parent) setOpen({ ...open, [parent]: true });
@@ -80,7 +95,34 @@ export function Tree({ focus, onEdit, onCreate }: { focus: string | null; onEdit
             <span className="tree-caret" />
           )}
           <span className={`dot ${t.status}`} />
+          <span className="tree-id">{t.id}</span>
           <span className="tree-title">{t.title}</span>
+          {(() => {
+            const outLinks = LINK_TYPES.flatMap((lt) => (t.links[lt] ?? []).map((id) => ({ lt, id })));
+            const inBlocks = (incoming.get(t.id) ?? []).filter((x) => x.type === "blocks");
+            if (!outLinks.length && !inBlocks.length) return null;
+            const tip = [
+              ...outLinks.map((l) => `${LINK_LABELS[l.lt]} ${l.id}`),
+              ...inBlocks.map((b) => `bloqué par ${b.from}`),
+            ].join(" · ");
+            return (
+              <span className="tree-links" title={tip}>
+                {outLinks.slice(0, 2).map((l) => (
+                  <span key={`${l.lt}-${l.id}`} className={`tree-link-badge lt-${l.lt}`}>
+                    {l.lt === "blocks" ? `⛔ ${l.id}` : l.lt === "depends_on" ? `⏳ ${l.id}` : l.lt === "duplicate" ? `≡ ${l.id}` : `🔗 ${l.id}`}
+                  </span>
+                ))}
+                {inBlocks.slice(0, 1).map((b) => (
+                  <span key={`in-${b.from}`} className="tree-link-badge lt-blocked">
+                    🔒 {b.from}
+                  </span>
+                ))}
+                {outLinks.length + inBlocks.length > 3 && (
+                  <span className="tree-link-badge">+{outLinks.length + inBlocks.length - 3}</span>
+                )}
+              </span>
+            );
+          })()}
           {ps.length > 0 && !isLeaf(t) && <span className="tree-count">{done}/{ps.length}</span>}
           <span className="tree-actions" onClick={(e) => e.stopPropagation()}>
             <button title="Monter" disabled={index === 0} onClick={() => move(t, -1)}>↑</button>
@@ -92,7 +134,7 @@ export function Tree({ focus, onEdit, onCreate }: { focus: string | null; onEdit
             ))}
             {canHaveKids && (
               <button
-                title="Découper avec Claude (sans lancer)"
+                title="Découper avec l'IA (sans lancer)"
                 disabled={busy}
                 onClick={() => {
                   setOpen({ ...open, [t.id]: true });
@@ -102,7 +144,7 @@ export function Tree({ focus, onEdit, onCreate }: { focus: string | null; onEdit
                 ✨
               </button>
             )}
-            <button title="Lancer" className="go" disabled={busy} onClick={() => s.launch(t, project.mode)}>
+            <button title="Lancer dans le Terminal" className="go" disabled={busy} onClick={() => s.openInTerminal(t)}>
               ▶
             </button>
           </span>

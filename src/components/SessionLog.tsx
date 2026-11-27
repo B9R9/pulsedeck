@@ -92,7 +92,7 @@ function Line({ raw, showHooks }: { raw: string; showHooks: boolean }) {
         return <div className="log-tool">⚙ {toolSummary(j.tool_name ?? "outil", j.tool_input)}</div>;
       if (ev === "UserPromptSubmit") return <div className="log-text">› {short(j.prompt ?? "", 300)}</div>;
       if (ev === "SubagentStop") return <div className="log-sys">agent terminé</div>;
-      if (ev === "Stop") return <div className="log-sys">— fin du tour, Claude attend dans le Terminal —</div>;
+      if (ev === "Stop") return <div className="log-sys">— fin du tour, l'agent attend dans le Terminal —</div>;
       if (ev === "Notification") return <div className="log-sys">🔔 {short(j.message ?? "", 160)}</div>;
       if (ev === "SessionStart") return <div className="log-sys">Session Terminal connectée à PulseDeck</div>;
       if (ev === "SessionEnd") return <div className="log-sys">Session Terminal fermée</div>;

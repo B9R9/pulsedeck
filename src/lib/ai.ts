@@ -1,6 +1,6 @@
 import { api } from "./api";
 import type { Project, Settings, Ticket } from "./types";
-import { projectCwd } from "./vault";
+import { engineBin, projectCwd } from "./vault";
 
 export interface PulseProposal {
   title: string;
@@ -17,7 +17,7 @@ function extractJson(text: string): unknown {
   const src = fenced ? fenced[1] : text;
   const start = src.search(/[[{]/);
   const end = Math.max(src.lastIndexOf("]"), src.lastIndexOf("}"));
-  if (start < 0 || end < start) throw new Error("Pas de JSON dans la réponse de Claude :\n" + text);
+  if (start < 0 || end < start) throw new Error("Pas de JSON dans la réponse de l'IA :\n" + text);
   return JSON.parse(src.slice(start, end + 1));
 }
 
@@ -36,12 +36,12 @@ Feature ${feature.id} : ${feature.title}
 ${feature.body}
 
 Découpe cette feature en cycles. Un cycle est une ÉTAPE de la feature (pas un sprint) : un lot ordonné de pulses.
-Une pulse est une unité de travail réalisable par une seule session Claude Code (1 à 2 heures), avec un résultat vérifiable.
+Une pulse est une unité de travail réalisable par une seule session IA (1 à 2 heures), avec un résultat vérifiable.
 Prévois en général 2 à 5 cycles et 2 à 6 pulses par cycle. Rédige en français.
 
 Réponds UNIQUEMENT avec un tableau JSON, sans texte autour :
 [{"title": "...", "description": "objectif de l'étape, critère de fin", "pulses": [{"title": "...", "description": "ce qu'il faut faire, fichiers probables, critère d'acceptation"}]}]`;
-  const out = await api.aiAsk(projectCwd(project), prompt, settings.claudePath);
+  const out = await api.aiAsk(projectCwd(project), prompt, engineBin(settings), settings.engine);
   const data = extractJson(out);
   if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
   return data.map((c: any) => ({
@@ -71,9 +71,9 @@ ${cycle.body}
 Pulses déjà prévues dans ce cycle :
 ${existing.map((p) => `- ${p.title}`).join("\n") || "(aucune)"}
 
-Propose les pulses manquantes, dans l'ordre d'exécution. Une pulse = une session Claude Code, résultat vérifiable. En français.
+Propose les pulses manquantes, dans l'ordre d'exécution. Une pulse = une session IA, résultat vérifiable. En français.
 Réponds UNIQUEMENT avec un tableau JSON : [{"title": "...", "description": "..."}]`;
-  const out = await api.aiAsk(projectCwd(project), prompt, settings.claudePath);
+  const out = await api.aiAsk(projectCwd(project), prompt, engineBin(settings), settings.engine);
   const data = extractJson(out);
   if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
   return data.map((p: any) => ({ title: String(p.title ?? "Pulse"), description: String(p.description ?? "") }));
@@ -98,7 +98,7 @@ export async function suggestTicket(
   settings: Settings,
 ): Promise<TicketSuggestion> {
   const known = all.slice(0, 80).map((t) => `- ${t.id} (${t.type}) ${t.title}`).join("\n") || "(aucun)";
-  const kind = { feature: "feature", cycle: "cycle (étape d'une feature)", pulse: "pulse (une session Claude Code)", bug: "fix (correction d'un défaut)" }[type];
+  const kind = { feature: "feature", cycle: "cycle (étape d'une feature)", pulse: "pulse (une session IA)", bug: "fix (correction d'un défaut)" }[type];
   const prompt = `${GROUNDING}
 
 Projet : ${project.name}
@@ -118,12 +118,12 @@ La description est en Markdown avec ces sections : "## Objectif", "## Critères 
 Liens : uniquement des identifiants de la liste ci-dessus, type parmi related, depends_on, blocks, duplicate. Aucun lien si rien n'est pertinent.
 ${type === "bug" ? 'Ajoute "cause": "known" si la cause est identifiée ou plausible, sinon "unknown".\n' : ""}${
     type === "feature"
-      ? 'Ajoute "cycles" : le découpage en cycles (étapes) et pulses ordonnées, 2 à 5 cycles, 2 à 6 pulses par cycle, chaque pulse = une session Claude Code au résultat vérifiable.\n'
+      ? 'Ajoute "cycles" : le découpage en cycles (étapes) et pulses ordonnées, 2 à 5 cycles, 2 à 6 pulses par cycle, chaque pulse = une session IA au résultat vérifiable.\n'
       : ""
   }
 Réponds UNIQUEMENT avec un objet JSON :
 {"title": "titre amélioré, court", "description": "markdown", "links": [{"type": "related", "id": "XXX-1"}], "cause": "known", "cycles": [{"title": "...", "description": "...", "pulses": [{"title": "...", "description": "..."}]}]}`;
-  const out = await api.aiAsk(projectCwd(project), prompt, settings.claudePath);
+  const out = await api.aiAsk(projectCwd(project), prompt, engineBin(settings), settings.engine);
   const d: any = extractJson(out);
   if (!d || Array.isArray(d)) throw new Error("Réponse inattendue : " + out);
   const ids = new Set(all.map((t) => t.id));

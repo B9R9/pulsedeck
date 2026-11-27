@@ -5,41 +5,65 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+fn pick_native(prompt: String, start: Option<String>, folder: bool) -> Result<Option<String>, String> {
+    if cfg!(target_os = "macos") {
+        let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+        let kind = if folder { "folder" } else { "file" };
+        let mut script = format!("choose {kind} with prompt \"{}\"", esc(&prompt));
+        if let Some(s) = start {
+            let expanded = crate::expand_home(&s);
+            let p = Path::new(&expanded);
+            let dir = if p.is_dir() {
+                Some(p.to_path_buf())
+            } else {
+                p.parent().filter(|d| d.is_dir()).map(|d| d.to_path_buf())
+            };
+            if let Some(d) = dir {
+                script.push_str(&format!(" default location POSIX file \"{}\"", esc(&d.to_string_lossy())));
+            }
+        }
+        let out = Command::new("osascript")
+            .arg("-e")
+            .arg(format!("POSIX path of ({script})"))
+            .output()
+            .map_err(|e| format!("osascript indisponible : {e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            if err.contains("-128") || err.to_lowercase().contains("cancel") {
+                return Ok(None);
+            }
+            return Err(format!("Sélecteur : {err}"));
+        }
+        let p = String::from_utf8_lossy(&out.stdout).trim().trim_end_matches('/').to_string();
+        Ok(if p.is_empty() { None } else { Some(p) })
+    } else {
+        let mut args = vec!["--file-selection", "--title", &prompt];
+        if folder {
+            args.push("--directory");
+        }
+        let out = Command::new("zenity")
+            .args(args)
+            .output()
+            .map_err(|_| "Le sélecteur n'est disponible que sur macOS (ou avec zenity).".to_string())?;
+        let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        Ok(if out.status.success() && !p.is_empty() { Some(p) } else { None })
+    }
+}
+
 /// Ouvre le sélecteur de dossier natif (Finder). `None` si l'utilisateur annule.
 #[tauri::command]
 pub async fn pick_folder(prompt: String, start: Option<String>) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        if cfg!(target_os = "macos") {
-            let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
-            let mut script = format!("choose folder with prompt \"{}\"", esc(&prompt));
-            if let Some(s) = start.filter(|s| Path::new(&crate::expand_home(s)).is_dir()) {
-                script.push_str(&format!(" default location POSIX file \"{}\"", esc(&crate::expand_home(&s))));
-            }
-            let out = Command::new("osascript")
-                .arg("-e")
-                .arg(format!("POSIX path of ({script})"))
-                .output()
-                .map_err(|e| format!("osascript indisponible : {e}"))?;
-            if !out.status.success() {
-                let err = String::from_utf8_lossy(&out.stderr);
-                if err.contains("-128") || err.to_lowercase().contains("cancel") {
-                    return Ok(None);
-                }
-                return Err(format!("Sélecteur de dossier : {err}"));
-            }
-            let p = String::from_utf8_lossy(&out.stdout).trim().trim_end_matches('/').to_string();
-            Ok(if p.is_empty() { None } else { Some(p) })
-        } else {
-            let out = Command::new("zenity")
-                .args(["--file-selection", "--directory", "--title", &prompt])
-                .output()
-                .map_err(|_| "Le sélecteur de dossier n'est disponible que sur macOS (ou avec zenity).".to_string())?;
-            let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            Ok(if out.status.success() && !p.is_empty() { Some(p) } else { None })
-        }
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || pick_native(prompt, start, true))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Ouvre le sélecteur de fichier natif (Finder). `None` si l'utilisateur annule.
+#[tauri::command]
+pub async fn pick_file(prompt: String, start: Option<String>) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || pick_native(prompt, start, false))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[derive(Serialize, Default)]

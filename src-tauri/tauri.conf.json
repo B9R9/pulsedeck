@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "PulseDeck",
+  "productName": "PulsesDeck",
   "version": "0.1.0",
   "identifier": "com.baptiste.pulsedeck",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "PulseDeck",
+        "title": "PulsesDeck",
         "width": 1440,
         "height": 900,
         "minWidth": 1000,

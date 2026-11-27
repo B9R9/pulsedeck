@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "app": "tauri dev",
-    "bundle": "tauri build"
+    "bundle": "tauri build",
+    "tickets:map": "node scripts/tickets-map.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.0",

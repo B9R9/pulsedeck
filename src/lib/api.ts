@@ -32,6 +32,21 @@ export interface MdFile {
   content: string;
 }
 
+export interface PathCheck {
+  resolved: string;
+  exists: boolean;
+  isDir: boolean;
+  isFile: boolean;
+  readable: boolean;
+  writable: boolean;
+}
+
+export interface CliCheck {
+  bin: string;
+  found: boolean;
+  resolvedPath: string | null;
+}
+
 export const api = {
   vaultInit: () => invoke<{ root: string }>("vault_init"),
   listMd: (dir: string, recursive = false) => invoke<MdFile[]>("list_md", { dir, recursive }),
@@ -42,11 +57,14 @@ export const api = {
   writeAbs: (path: string, content: string) => invoke<void>("write_abs", { path, content }),
   latestFile: (dir: string, prefix: string, suffix: string) =>
     invoke<[string, number] | null>("latest_file", { dir, prefix, suffix }),
+  checkPath: (path: string) => invoke<PathCheck>("check_path", { path }),
+  checkCli: (binPath: string, defaultBin: string) => invoke<CliCheck>("check_cli", { binPath, defaultBin }),
   trashFile: (path: string) => invoke<void>("trash_file", { path }),
   openInObsidian: (path?: string) => invoke<string>("open_in_obsidian", { path: path ?? null }),
   vaultStatus: () => invoke<VaultStatus>("vault_status"),
   setVault: (path: string) => invoke<void>("set_vault", { path }),
   pickFolder: (prompt: string, start?: string) => invoke<string | null>("pick_folder", { prompt, start: start ?? null }),
+  pickFile: (prompt: string, start?: string) => invoke<string | null>("pick_file", { prompt, start: start ?? null }),
   detectProject: (path: string) => invoke<DetectedProject>("detect_project", { path }),
   startSession: (a: {
     sessionId: string;
@@ -57,11 +75,12 @@ export const api = {
     prompt: string;
     permissionMode: string;
     claudePath: string;
+    engine: string;
   }) => invoke<void>("start_session", a),
   stopSession: (sessionId: string) => invoke<void>("stop_session", { sessionId }),
   listSessions: () => invoke<SessionRecord[]>("list_sessions"),
-  aiAsk: (cwd: string, prompt: string, claudePath: string) =>
-    invoke<string>("ai_ask", { cwd, prompt, claudePath }),
+  aiAsk: (cwd: string, prompt: string, claudePath: string, engine: string) =>
+    invoke<string>("ai_ask", { cwd, prompt, claudePath, engine }),
   openInTerminal: (a: {
     sessionId: string;
     ticketId: string;
@@ -70,6 +89,7 @@ export const api = {
     cwd: string;
     prompt: string;
     claudePath: string;
+    engine: string;
   }) => invoke<void>("open_in_terminal", a),
   openSessionsWindow: () => invoke<void>("open_sessions_window"),
 };

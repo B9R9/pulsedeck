@@ -30,7 +30,7 @@ export function sessionEvents(session: SessionRecord | undefined): SessionEvent[
       /* ligne non JSON */
     }
   }
-  const hasStream = parsed.some((j) => j.type === "assistant" || j.type === "system");
+  const hasStream = parsed.some((j) => j.type === "assistant" || j.type === "system" || j.event === "step_update");
   const out: SessionEvent[] = [];
   const pending = new Map<string, string[]>();
   const keyOf = (j: any) => `${j.tool_name}:${JSON.stringify(j.tool_input ?? {})}`;
@@ -49,6 +49,27 @@ export function sessionEvents(session: SessionRecord | undefined): SessionEvent[
       }
     } else if (j.type === "result") {
       out.push({ kind: "end", isError: !!j.is_error, text: String(j.result ?? "") });
+    } else if (j.event === "step_update") {
+      // Flux Antigravity (agy) : un événement par étape, ACTIVE puis DONE.
+      const u = j.step_update ?? {};
+      if (u.step_type === "agent_response" && u.text_delta) out.push({ kind: "text", text: String(u.text_delta) });
+      else if (u.step_type === "tool" && u.tool_info) {
+        const id = `${u.conversation_id}:${u.step_index}`;
+        const params = u.tool_info.parameters ?? {};
+        if (u.state === "ACTIVE") {
+          const label = String(Object.values(params).find((v) => typeof v === "string" && v.length < 80) ?? "") + " " + JSON.stringify(params).slice(0, 400);
+          // ponytail: noms de paramètres d'agy non documentés, on cherche le nœud dans tout le JSON ; affiner si des faux positifs apparaissent.
+          if (u.tool_name === "invoke_subagent") out.push({ kind: "use", id, name: "Task", input: { subagent_type: label } });
+          else if (u.tool_name === "run_workflow") out.push({ kind: "use", id, name: "Skill", input: { skill: label } });
+          else if (u.tool_name === "run_command") out.push({ kind: "use", id, name: "Bash", input: { command: String(params.CommandLine ?? "") } });
+        } else if (u.state === "DONE") {
+          const o = String(u.tool_info.output ?? "");
+          out.push({ kind: "result", id, isError: /exited with code [1-9]/.test(o), text: o });
+        }
+      }
+    } else if (j.event === "result") {
+      const r = j.result ?? {};
+      out.push({ kind: "end", isError: r.status !== "SUCCESS", text: String(r.response ?? "") });
     } else if (j.type === "hook" && !hasStream) {
       const ev = j.hook_event_name;
       if (ev === "PreToolUse") {
@@ -103,7 +124,8 @@ export const WORKFLOWS: Record<string, string[][]> = {
 };
 
 /** Workflow d'un ticket : un bug suit /wf-fix (cause connue) ou /wf-debug (inconnue), le reste le workflow du projet. */
-export function workflowFor(project: { workflow: string } | null, ticket: { type: string; cause?: string } | undefined): string | null {
+export function workflowFor(project: { workflow: string } | null, ticket: { type: string; cause?: string; workflow?: string } | undefined): string | null {
+  if (ticket?.workflow) return ticket.workflow === "none" ? null : ticket.workflow;
   if (ticket?.type === "bug") return ticket.cause === "unknown" ? "wf-debug" : "wf-fix";
   return project && project.workflow !== "none" ? project.workflow : null;
 }
@@ -113,13 +135,86 @@ export const WORKFLOW_LABELS: Record<string, string> = {
   "wf-cycle": "/wf-cycle : tâche moyenne avec plan",
   "wf-feat": "/wf-feat : feature multi-domaines",
   "wf-fix": "/wf-fix : bug à cause plausible",
-  none: "Aucun : prompt direct à Claude Code",
+  "wf-debug": "/wf-debug : bug à cause inconnue (lecture seule)",
+  "wf-hotfix": "/wf-hotfix : correctif prod urgent",
+  "wf-release": "/wf-release : mise en production",
+  none: "Aucun : prompt direct à l'agent",
 };
+
+export interface WorkflowBranchInfo {
+  retries: Array<{ from: string; to: string }>;
+  exits: Array<{ from: string; label: string }>;
+}
+
+const WORKFLOW_BRANCHES: Record<string, WorkflowBranchInfo> = {
+  "wf-pulse": {
+    retries: [
+      { from: "verify-fast", to: "coder-hydrogen" },
+      { from: "verify-tests", to: "coder-hydrogen" },
+    ],
+    exits: [{ from: "coder-hydrogen", label: "Alerte échec Pulse" }],
+  },
+  "wf-cycle": {
+    retries: [
+      { from: "verify-fast", to: "coder-hydrogen" },
+      { from: "verify-tests", to: "test-writer" },
+      { from: "qa-tester", to: "test-writer" },
+      { from: "reviewer", to: "coder-1" },
+    ],
+    exits: [{ from: "verify-full", label: "Alerte échec Cycle" }],
+  },
+  "wf-feat": {
+    retries: [
+      { from: "verify-fast", to: "coder-hydrogen" },
+      { from: "verify-tests", to: "test-writer" },
+      { from: "qa-tester", to: "test-writer" },
+      { from: "reviewer", to: "coder-1" },
+    ],
+    exits: [{ from: "verify-full", label: "Alerte échec Feat" }],
+  },
+  "wf-fix": {
+    retries: [
+      { from: "verify-fast", to: "coder-hydrogen" },
+      { from: "verify-tests", to: "coder-hydrogen" },
+    ],
+    exits: [{ from: "audit-static", label: "Alerte échec Fix" }],
+  },
+  "wf-hotfix": {
+    retries: [
+      { from: "verify-fast", to: "coder" },
+      { from: "verify-tests", to: "coder" },
+      { from: "verify-full", to: "coder" },
+    ],
+    exits: [{ from: "smoke-prod", label: "Rollback / Alerte" }],
+  },
+  "wf-release": {
+    retries: [],
+    exits: [
+      { from: "verify-full", label: "Annulation Release" },
+      { from: "smoke-prod", label: "Rollback Release" },
+    ],
+  },
+};
+
+export function workflowBranches(workflow: string | null): WorkflowBranchInfo {
+  return (workflow && WORKFLOW_BRANCHES[workflow]) || { retries: [], exits: [] };
+}
 
 export type NodeStatus = "pending" | "running" | "done" | "failed" | "skipped" | "waiting";
 
+/** script = scripts/*.sh déterministe ; human = validation humaine ; agent = sous-agent Claude. */
+export type NodeKind = "agent" | "script" | "human";
+
+const SCRIPT_KEYS = new Set([
+  "pre-scout", "verify-fast", "format-fix", "verify-tests", "verify-full", "guard", "audit-static", "find-callers",
+  "diff-i18n", "run-metrics", "metriques", "changelog", "release-readiness", "smoke-prod", "doc-sync",
+]);
+export const nodeKind = (key: string): NodeKind =>
+  SCRIPT_KEYS.has(key) ? "script" : /^(hitl|confirm)/.test(key) ? "human" : "agent";
+
 export interface WNode {
   key: string;
+  kind: NodeKind;
   name: string;
   optional: boolean;
   status: NodeStatus;
@@ -174,7 +269,7 @@ export function workflowState(session: SessionRecord | undefined, hint?: string 
     for (const step of WORKFLOWS[wf] ?? []) {
       steps.push(
         step.map((n) => {
-          const node: WNode = { key: normalize(n), name: n.replace(/\?$/, ""), optional: n.endsWith("?"), status: "pending", attempts: 0, opus: false, seenAt: -1 };
+          const node: WNode = { key: normalize(n), kind: nodeKind(normalize(n)), name: n.replace(/\?$/, ""), optional: n.endsWith("?"), status: "pending", attempts: 0, opus: false, seenAt: -1 };
           byKey.set(node.key, node);
           return node;
         }),
@@ -223,7 +318,7 @@ export function workflowState(session: SessionRecord | undefined, hint?: string 
           const key = normalize(label);
           node = extras.find((x) => x.key === key);
           if (!node) {
-            node = { key, name: label.replace(/^wf-/, ""), optional: false, status: "pending", attempts: 0, opus: false, seenAt: -1 };
+            node = { key, kind: "agent", name: label.replace(/^wf-/, ""), optional: false, status: "pending", attempts: 0, opus: false, seenAt: -1 };
             extras.push(node);
           }
         }

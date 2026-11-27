@@ -26,7 +26,7 @@ export function WorkflowTrack({
     if (n.key === "hitl" && status === "waiting") status = validated ? "done" : awaiting ? "waiting" : "done";
     const note = notes.get(n.name);
     return (
-      <div key={n.key} className={`wf-node ${status} ${n.optional ? "optional" : ""}`} title={`${n.name} — ${LABEL[status]}${note ? `\n${note}` : ""}`}>
+      <div key={n.key} className={`wf-node kind-${n.kind} ${status} ${n.optional ? "optional" : ""}`} title={`${n.name} — ${LABEL[status]}${note ? `\n${note}` : ""}`}>
         <span className="wf-name">{n.name}</span>
         {n.attempts > 1 && <span className="wf-badge retry">↻{n.attempts - 1}</span>}
         {n.opus && <span className="wf-badge opus">OPUS</span>}

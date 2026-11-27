@@ -15,6 +15,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
+use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 // ---------------------------------------------------------------------------
@@ -236,6 +237,75 @@ fn latest_file(dir: String, prefix: String, suffix: String) -> Result<Option<(St
     Ok(best)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PathCheck {
+    resolved: String,
+    exists: bool,
+    is_dir: bool,
+    is_file: bool,
+    readable: bool,
+    writable: bool,
+}
+
+/// Vérifie l'existence et les droits d'accès d'un fichier ou dossier (chemin absolu ou ~/…).
+#[tauri::command]
+fn check_path(path: String) -> PathCheck {
+    let resolved = expand_home(path.trim());
+    let p = Path::new(&resolved);
+    let exists = p.exists();
+    let is_dir = p.is_dir();
+    let is_file = p.is_file();
+    let readable = if is_dir {
+        fs::read_dir(p).is_ok()
+    } else if is_file {
+        fs::File::open(p).is_ok()
+    } else {
+        false
+    };
+    let writable = if exists {
+        !p.metadata().map(|m| m.permissions().readonly()).unwrap_or(true)
+    } else {
+        false
+    };
+    PathCheck { resolved, exists, is_dir, is_file, readable, writable }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CliCheck {
+    bin: String,
+    found: bool,
+    resolved_path: Option<String>,
+}
+
+/// Vérifie qu'un binaire CLI (claude / agy) est accessible avec le même PATH que les sessions.
+#[tauri::command]
+fn check_cli(bin_path: String, default_bin: String) -> CliCheck {
+    let bin = if bin_path.trim().is_empty() {
+        default_bin
+    } else {
+        expand_home(bin_path.trim())
+    };
+    let home = std::env::var("HOME").unwrap_or_default();
+    let path = format!(
+        "{home}/.local/bin:{home}/.claude/local:/opt/homebrew/bin:/usr/local/bin:{}",
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let shell = if Path::new("/bin/zsh").exists() { "/bin/zsh" } else { "/bin/sh" };
+    let out = Command::new(shell)
+        .arg("-lc")
+        .arg(format!("export PATH={}; command -v {}", shell_quote(&path), shell_quote(&bin)))
+        .output();
+    match out {
+        Ok(o) if o.status.success() => {
+            let p = String::from_utf8_lossy(&o.stdout).trim().to_string();
+            CliCheck { bin, found: !p.is_empty(), resolved_path: if p.is_empty() { None } else { Some(p) } }
+        }
+        _ => CliCheck { bin, found: false, resolved_path: None },
+    }
+}
+
 /// « Supprime » un fichier en le déplaçant dans la corbeille Obsidian (.trash).
 #[tauri::command]
 fn trash_file(path: String) -> Result<(), String> {
@@ -269,8 +339,8 @@ pub(crate) fn expand_home(p: &str) -> String {
 }
 
 /// Les apps macOS lancées depuis le Finder n'héritent pas du PATH du shell :
-/// on passe par un shell de login et on ajoute les emplacements courants de `claude`.
-fn claude_command(claude_path: &str, args: &str, cwd: &str) -> Result<Command, String> {
+/// on passe par un shell de login et on ajoute les emplacements courants des CLI (`claude`, `agy`).
+fn cli_command(bin_path: &str, default_bin: &str, args: &str, cwd: &str) -> Result<Command, String> {
     let cwd = expand_home(cwd);
     if !Path::new(&cwd).is_dir() {
         return Err(format!("dossier introuvable : {cwd}"));
@@ -280,7 +350,7 @@ fn claude_command(claude_path: &str, args: &str, cwd: &str) -> Result<Command, S
         "{home}/.local/bin:{home}/.claude/local:/opt/homebrew/bin:/usr/local/bin:{}",
         std::env::var("PATH").unwrap_or_default()
     );
-    let bin = if claude_path.trim().is_empty() { "claude".to_string() } else { expand_home(claude_path.trim()) };
+    let bin = if bin_path.trim().is_empty() { default_bin.to_string() } else { expand_home(bin_path.trim()) };
     let shell = if Path::new("/bin/zsh").exists() { "/bin/zsh" } else { "/bin/sh" };
     let mut cmd = Command::new(shell);
     cmd.arg("-lc")
@@ -292,9 +362,31 @@ fn claude_command(claude_path: &str, args: &str, cwd: &str) -> Result<Command, S
     Ok(cmd)
 }
 
+fn write_prompt_file(prompt: &str) -> Result<PathBuf, String> {
+    let dir = vault_root().join(".pulsedeck/prompts");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let file = dir.join(format!("{stamp}.md"));
+    fs::write(&file, prompt).map_err(|e| e.to_string())?;
+    Ok(file)
+}
+
 fn check_permission_mode(mode: &str) -> Result<&str, String> {
     match mode {
         "default" | "acceptEdits" | "plan" | "bypassPermissions" => Ok(mode),
+        _ => Err(format!("mode de permission inconnu : {mode}")),
+    }
+}
+
+fn agy_mode_args(mode: &str) -> Result<&'static str, String> {
+    match mode {
+        "default" => Ok(""),
+        "acceptEdits" => Ok("--mode accept-edits"),
+        "plan" => Ok("--mode plan"),
+        "bypassPermissions" => Ok("--mode auto --dangerously-skip-permissions"),
         _ => Err(format!("mode de permission inconnu : {mode}")),
     }
 }
@@ -352,20 +444,36 @@ fn start_session(
     prompt: String,
     permission_mode: String,
     claude_path: String,
+    engine: Option<String>,
 ) -> Result<(), String> {
-    let mode = check_permission_mode(&permission_mode)?;
-    let mut args = format!("-p --output-format stream-json --verbose --permission-mode {mode}");
-    if let Some(f) = hook_settings(&app, &session_id) {
-        args.push_str(&format!(" --settings {}", shell_quote(&f.to_string_lossy())));
-    }
-    let mut child = claude_command(&claude_path, &args, &cwd)?
-        .spawn()
-        .map_err(|e| format!("impossible de lancer claude : {e}"))?;
-
-    // Le ticket est passé par stdin : pas de limite de taille ni de souci d'échappement.
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(prompt.as_bytes()).map_err(|e| e.to_string())?;
-    }
+    let is_agy = engine.as_deref() == Some("agy");
+    let mut child = if is_agy {
+        let mode_args = agy_mode_args(&permission_mode)?;
+        let prompt_file = write_prompt_file(&prompt)?;
+        let mut args = String::from("--output-format stream-json");
+        if !mode_args.is_empty() {
+            args.push(' ');
+            args.push_str(mode_args);
+        }
+        args.push_str(&format!(" -p=\"$(cat {})\"", shell_quote(&prompt_file.to_string_lossy())));
+        cli_command(&claude_path, "agy", &args, &cwd)?
+            .spawn()
+            .map_err(|e| format!("impossible de lancer agy : {e}"))?
+    } else {
+        let mode = check_permission_mode(&permission_mode)?;
+        let mut args = format!("-p --output-format stream-json --verbose --permission-mode {mode}");
+        if let Some(f) = hook_settings(&app, &session_id) {
+            args.push_str(&format!(" --settings {}", shell_quote(&f.to_string_lossy())));
+        }
+        let mut c = cli_command(&claude_path, "claude", &args, &cwd)?
+            .spawn()
+            .map_err(|e| format!("impossible de lancer claude : {e}"))?;
+        // Le ticket est passé par stdin : pas de limite de taille ni de souci d'échappement.
+        if let Some(mut stdin) = c.stdin.take() {
+            stdin.write_all(prompt.as_bytes()).map_err(|e| e.to_string())?;
+        }
+        c
+    };
     let stdout = child.stdout.take().ok_or("stdout indisponible")?;
     let stderr = child.stderr.take().ok_or("stderr indisponible")?;
 
@@ -492,8 +600,91 @@ fn start_hook_server(app: AppHandle) -> u16 {
     port
 }
 
+/// Convertit un payload de hook Antigravity (camelCase, `toolCall`) vers le format Claude Code
+/// que SessionLog et la carte workflow comprennent. None = événement sans intérêt.
+fn agy_wf() -> &'static Mutex<HashMap<String, String>> {
+    static M: std::sync::OnceLock<Mutex<HashMap<String, String>>> = std::sync::OnceLock::new();
+    M.get_or_init(Default::default)
+}
+
+fn agy_to_claude(sid: &str, v: &serde_json::Value) -> Option<Vec<serde_json::Value>> {
+    let ev = v.get("hookEventName")?.as_str()?;
+    let base = |e: &str| serde_json::json!({ "hook_event_name": e, "session_id": v.get("conversationId") });
+    // Workflow attendu du ticket (préfixe /wf-xxx du prompt, mémorisé à l'ouverture) : active la bonne carte.
+    let wf_event = || {
+        agy_wf().lock().unwrap().get(sid).map(|w| {
+            let mut e = base("PreToolUse");
+            e["tool_name"] = "Skill".into();
+            e["tool_input"] = serde_json::json!({ "skill": w });
+            e
+        })
+    };
+    match ev {
+        "SessionStart" => {
+            let mut out = vec![base("SessionStart")];
+            out.extend(wf_event());
+            Some(out)
+        }
+        "Stop" => {
+            // agy n'a pas de SessionEnd : Stop porte le résultat (terminationReason / error).
+            let err = v.get("error").and_then(|e| e.as_str()).unwrap_or("");
+            let why = v.get("terminationReason").and_then(|e| e.as_str()).unwrap_or("");
+            let failed = !err.is_empty() || ["error", "fail", "cancel", "abort"].iter().any(|k| why.to_lowercase().contains(k));
+            let mut stop = base("Stop");
+            stop["termination_reason"] = why.into();
+            let mut end = base("SessionEnd");
+            end["failed"] = failed.into();
+            end["result"] = format!("{why} {err}").trim().into();
+            Some(vec![stop, end])
+        }
+        "PostToolUse" => {
+            let tc = v.get("toolCall")?;
+            let name = tc.get("name")?.as_str()?;
+            let args = tc.get("args").cloned().unwrap_or_default();
+            let label = args
+                .as_object()
+                .and_then(|o| o.values().find_map(|x| x.as_str().filter(|s| s.len() < 80)))
+                .unwrap_or("")
+                .to_string()
+                + " "
+                + &args.to_string().chars().take(800).collect::<String>();
+            let (tool, input) = match name {
+                "run_command" => ("Bash", serde_json::json!({ "command": args.get("CommandLine").cloned().unwrap_or_default() })),
+                "invoke_subagent" => ("Task", serde_json::json!({ "subagent_type": label })),
+                "run_workflow" => ("Skill", serde_json::json!({ "skill": label })),
+                "write_to_file" | "replace_file_content" | "multi_replace_file_content" => {
+                    let fp = ["TargetFile", "AbsolutePath", "Path", "FilePath"].iter().find_map(|k| args.get(k).and_then(|x| x.as_str())).unwrap_or("");
+                    (if name == "write_to_file" { "Write" } else { "Edit" }, serde_json::json!({ "file_path": fp }))
+                }
+                _ => (name, args),
+            };
+            // agy n'envoie que PostToolUse : on émet Pre (affichage) puis Post (résultat).
+            let mut pre = base("PreToolUse");
+            let mut post = base("PostToolUse");
+            for e in [&mut pre, &mut post] {
+                e["tool_name"] = tool.into();
+                e["tool_input"] = input.clone();
+            }
+            post["tool_response"] = if v.get("error").and_then(|e| e.as_str()).is_some_and(|e| !e.is_empty()) {
+                serde_json::json!({ "is_error": true, "error": v["error"] })
+            } else {
+                serde_json::json!({ "success": true })
+            };
+            Some(vec![pre, post])
+        }
+        _ => None,
+    }
+}
+
 fn handle_hook(app: &AppHandle, sid: &str, body: &str) {
-    let mut v: serde_json::Value = serde_json::from_str(body).unwrap_or(serde_json::json!({ "raw": body }));
+    let raw: serde_json::Value = serde_json::from_str(body).unwrap_or(serde_json::json!({ "raw": body }));
+    if raw.get("hookEventName").is_some() {
+        for e in agy_to_claude(sid, &raw).unwrap_or_default() {
+            handle_hook(app, sid, &e.to_string());
+        }
+        return;
+    }
+    let mut v = raw;
     let event = v.get("hook_event_name").and_then(|e| e.as_str()).unwrap_or("").to_string();
     if let Some(o) = v.as_object_mut() {
         o.insert("type".into(), "hook".into());
@@ -507,15 +698,32 @@ fn handle_hook(app: &AppHandle, sid: &str, body: &str) {
         }
     }
     push_line(app, sid, v.to_string());
+    let st = app.state::<Sessions>();
+    let headless = st.children.lock().unwrap().contains_key(sid);
+    if headless {
+        return;
+    }
     if event == "SessionEnd" {
-        let st = app.state::<Sessions>();
-        let headless = st.children.lock().unwrap().contains_key(sid);
-        if !headless {
-            if let Some(rec) = st.records.lock().unwrap().get_mut(sid) {
-                rec.running = false;
-                rec.exit_code = Some(0);
+        let failed = v.get("failed").and_then(|f| f.as_bool()).unwrap_or(false);
+        let code = if failed { 1 } else { 0 };
+        if v.get("failed").is_some() {
+            // Session agy : ligne « result » pour que la carte workflow et le store lisent le verdict.
+            push_line(app, sid, serde_json::json!({ "type": "result", "is_error": failed, "result": v["result"] }).to_string());
+        }
+        if let Some(rec) = st.records.lock().unwrap().get_mut(sid) {
+            rec.running = false;
+            rec.exit_code = Some(code);
+        }
+        let _ = app.emit("session-exit", SessionExit { session_id: sid.to_string(), code: Some(code) });
+        let _ = app.emit("sessions-changed", ());
+    } else if event == "PostToolUse" {
+        // Session agy relancée après un Stop (nouveau tour).
+        if let Some(rec) = st.records.lock().unwrap().get_mut(sid) {
+            if !rec.running {
+                rec.running = true;
+                rec.exit_code = None;
+                let _ = app.emit("sessions-changed", ());
             }
-            let _ = app.emit("sessions-changed", ());
         }
     }
 }
@@ -542,6 +750,28 @@ fn hook_settings(app: &AppHandle, sid: &str) -> Option<PathBuf> {
     Some(file)
 }
 
+/// Antigravity charge ses hooks depuis `<cwd>/.agents/hooks.json`. Entrée « pulsedeck » fusionnée,
+/// inerte hors session PulseDeck (variables PULSEDECK_SID / PULSEDECK_PORT absentes). Répond `{}` : requis par agy.
+fn ensure_agy_hooks(cwd: &str) -> Result<(), String> {
+    let cmd = "[ -n \"$PULSEDECK_SID\" ] && curl -s -m 2 -o /dev/null -X POST -H 'Content-Type: application/json' -H 'Expect:' --data-binary @- \"http://127.0.0.1:$PULSEDECK_PORT/hook/$PULSEDECK_SID\"; echo '{}'";
+    let h = serde_json::json!([{ "command": cmd, "timeout": 5 }]);
+    // Pas de PreToolUse : un `{}` en sortie y vaut « deny ». PostToolUse suffit au suivi.
+    let hm = serde_json::json!([{ "matcher": "*", "hooks": [{ "command": cmd, "timeout": 5 }] }]);
+    let entry = serde_json::json!({ "SessionStart": h, "Stop": h, "PostToolUse": hm });
+    let dir = Path::new(cwd).join(".agents");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join("hooks.json");
+    let mut root: serde_json::Value = fs::read_to_string(&file)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
+    if root.get("pulsedeck") == Some(&entry) {
+        return Ok(());
+    }
+    root["pulsedeck"] = entry;
+    fs::write(&file, serde_json::to_string_pretty(&root).unwrap()).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn stop_session(state: State<'_, Sessions>, session_id: String) -> Result<(), String> {
     let child = state.children.lock().unwrap().get(&session_id).cloned();
@@ -560,31 +790,51 @@ fn list_sessions(state: State<'_, Sessions>) -> Vec<SessionRecord> {
 
 /// Appel IA ponctuel (propositions de cycles / pulses). Retourne le texte de la réponse.
 #[tauri::command]
-async fn ai_ask(cwd: String, prompt: String, claude_path: String) -> Result<String, String> {
+async fn ai_ask(cwd: String, prompt: String, claude_path: String, engine: Option<String>) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let mut child = claude_command(&claude_path, "-p --output-format json", &cwd)?
-            .spawn()
-            .map_err(|e| format!("impossible de lancer claude : {e}"))?;
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(prompt.as_bytes()).map_err(|e| e.to_string())?;
-        }
+        let is_agy = engine.as_deref() == Some("agy");
+        let label = if is_agy { "agy" } else { "claude" };
+        let (child, temp_file) = if is_agy {
+            let prompt_file = write_prompt_file(&prompt)?;
+            let args = format!("--output-format json -p=\"$(cat {})\"", shell_quote(&prompt_file.to_string_lossy()));
+            let c = cli_command(&claude_path, "agy", &args, &cwd)?
+                .spawn()
+                .map_err(|e| format!("impossible de lancer agy : {e}"))?;
+            (c, Some(prompt_file))
+        } else {
+            let mut c = cli_command(&claude_path, "claude", "-p --output-format json", &cwd)?
+                .spawn()
+                .map_err(|e| format!("impossible de lancer claude : {e}"))?;
+            if let Some(mut stdin) = c.stdin.take() {
+                stdin.write_all(prompt.as_bytes()).map_err(|e| e.to_string())?;
+            }
+            (c, None)
+        };
         let out = child.wait_with_output().map_err(|e| e.to_string())?;
+        if let Some(f) = temp_file {
+            let _ = fs::remove_file(f);
+        }
         let stdout = String::from_utf8_lossy(&out.stdout).to_string();
         if !out.status.success() && stdout.trim().is_empty() {
-            return Err(format!("claude a échoué : {}", String::from_utf8_lossy(&out.stderr)));
+            return Err(format!("{label} a échoué : {}", String::from_utf8_lossy(&out.stderr)));
         }
         let v: serde_json::Value =
             serde_json::from_str(stdout.trim()).map_err(|e| format!("réponse illisible ({e}) : {stdout}"))?;
         if v.get("is_error").and_then(|b| b.as_bool()).unwrap_or(false) {
-            return Err(format!("claude a renvoyé une erreur : {}", v.get("result").cloned().unwrap_or_default()));
+            return Err(format!("{label} a renvoyé une erreur : {}", v.get("result").cloned().unwrap_or_default()));
         }
-        Ok(v.get("result").and_then(|r| r.as_str()).unwrap_or_default().to_string())
+        Ok(v.get("result")
+            .or_else(|| v.get("response"))
+            .or_else(|| v.get("text"))
+            .and_then(|r| r.as_str())
+            .unwrap_or_default()
+            .to_string())
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
-/// Ouvre un nouvel onglet Terminal avec une session Claude Code interactive sur le ticket.
+/// Ouvre un nouvel onglet Terminal avec une session interactive (Claude Code ou Antigravity) sur le ticket.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 fn open_in_terminal(
@@ -597,26 +847,41 @@ fn open_in_terminal(
     cwd: String,
     prompt: String,
     claude_path: String,
+    engine: Option<String>,
 ) -> Result<(), String> {
+    let is_agy = engine.as_deref() == Some("agy");
     let cwd = expand_home(&cwd);
-    let dir = vault_root().join(".pulsedeck/prompts");
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0);
-    let file = dir.join(format!("{stamp}.md"));
-    fs::write(&file, prompt).map_err(|e| e.to_string())?;
-    let bin = if claude_path.trim().is_empty() { "claude".to_string() } else { claude_path.trim().to_string() };
-    let settings = hook_settings(&app, &session_id)
-        .map(|f| format!(" --settings {}", shell_quote(&f.to_string_lossy())))
-        .unwrap_or_default();
+    let file = write_prompt_file(&prompt)?;
+    let default_bin = if is_agy { "agy" } else { "claude" };
+    let bin = if claude_path.trim().is_empty() { default_bin.to_string() } else { claude_path.trim().to_string() };
+    let settings = if is_agy {
+        ensure_agy_hooks(&cwd)?;
+        if let Some(w) = prompt.strip_prefix("/wf-").map(|r| r.split_whitespace().next().unwrap_or("")) {
+            agy_wf().lock().unwrap().insert(session_id.clone(), format!("wf-{w}"));
+        }
+        String::new()
+    } else {
+        hook_settings(&app, &session_id)
+            .map(|f| format!(" --settings {}", shell_quote(&f.to_string_lossy())))
+            .unwrap_or_default()
+    };
+    let prompt_arg = if is_agy {
+        format!("-i \"$(cat {})\"", shell_quote(&file.to_string_lossy()))
+    } else {
+        format!("\"$(cat {})\"", shell_quote(&file.to_string_lossy()))
+    };
+    let env = if is_agy {
+        format!("PULSEDECK_SID={} PULSEDECK_PORT={} ", session_id, app.state::<HookServer>().port)
+    } else {
+        String::new()
+    };
     let shell_cmd = format!(
-        "cd {} && {}{} \"$(cat {})\"",
+        "cd {} && {}{}{} {}",
         shell_quote(&cwd),
+        env,
         shell_quote(&expand_home(&bin)),
         settings,
-        shell_quote(&file.to_string_lossy())
+        prompt_arg
     );
     // La session interactive apparaît dans PulseDeck, alimentée par les hooks.
     let started_at = std::time::SystemTime::now()
@@ -649,6 +914,69 @@ fn open_sessions_window(app: AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    let settings = MenuItemBuilder::with_id("settings", "Réglages…").accelerator("CmdOrCtrl+,").build(app)?;
+    let app_menu = SubmenuBuilder::new(app, "PulsesDeck")
+        .item(&PredefinedMenuItem::about(app, Some("À propos de PulsesDeck"), None)?)
+        .separator()
+        .item(&settings)
+        .separator()
+        .item(&PredefinedMenuItem::services(app, None)?)
+        .separator()
+        .item(&PredefinedMenuItem::hide(app, Some("Masquer PulsesDeck"))?)
+        .item(&PredefinedMenuItem::hide_others(app, Some("Masquer les autres"))?)
+        .item(&PredefinedMenuItem::show_all(app, Some("Tout afficher"))?)
+        .separator()
+        .item(&PredefinedMenuItem::quit(app, Some("Quitter PulsesDeck"))?)
+        .build()?;
+
+    let new_project = MenuItemBuilder::with_id("new-project", "Nouveau projet…").accelerator("CmdOrCtrl+N").build(app)?;
+    let open_folder = MenuItemBuilder::with_id("open-folder", "Ouvrir un dossier…").accelerator("CmdOrCtrl+O").build(app)?;
+    let project_cfg = MenuItemBuilder::with_id("project", "Réglages du projet…").accelerator("CmdOrCtrl+Shift+,").build(app)?;
+    let check_cfg = MenuItemBuilder::with_id("check", "Vérifier la configuration").accelerator("CmdOrCtrl+Shift+V").build(app)?;
+    let file_menu = SubmenuBuilder::new(app, "Projet")
+        .item(&new_project)
+        .item(&open_folder)
+        .separator()
+        .item(&project_cfg)
+        .item(&check_cfg)
+        .separator()
+        .item(&PredefinedMenuItem::close_window(app, Some("Fermer la fenêtre"))?)
+        .build()?;
+
+    let edit_menu = SubmenuBuilder::new(app, "Édition")
+        .item(&PredefinedMenuItem::undo(app, Some("Annuler"))?)
+        .item(&PredefinedMenuItem::redo(app, Some("Rétablir"))?)
+        .separator()
+        .item(&PredefinedMenuItem::cut(app, Some("Couper"))?)
+        .item(&PredefinedMenuItem::copy(app, Some("Copier"))?)
+        .item(&PredefinedMenuItem::paste(app, Some("Coller"))?)
+        .item(&PredefinedMenuItem::select_all(app, Some("Tout sélectionner"))?)
+        .build()?;
+
+    let map = MenuItemBuilder::with_id("map", "Carte des tickets").accelerator("CmdOrCtrl+M").build(app)?;
+    let obsidian = MenuItemBuilder::with_id("obsidian", "Ouvrir le cerveau dans Obsidian").accelerator("CmdOrCtrl+B").build(app)?;
+    let sessions = MenuItemBuilder::with_id("sessions", "Fenêtre Sessions").accelerator("CmdOrCtrl+Shift+S").build(app)?;
+    let voice = MenuItemBuilder::with_id("toggle-voice", "Activer / désactiver la voix").build(app)?;
+    let tools_menu = SubmenuBuilder::new(app, "Outils")
+        .item(&map)
+        .item(&obsidian)
+        .item(&sessions)
+        .separator()
+        .item(&voice)
+        .build()?;
+
+    let window_menu = SubmenuBuilder::new(app, "Fenêtre")
+        .item(&PredefinedMenuItem::minimize(app, Some("Réduire"))?)
+        .item(&PredefinedMenuItem::maximize(app, Some("Agrandir"))?)
+        .item(&PredefinedMenuItem::fullscreen(app, Some("Plein écran"))?)
+        .build()?;
+
+    MenuBuilder::new(app)
+        .items(&[&app_menu, &file_menu, &edit_menu, &tools_menu, &window_menu])
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -656,7 +984,13 @@ pub fn run() {
         .setup(|app| {
             let port = start_hook_server(app.handle().clone());
             app.manage(HookServer { port });
+            let menu = build_menu(app.handle())?;
+            app.set_menu(menu)?;
             Ok(())
+        })
+        .on_menu_event(|app, event| {
+            let id = event.id().as_ref();
+            let _ = app.emit("menu-action", id);
         })
         .invoke_handler(tauri::generate_handler![
             vault_init,
@@ -668,9 +1002,12 @@ pub fn run() {
             read_abs,
             write_abs,
             latest_file,
+            check_path,
+            check_cli,
             obsidian::open_in_obsidian,
             obsidian::vault_status,
             detect::pick_folder,
+            detect::pick_file,
             detect::detect_project,
             set_vault,
             start_session,
