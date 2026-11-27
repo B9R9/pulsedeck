@@ -16,6 +16,8 @@ export interface NotebookEntry {
   /** Nœud du workflow auquel l'entrée se rattache (agent cité dans la ligne ou dans le titre de section). */
   node: string | null;
   heading: boolean;
+  /** Ligne de tableau markdown : cellules (sans l'en-tête, qui n'est pas affichée). */
+  cells?: string[];
 }
 
 const NOTEBOOK_RE = /(runs\/run-|carnet|suivi|journal|notebook|wf-log|progress)[^/]*\.(md|txt|log|jsonl?)$/i;
@@ -56,9 +58,17 @@ function parse(text: string, nodes: string[]): NotebookEntry[] {
   };
   let section: string | null = null;
   const out: NotebookEntry[] = [];
-  text.split(/\r?\n/).forEach((raw, i) => {
+  const rows = text.split(/\r?\n/);
+  const isSep = (x: string | undefined) => !!x && /^\|?[\s:-]+\|[\s|:-]*$/.test(x.trim());
+  rows.forEach((raw, i) => {
     const l = raw.trim();
-    if (!l || /^-{3,}$/.test(l) || /^\|?[\s:-]+\|[\s|:-]*$/.test(l)) return;
+    if (!l || /^-{3,}$/.test(l) || isSep(l)) return;
+    if (l.startsWith("|")) {
+      if (isSep(rows[i + 1])) return; // ligne d'en-tête : inutile à l'écran
+      const cells = l.replace(/^\|\s*|\s*\|$/g, "").split(/\s*\|\s*/);
+      out.push({ n: i, text: cells.join(" · "), node: find(cells.join(" ")) ?? section, heading: false, cells });
+      return;
+    }
     const h = l.match(/^#{1,6}\s+(.*)$/);
     if (h) {
       section = find(h[1]);

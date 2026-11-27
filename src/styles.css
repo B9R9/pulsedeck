@@ -931,13 +931,16 @@ label.check input { width: auto; margin-top: 2px; }
 .carnet { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
 .carnet-path { font-family: var(--mono); font-size: 10px; word-break: break-all; margin-bottom: 4px; }
 .carnet-entry { line-height: 1.4; border-left: 2px solid var(--line); padding-left: 8px; animation: pop 0.3s ease both; }
+.carnet-sub { color: var(--faint, #8a8f98); font-size: 11px; margin-top: 2px; }
+.carnet-res { margin-left: 4px; }
 .carnet-node { font-family: var(--mono); font-size: 10px; color: var(--agent); border: 1px solid rgb(var(--agent-rgb) / 0.5); padding: 0 4px; margin-right: 6px; }
 .carnet-entry.heading { border-left-color: var(--agent); color: #fff; font-weight: 600; margin-top: 6px; }
 
 /* ---------- arbre de gestion ---------- */
 .hud { grid-template-columns: 320px 1fr 380px; }
 .hud-left { padding: 16px 10px; }
-.tree { display: flex; flex-direction: column; gap: 1px; min-height: 0; }
+.tree { display: flex; flex-direction: column; gap: 1px; }
+.tree > *, .hud-left > * { flex-shrink: 0; }
 .tree-add { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; padding: 4px 8px; }
 .tree-row { display: flex; align-items: center; gap: 6px; padding: 5px 6px; cursor: pointer; border-left: 2px solid transparent; position: relative; }
 .tree-row:hover { background: rgb(var(--accent-rgb) / 0.08); }
@@ -970,7 +973,7 @@ label.check input { width: auto; margin-top: 2px; }
 .gnode polygon.bugmark { stroke: var(--fail); fill: rgb(var(--fail-rgb) / 0.15); }
 .gnode.done polygon.bugmark { stroke: var(--ok); fill: rgb(var(--ok-rgb) / 0.25); }
 .tree-row.bug .tree-title::before { content: "▲ "; color: var(--fail); font-size: 9px; }
-.tree-new { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.tree-new { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
 .tree-new .tree-add { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .tree-group { font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin: 12px 0 3px 6px; }
 
@@ -1001,3 +1004,12 @@ label.check input { width: auto; margin-top: 2px; }
 .wf-kind.human{color:#e0b341}
 .wf-map-node.kind-script,.wf-node.kind-script{border-style:dashed}
 .wf-map-node.kind-script .wf-map-name,.wf-node.kind-script .wf-name{font-family:ui-monospace,Menlo,monospace}
+.carnet-summary { border: 1px solid var(--line); border-left: 3px solid var(--agent); padding: 6px 8px; line-height: 1.4; }
+.carnet-summary.good { border-left-color: #4ade80; }
+.carnet-summary.bad { border-left-color: #f87171; }
+.carnet-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.carnet-table td { padding: 3px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.carnet-table td.lbl { white-space: normal; width: 100%; }
+.carnet-table td.t { font-size: 10px; text-align: right; }
+.carnet-table tr.click { cursor: pointer; }
+.carnet-table tr.note td { white-space: normal; color: var(--faint, #8a8f98); font-size: 11px; padding-left: 22px; }

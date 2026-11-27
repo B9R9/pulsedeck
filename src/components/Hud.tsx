@@ -1,3 +1,4 @@
+import { CarnetView } from "./CarnetView";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "../lib/api";
@@ -417,12 +418,7 @@ export function Hud() {
         ) : (
           <div className="carnet">
             <div className="faint carnet-path">{notebook.path ?? `En attente du carnet du run (${notebook.pattern}). Motif réglable dans ⚙.`}</div>
-            {notebook.entries.map((e) => (
-              <div key={e.n} className={`carnet-entry ${e.heading ? "heading" : ""}`}>
-                {e.node && !e.heading && <span className="carnet-node">{e.node}</span>}
-                <span>{e.text}</span>
-              </div>
-            ))}
+            <CarnetView entries={notebook.entries} />
           </div>
         )}
       </aside>

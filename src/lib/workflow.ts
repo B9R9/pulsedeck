@@ -330,7 +330,7 @@ export function workflowState(session: SessionRecord | undefined, hint?: string 
         const cmd = String(input.command ?? "");
         // Seuls les scripts du workflow (scripts/X.sh, wf-log.sh) comptent comme des nœuds ;
         // un simple « echo … >> carnet » qui cite un agent n'en est pas un.
-        if (!/\.sh\b|wf-log/.test(cmd) || /^\s*(echo|printf|cat)\b/.test(cmd)) continue;
+        if (!/\.sh\b|wf-log/.test(cmd) || /^\s*(echo|printf|cat)\b/.test(cmd) || /wf-decision/.test(cmd)) continue;
         const node = findNode(cmd);
         if (!node) continue;
         if (/wf-log/.test(cmd)) {
