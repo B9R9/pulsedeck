@@ -78,3 +78,66 @@ Réponds UNIQUEMENT avec un tableau JSON : [{"title": "...", "description": "...
   if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
   return data.map((p: any) => ({ title: String(p.title ?? "Pulse"), description: String(p.description ?? "") }));
 }
+
+export interface TicketSuggestion {
+  title: string;
+  description: string;
+  cause?: "known" | "unknown";
+  links: { type: string; id: string }[];
+  cycles: CycleProposal[];
+}
+
+/** Relit ce que l'utilisateur a tapé, explore le code et complète le ticket (titre, description, critères, liens, découpage). */
+export async function suggestTicket(
+  project: Project,
+  all: Ticket[],
+  type: "feature" | "cycle" | "pulse" | "bug",
+  title: string,
+  body: string,
+  parent: Ticket | undefined,
+  settings: Settings,
+): Promise<TicketSuggestion> {
+  const known = all.slice(0, 80).map((t) => `- ${t.id} (${t.type}) ${t.title}`).join("\n") || "(aucun)";
+  const kind = { feature: "feature", cycle: "cycle (étape d'une feature)", pulse: "pulse (une session Claude Code)", bug: "fix (correction d'un défaut)" }[type];
+  const prompt = `${GROUNDING}
+
+Projet : ${project.name}
+${project.body}
+
+${parent ? `Parent : ${parent.id} ${parent.title}\n${parent.body}\n` : ""}
+L'utilisateur crée un ticket de type ${kind}. Il a écrit :
+Titre : ${title || "(vide)"}
+Description :
+${body || "(vide)"}
+
+Tickets existants (pour les liens) :
+${known}
+
+Relis ce qu'il a écrit, explore le code pour le confirmer et le préciser, puis complète le ticket. Garde son intention, ne l'élargis pas. Rédige en français.
+La description est en Markdown avec ces sections : "## Objectif", "## Critères d'acceptation" (liste à cocher), "## Fichiers et zones concernés" (chemins réels trouvés dans le code), "## Points d'attention".
+Liens : uniquement des identifiants de la liste ci-dessus, type parmi related, depends_on, blocks, duplicate. Aucun lien si rien n'est pertinent.
+${type === "bug" ? 'Ajoute "cause": "known" si la cause est identifiée ou plausible, sinon "unknown".\n' : ""}${
+    type === "feature"
+      ? 'Ajoute "cycles" : le découpage en cycles (étapes) et pulses ordonnées, 2 à 5 cycles, 2 à 6 pulses par cycle, chaque pulse = une session Claude Code au résultat vérifiable.\n'
+      : ""
+  }
+Réponds UNIQUEMENT avec un objet JSON :
+{"title": "titre amélioré, court", "description": "markdown", "links": [{"type": "related", "id": "XXX-1"}], "cause": "known", "cycles": [{"title": "...", "description": "...", "pulses": [{"title": "...", "description": "..."}]}]}`;
+  const out = await api.aiAsk(projectCwd(project), prompt, settings.claudePath);
+  const d: any = extractJson(out);
+  if (!d || Array.isArray(d)) throw new Error("Réponse inattendue : " + out);
+  const ids = new Set(all.map((t) => t.id));
+  return {
+    title: String(d.title ?? title),
+    description: String(d.description ?? body),
+    cause: d.cause === "unknown" ? "unknown" : d.cause === "known" ? "known" : undefined,
+    links: (Array.isArray(d.links) ? d.links : []).filter((l: any) => l && ids.has(String(l.id))).map((l: any) => ({ type: String(l.type), id: String(l.id) })),
+    cycles: type === "feature" && Array.isArray(d.cycles)
+      ? d.cycles.map((c: any) => ({
+          title: String(c.title ?? "Cycle"),
+          description: String(c.description ?? ""),
+          pulses: Array.isArray(c.pulses) ? c.pulses.map((p: any) => ({ title: String(p.title ?? "Pulse"), description: String(p.description ?? "") })) : [],
+        }))
+      : [],
+  };
+}

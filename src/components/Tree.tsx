@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 import { useStore } from "../lib/store";
 import type { Ticket, TicketType } from "../lib/types";
 import { STATUS_LABELS, TYPE_LABELS, isLeaf } from "../lib/types";
-import { childrenOf, newTicket, pulsesUnder, saveTicket, sameKind } from "../lib/vault";
+import { childrenOf, pulsesUnder, saveTicket, sameKind } from "../lib/vault";
 
 /** Types qu'on peut ajouter sous chaque type. La hiérarchie est facultative : tout peut aussi être posé à la racine. */
 const CHILD_TYPES: Record<TicketType, TicketType[]> = { feature: ["cycle"], cycle: ["pulse", "bug"], pulse: [], bug: [] };
@@ -12,12 +12,10 @@ const ROOT_ORDER: TicketType[] = ["feature", "cycle", "pulse", "bug"];
  * Arbre de gestion manuelle : Features › Cycles › Pulses / Fix, avec cycles, pulses et fix aussi posables seuls.
  * Créer (+), modifier (clic), réordonner (↑↓), découper avec Claude (✨), lancer (▶).
  */
-export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Ticket) => void }) {
+export function Tree({ focus, onEdit, onCreate }: { focus: string | null; onEdit: (t: Ticket) => void; onCreate: (parent: string | null, type: TicketType) => void }) {
   const s = useStore();
   const { project, tickets, run, planning } = s;
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [adding, setAdding] = useState<{ parent: string | null; type: TicketType } | null>(null);
-  const [draft, setDraft] = useState("");
   if (!project) return null;
 
   const busy = !!run.current || !!run.awaiting || !!planning;
@@ -28,20 +26,7 @@ export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Tick
 
   const startAdd = (parent: string | null, type: TicketType) => {
     if (parent) setOpen({ ...open, [parent]: true });
-    setDraft("");
-    setAdding({ parent, type });
-  };
-
-  const create = async () => {
-    if (!adding || !draft.trim()) return setAdding(null);
-    const t = newTicket(project, tickets, adding.type, { title: draft.trim(), parent: adding.parent });
-    await saveTicket(t);
-    await s.reloadTickets();
-    if (adding.parent) setOpen({ ...open, [adding.parent]: true });
-    if (!t.parent) s.setFocus(t.id);
-    setDraft("");
-    setAdding(null);
-    onEdit(t); // ouvre la fiche pour écrire la description
+    onCreate(parent, type);
   };
 
   const siblingsOf = (t: Ticket) =>
@@ -63,23 +48,6 @@ export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Tick
     }
     await s.reloadTickets();
   };
-
-  const addInput = (parent: string | null, depth: number) =>
-    adding && adding.parent === parent ? (
-      <input
-        autoFocus
-        className="tree-input"
-        style={{ marginLeft: depth * 14 }}
-        value={draft}
-        placeholder={`Titre · ${TYPE_LABELS[adding.type]} (Entrée)`}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") create();
-          if (e.key === "Escape") setAdding(null);
-        }}
-        onBlur={() => !draft.trim() && setAdding(null)}
-      />
-    ) : null;
 
   const row = (t: Ticket, depth: number, index: number, count: number) => {
     const kids = childrenOf(tickets, t.id);
@@ -144,12 +112,11 @@ export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Tick
             {kids.map((k, i) => (
               <Fragment key={k.id}>{row(k, depth + 1, i, kids.length)}</Fragment>
             ))}
-            {kids.length === 0 && !(adding?.parent === t.id) && (
+            {kids.length === 0 && (
               <div className="tree-empty" style={{ paddingLeft: 26 + (depth + 1) * 14 }}>
                 vide · + pour ajouter, ✨ pour découper
               </div>
             )}
-            {addInput(t.id, depth + 1)}
           </>
         )}
       </>
@@ -167,8 +134,7 @@ export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Tick
           </button>
         ))}
       </div>
-      {addInput(null, 0)}
-      {roots.length === 0 && !adding && <div className="faint">Rien pour l'instant. Tape une demande en bas, ou utilise les boutons +.</div>}
+      {roots.length === 0 && <div className="faint">Rien pour l'instant. Tape une demande en bas, ou utilise les boutons +.</div>}
       {sections.map(({ type, items }) =>
         items.length === 0 ? null : (
           <Fragment key={type}>

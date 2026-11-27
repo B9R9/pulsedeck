@@ -343,3 +343,9 @@ label.check input { width: auto; margin-top: 2px; }
 .diag .ok { color: var(--ok); }
 .diag .ko { color: var(--fail); }
 .hud-info { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); z-index: 5; max-width: 640px; border: 1px solid var(--accent); background: rgb(var(--deep-rgb) / 0.95); padding: 10px 14px; cursor: pointer; }
+
+/* Création de ticket avec suggestion IA */
+.suggest { border: 1px solid var(--line, rgba(160,190,255,.25)); border-radius: 8px; padding: 8px 10px; margin: 6px 0; display: grid; gap: 6px; font-size: 12px; }
+.suggest-plan { margin: 4px 0 0 18px; padding: 0; max-height: 140px; overflow: auto; }
+.suggest-plan ul { margin: 0 0 4px 16px; padding: 0; opacity: .8; }
+.check { display: flex; align-items: center; gap: 6px; }

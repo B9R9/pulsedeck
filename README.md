@@ -15,7 +15,7 @@ les étapes, les pulses, l'agent actif, les fichiers qu'il lit ou modifie et les
 
 ## Gestion manuelle (panneau de gauche)
 
-- **+ FEATURE** : nouvelle feature (titre, Entrée), sa fiche s'ouvre pour la description.
+- **+ FEATURE / CYCLE / PULSE / FIX** : ouvre un formulaire (titre + description libre). **✨ Suggestion IA** : Claude relit ton texte, explore le code et complète (titre, description, critères, fichiers, liens, découpage cycles/pulses pour une feature). Tu modifies puis **Créer**.
 - Survol d'une ligne : **↑ ↓** réordonner, **+** ajouter un cycle (sous une feature) ou une pulse (sous un cycle),
   **✨** découper avec Claude sans lancer, **▶** lancer.
 - **Clic** sur une ligne (ou sur un nœud de la toile) : fiche du ticket : titre, description, statut, liens, suppression, ⌨ Terminal.

@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type VaultStatus } from "../lib/api";
-import type { CycleProposal, PulseProposal } from "../lib/ai";
+import { suggestTicket, type CycleProposal, type PulseProposal, type TicketSuggestion } from "../lib/ai";
 import { useStore } from "../lib/store";
-import type { LinkType, PermissionMode, Project, RunMode, Status, Ticket } from "../lib/types";
+import type { LinkType, PermissionMode, Project, RunMode, Status, Ticket, TicketType } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
 import { WORKFLOW_LABELS } from "../lib/workflow";
-import { addLink, deleteTicket, draftFromDetection, saveProject, saveSettings, saveTicket, slugify } from "../lib/vault";
+import { addLink, deleteTicket, newTicket, draftFromDetection, saveProject, saveSettings, saveTicket, slugify } from "../lib/vault";
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -445,6 +445,183 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           }}
         >
           Enregistrer
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+/** Création d'un ticket : titre + description libre, puis « Suggestion IA » qui relit, regarde le code et complète. */
+export function NewTicketModal({
+  type,
+  parent: parentId,
+  onClose,
+  onCreated,
+}: {
+  type: TicketType;
+  parent: string | null;
+  onClose: () => void;
+  onCreated: (t: Ticket) => void;
+}) {
+  const { project, tickets, settings, reloadTickets, setError } = useStore();
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [parent, setParent] = useState<string>(parentId ?? "");
+  const [cause, setCause] = useState<"known" | "unknown">("known");
+  const [sugg, setSugg] = useState<TicketSuggestion | null>(null);
+  const [withPlan, setWithPlan] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [before, setBefore] = useState<{ title: string; body: string } | null>(null);
+  if (!project) return null;
+
+  const parentType: TicketType | null = type === "cycle" ? "feature" : type === "pulse" || type === "bug" ? "cycle" : null;
+  const parents = parentType ? tickets.filter((t) => t.type === parentType) : [];
+
+  const suggest = async () => {
+    setBusy(true);
+    try {
+      const r = await suggestTicket(project, tickets, type, title, body, tickets.find((t) => t.id === parent), settings);
+      setBefore({ title, body });
+      setTitle(r.title);
+      setBody(r.description);
+      if (r.cause) setCause(r.cause);
+      setSugg(r);
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const create = async () => {
+    if (!title.trim()) return;
+    setBusy(true);
+    try {
+      const all = [...tickets];
+      const t = newTicket(project, all, type, { title: title.trim(), body, parent: parent || null });
+      if (type === "bug") t.cause = cause;
+      for (const l of sugg?.links ?? []) {
+        if ((LINK_TYPES as readonly string[]).includes(l.type)) {
+          const lt = l.type as LinkType;
+          t.links[lt] = [...(t.links[lt] ?? []), l.id];
+        }
+      }
+      await saveTicket(t);
+      all.push(t);
+      if (type === "feature" && withPlan) {
+        for (const c of sugg?.cycles ?? []) {
+          const ct = newTicket(project, all, "cycle", { title: c.title, body: c.description, parent: t.id });
+          await saveTicket(ct);
+          all.push(ct);
+          for (const p of c.pulses) {
+            const pt = newTicket(project, all, "pulse", { title: p.title, body: p.description, parent: ct.id });
+            await saveTicket(pt);
+            all.push(pt);
+          }
+        }
+      }
+      await reloadTickets();
+      onCreated(t);
+      onClose();
+    } catch (e) {
+      setError(String(e));
+      setBusy(false);
+    }
+  };
+
+  const pulseCount = (sugg?.cycles ?? []).reduce((n, c) => n + c.pulses.length, 0);
+  return (
+    <Modal title={`Nouveau · ${TYPE_LABELS[type]}`} onClose={onClose} wide>
+      <label>
+        Titre
+        <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Idée en quelques mots" />
+      </label>
+      {parentType && (
+        <label>
+          {TYPE_LABELS[parentType]} parent (facultatif)
+          <select value={parent} onChange={(e) => setParent(e.target.value)}>
+            <option value="">— aucun, élément libre —</option>
+            {parents.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.id} · {p.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {type === "bug" && (
+        <label>
+          Cause
+          <select value={cause} onChange={(e) => setCause(e.target.value as "known" | "unknown")}>
+            <option value="known">Connue ou plausible → /wf-fix</option>
+            <option value="unknown">Inconnue → /wf-debug (lecture seule)</option>
+          </select>
+        </label>
+      )}
+      <label>
+        Description (écris comme ça vient, l'IA complétera)
+        <textarea rows={10} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Ce que tu veux, le contexte, ce qui ne va pas…" />
+      </label>
+      {sugg && (
+        <div className="suggest">
+          {sugg.links.length > 0 && (
+            <div>
+              <span className="label">Liens proposés</span>{" "}
+              {sugg.links.map((l) => (
+                <span key={l.type + l.id} className="chip">
+                  {LINK_LABELS[l.type as LinkType] ?? l.type} {l.id}
+                </span>
+              ))}
+            </div>
+          )}
+          {sugg.cycles.length > 0 && (
+            <div>
+              <label className="check">
+                <input type="checkbox" checked={withPlan} onChange={(e) => setWithPlan(e.target.checked)} />
+                Créer aussi le découpage proposé : {sugg.cycles.length} cycles, {pulseCount} pulses
+              </label>
+              <ol className="suggest-plan">
+                {sugg.cycles.map((c, i) => (
+                  <li key={i}>
+                    <b>{c.title}</b>
+                    <ul>
+                      {c.pulses.map((p, j) => (
+                        <li key={j}>{p.title}</li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div className="faint">Suggestion appliquée ci-dessus : modifie le titre et la description avant de créer.</div>
+        </div>
+      )}
+      <div className="row end">
+        {before && (
+          <button
+            className="ghost"
+            disabled={busy}
+            onClick={() => {
+              setTitle(before.title);
+              setBody(before.body);
+              setSugg(null);
+              setBefore(null);
+            }}
+          >
+            ↶ Revenir à mon texte
+          </button>
+        )}
+        <button className="ghost" disabled={busy} onClick={onClose}>
+          Annuler
+        </button>
+        <button disabled={busy || (!title.trim() && !body.trim())} onClick={suggest} title="Claude relit ton texte, explore le code et complète le ticket">
+          {busy ? "…" : "✨ Suggestion IA"}
+        </button>
+        <button className="primary" disabled={busy || !title.trim()} onClick={create}>
+          Créer
         </button>
       </div>
     </Modal>

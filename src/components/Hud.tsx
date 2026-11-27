@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { useStore } from "../lib/store";
-import type { Project, Ticket } from "../lib/types";
+import type { Project, Ticket, TicketType } from "../lib/types";
 import { childrenOf, draftFromDetection, pulsesUnder, saveProject, slugify } from "../lib/vault";
 import { setVoiceEnabled, voiceEnabled } from "../lib/voice";
-import { ProjectModal, SettingsModal, TicketModal } from "./Modals";
+import { NewTicketModal, ProjectModal, SettingsModal, TicketModal } from "./Modals";
 import { Graph } from "./Graph";
 import { Reactor, type ReactorState } from "./Reactor";
 import { SessionLog } from "./SessionLog";
@@ -56,6 +56,7 @@ export function Hud() {
   const line = useAssistantLine();
   const [input, setInput] = useState("");
   const [editing, setEditing] = useState<Ticket | null>(null);
+  const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
   const [modal, setModal] = useState<"project" | "new-project" | "settings" | null>(null);
   const [voice, setVoice] = useState(voiceEnabled());
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
@@ -210,7 +211,7 @@ export function Hud() {
       </header>
 
       <aside className="hud-left">
-        <Tree focus={feature?.id ?? null} onEdit={setEditing} />
+        <Tree focus={feature?.id ?? null} onEdit={setEditing} onCreate={(parent, type) => setCreating({ parent, type })} />
         <div className="hud-title muted-title">
           {project.repo ? project.repo.split("/").slice(-2).join("/") : "aucun dossier de code"}
         </div>
@@ -372,6 +373,14 @@ export function Hud() {
         </div>
       )}
 
+      {creating && (
+        <NewTicketModal
+          type={creating.type}
+          parent={creating.parent}
+          onClose={() => setCreating(null)}
+          onCreated={(t) => !t.parent && s.setFocus(t.id)}
+        />
+      )}
       {editing && <TicketModal ticket={editing} onClose={() => setEditing(null)} />}
       {modal === "project" && <ProjectModal initial={project} onClose={() => setModal(null)} onSettings={() => setModal("settings")} />}
       {modal === "new-project" && (
