@@ -386,3 +386,44 @@ function toolNodeHas(m: Map<string, WNode>, n: WNode) {
 /** Nœuds actuellement en cours (agents actifs). */
 export const activeNodes = (w: WorkflowState | null) =>
   w ? [...w.steps.flat(), ...w.extras].filter((n) => n.status === "running") : [];
+
+/** Id d'étape du carnet (wf-log.sh) → clé du nœud de la carte. */
+const JOURNAL_KEYS: Record<string, string> = {
+  code_scout: "scout", planner_neon: "planner", boilerplate_writer: "boilerplate", coder1: "coder-1",
+  check_fast: "verify-fast", check1: "verify-fast", check2: "verify-fast", run_tests: "verify-tests",
+  neon_reviewer: "reviewer", code_auditor: "auditor", hydrogen_doc_sync: "doc-sync", metrics: "metriques",
+  validation_finale: "hitl",
+};
+const JOURNAL_STATUS: Record<string, NodeStatus> = { "✅": "done", "❌": "failed", "⏭": "skipped", "⛔": "failed" };
+
+/**
+ * Le carnet fait foi : le dernier résultat journalisé d'une étape fixe l'état de son nœud (et le nombre d'essais),
+ * la dernière question sans réponse met la validation humaine en attente, la livraison la termine.
+ * rows = lignes de tableau du carnet (cellules).
+ */
+export function applyJournal(wf: WorkflowState | null, rows: string[][]): WorkflowState | null {
+  if (!wf || !rows.length) return wf;
+  const clone = (n: WNode): WNode => ({ ...n });
+  const steps = wf.steps.map((st) => st.map(clone));
+  const extras = wf.extras.map(clone);
+  const byKey = new Map([...steps.flat(), ...extras].map((n) => [n.key, n]));
+  const timed = rows.filter((c) => /^\d\d:\d\d/.test(c[0]));
+  let seen = 0;
+  for (const c of timed.filter((r) => r.length === 4)) {
+    const m = c[1].match(/\(([a-z0-9_]+)\)$/);
+    const id = m?.[1] ?? c[1];
+    const node = byKey.get(JOURNAL_KEYS[id] ?? normalize(id.replace(/_/g, "-")));
+    if (!node) continue;
+    node.status = JOURNAL_STATUS[c[2].split(" ")[0]] ?? node.status;
+    node.attempts = timed.filter((r) => r.length === 4 && r[1] === c[1]).length;
+    node.seenAt = Math.max(node.seenAt, ++seen);
+  }
+  const hitl = byKey.get("hitl");
+  if (hitl) {
+    const last = timed.filter((r) => r.length === 3 && /^(QUESTION|DECISION|AUTO)$/.test(r[1])).pop();
+    const shipped = timed.some((r) => r.length === 4 && /\(ship\)$/.test(r[1]) && r[2].startsWith("✅"));
+    if (shipped || (last && last[1] !== "QUESTION")) hitl.status = "done";
+    else if (last) hitl.status = "waiting";
+  }
+  return { ...wf, steps, extras };
+}

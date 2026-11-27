@@ -14,7 +14,7 @@ import { useSessions } from "./Sessions";
 import { WorkflowTrack } from "./WorkflowTrack";
 import { WorkflowMap } from "./WorkflowMap";
 import { Tree } from "./Tree";
-import { activeNodes, workflowFor, workflowState } from "../lib/workflow";
+import { activeNodes, applyJournal, workflowFor, workflowState } from "../lib/workflow";
 import { TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
 
@@ -116,8 +116,9 @@ export function Hud() {
 
   const sessionTicket = session ? tickets.find((t) => t.id === session.meta.ticketId) : undefined;
   const wfHint = workflowFor(project, sessionTicket);
-  const wf = useMemo(() => workflowState(session, wfHint), [session, wfHint]);
-  const notebook = useNotebook(project, session, wf);
+  const wfBase = useMemo(() => workflowState(session, wfHint), [session, wfHint]);
+  const notebook = useNotebook(project, session, wfBase);
+  const wf = useMemo(() => applyJournal(wfBase, notebook.entries.flatMap((e) => (e.cells ? [e.cells] : []))), [wfBase, notebook.entries]);
   const [panel, setPanel] = useState<"flux" | "carnet">("flux");
   const lastNote = useMemo(() => {
     const m = new Map<string, string>();
