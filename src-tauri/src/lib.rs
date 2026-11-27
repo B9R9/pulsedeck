@@ -167,6 +167,34 @@ fn read_abs(path: String, max_bytes: Option<u64>) -> Result<Option<String>, Stri
     Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
 }
 
+/// Fichier le plus récent d'un dossier dont le nom commence par `prefix` et finit par `suffix`.
+/// Retourne (chemin, date de modification en ms).
+#[tauri::command]
+fn latest_file(dir: String, prefix: String, suffix: String) -> Result<Option<(String, u64)>, String> {
+    let d = PathBuf::from(expand_home(&dir));
+    if !d.is_dir() {
+        return Ok(None);
+    }
+    let mut best: Option<(String, u64)> = None;
+    for e in fs::read_dir(&d).map_err(|e| e.to_string())?.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !name.starts_with(&prefix) || !name.ends_with(&suffix) {
+            continue;
+        }
+        let mtime = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        if best.as_ref().map_or(true, |(_, m)| mtime > *m) {
+            best = Some((e.path().to_string_lossy().into_owned(), mtime));
+        }
+    }
+    Ok(best)
+}
+
 /// « Supprime » un fichier en le déplaçant dans la corbeille Obsidian (.trash).
 #[tauri::command]
 fn trash_file(path: String) -> Result<(), String> {
@@ -627,6 +655,7 @@ pub fn run() {
             write_text,
             trash_file,
             read_abs,
+            latest_file,
             open_in_obsidian,
             start_session,
             stop_session,

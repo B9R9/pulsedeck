@@ -1,0 +1,54 @@
+/* =====================================================================
+   PulseDeck — palette « toile »
+   Bleu nuit profond, fils de toile blanc bleuté, bleu électrique pour
+   l'interface, rouge vif pour l'agent actif. Tout se règle ici.
+   Les variables *-rgb (« R G B ») servent aux transparences.
+   ===================================================================== */
+:root {
+  /* Fond et surfaces */
+  --bg: #050816;              /* bleu nuit */
+  --bg-glow: #121a45;         /* halo indigo au centre */
+  --panel-rgb: 12 17 48;
+  --panel: rgb(var(--panel-rgb) / 0.72);
+  --panel-solid: #0b1030;
+  --deep-rgb: 7 10 30;
+  --shade-rgb: 2 3 12;
+  --node-fill: #0a0f2c;
+
+  /* Texte */
+  --text: #e8edff;
+  --muted: #7f8bbd;
+
+  /* Interface : bleu électrique */
+  --accent: #4d7cff;
+  --accent-rgb: 77 124 255;
+  --line: rgb(var(--web-rgb) / 0.16);
+  --line-strong: rgb(var(--accent-rgb) / 0.5);
+
+  /* Fils de la toile */
+  --web-rgb: 196 212 255;
+
+  /* Agent / pulse en cours : rouge araignée */
+  --active: #ff2e4f;
+  --active-rgb: 255 46 79;
+
+  /* Statuts */
+  --ok: #2fe0a6;              /* terminé */
+  --ok-rgb: 47 224 166;
+  --wait: #c860ff;            /* attend ta validation */
+  --wait-rgb: 200 96 255;
+  --fail: #ff7438;            /* échec */
+  --fail-rgb: 255 116 56;
+  --fail-bg-rgb: 48 10 18;
+  --agent: #8fa2ff;           /* agents du workflow */
+  --agent-rgb: 143 162 255;
+  --note: #e3e9ff;            /* notes du cerveau */
+  --note-rgb: 227 233 255;
+
+  --hud: var(--accent);
+  --mono: "SF Mono", ui-monospace, Menlo, monospace;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+}

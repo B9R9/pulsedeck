@@ -102,7 +102,7 @@ export function ProjectModal({ initial, onClose, onSettings }: { initial?: Proje
           <input
             value={p.notebook}
             onChange={(e) => set({ notebook: e.target.value })}
-            placeholder="vide = détecté automatiquement"
+            placeholder="docs/runs/run-AAAAMMJJ-HHMMSS.md"
           />
         </label>
       </div>

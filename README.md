@@ -20,8 +20,12 @@ les étapes, les pulses, l'agent actif, les fichiers qu'il lit ou modifie et les
 - La chaîne du workflow (pre-scout → scout → coder… → HITL) s'allume en direct sous la toile : branches parallèles, retries (↻), escalade OPUS.
   Le HITL final du workflow = la validation dans PulseDeck (mode pause), ou validé automatiquement en mode AUTO.
 - Les agents actifs apparaissent en satellites violets de la pulse en cours, avec leur dernière entrée du carnet.
-- **Carnet de suivi** : onglet CARNET à droite. Chemin réglable par projet ; sinon repéré dès qu'un agent écrit dans un fichier
-  nommé carnet / suivi / journal / log.
+- **Carnet de suivi** : onglet CARNET à droite. Par défaut `docs/runs/run-AAAAMMJJ-HHMMSS.md` dans le dossier du code :
+  PulseDeck suit le fichier de run le plus récent créé pendant la session. Motif réglable par projet (⚙).
+
+## Couleurs
+
+Toute la palette est dans `src/theme.css` (bleu nuit, toile blanc bleuté, bleu électrique, rouge pour l'agent actif).
 - **Interception par hooks** : chaque session lancée par PulseDeck, et chaque session interactive ⌨ Terminal, reçoit des hooks
   Claude Code (`--settings`) qui envoient ses événements (outils, agents, fins de tour) à un serveur local de PulseDeck
   (127.0.0.1, port aléatoire). Rien ne sort de ta machine, aucun identifiant ne transite. Nécessite `curl` (présent sur macOS).

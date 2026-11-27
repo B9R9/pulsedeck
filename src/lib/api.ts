@@ -15,6 +15,8 @@ export const api = {
   readText: (path: string) => invoke<string | null>("read_text", { path }),
   writeText: (path: string, content: string) => invoke<void>("write_text", { path, content }),
   readAbs: (path: string, maxBytes?: number) => invoke<string | null>("read_abs", { path, maxBytes: maxBytes ?? null }),
+  latestFile: (dir: string, prefix: string, suffix: string) =>
+    invoke<[string, number] | null>("latest_file", { dir, prefix, suffix }),
   trashFile: (path: string) => invoke<void>("trash_file", { path }),
   openInObsidian: (path?: string) => invoke<void>("open_in_obsidian", { path: path ?? null }),
   startSession: (a: {

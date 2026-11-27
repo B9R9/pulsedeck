@@ -181,11 +181,18 @@ export function Graph({
   return (
     <svg className="graph" viewBox="-560 -470 1120 940" preserveAspectRatio="xMidYMid meet">
       <g className="web">
-        {[R_CYCLE, R_PULSE, R_FILE].map((r) => (
-          <circle key={r} r={r} />
+        {/* Toile : anneaux polygonaux reliés par des rayons. */}
+        {[95, 165, 225, 285, 345, 405, 455].map((r) => (
+          <polygon
+            key={r}
+            points={Array.from({ length: 12 }, (_, i) => {
+              const p = polar(r, i * 30);
+              return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+            }).join(" ")}
+          />
         ))}
         {Array.from({ length: 12 }, (_, i) => {
-          const p = polar(R_FILE + 40, i * 30);
+          const p = polar(455, i * 30);
           return <line key={i} x1={0} y1={0} x2={p.x} y2={p.y} />;
         })}
       </g>

@@ -345,10 +345,10 @@ export function Hud() {
           )
         ) : (
           <div className="carnet">
-            <div className="faint carnet-path">{notebook.path ?? "Carnet pas encore repéré : il apparaît dès qu'un agent y écrit (ou règle son chemin dans ⚙)."}</div>
+            <div className="faint carnet-path">{notebook.path ?? `En attente du carnet du run (${notebook.pattern}). Motif réglable dans ⚙.`}</div>
             {notebook.entries.map((e) => (
-              <div key={e.n} className="carnet-entry">
-                {e.node && <span className="carnet-node">{e.node}</span>}
+              <div key={e.n} className={`carnet-entry ${e.heading ? "heading" : ""}`}>
+                {e.node && !e.heading && <span className="carnet-node">{e.node}</span>}
                 <span>{e.text}</span>
               </div>
             ))}
