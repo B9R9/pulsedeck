@@ -20,6 +20,13 @@ les étapes, les pulses, l'agent actif, les fichiers qu'il lit ou modifie et les
   **✨** découper avec Claude sans lancer, **▶** lancer.
 - **Clic** sur une ligne (ou sur un nœud de la toile) : fiche du ticket : titre, description, statut, liens, suppression, ⌨ Terminal.
 
+### Projets, éléments libres, Fix, Obsidian
+
+- **Trouver un projet dans le Finder** : 📁 dans le sélecteur de projet, à l'onboarding ou dans la fiche projet. Le dossier est analysé (nom, préfixe, branche git, stack, README, CLAUDE.md, workflows /wf, docs/runs) et la fiche se remplit seule.
+- **+ CYCLE / + PULSE / + FIX** créent des éléments sans parent (groupes « … · sans parent »). La hiérarchie est facultative ; ▲ range un élément sous un cycle.
+- **Fix** (type `bug`) : cause connue → `/wf-fix`, inconnue → `/wf-debug` (lecture seule). Pour le renommer : `TYPE_LABELS.bug` dans `src/lib/types.ts`.
+- **Obsidian** : le vault doit être enregistré dans Obsidian (`obsidian.json`), sinon le lien `obsidian://` échoue. PulseDeck l'enregistre automatiquement ; si Obsidian tournait, quitte-le (⌘Q) puis relance. ⚙ Réglages affiche un diagnostic et permet de changer le dossier du vault (`~/.pulsedeck.json`).
+
 ## Workflows /wf et suivi des agents
 
 - Chaque pulse est lancée avec le workflow du projet (`/wf-pulse` par défaut, réglable dans ⚙ : wf-cycle, wf-feat, wf-fix ou aucun).

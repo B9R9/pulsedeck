@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from "react";
-import { api } from "../lib/api";
+import { useEffect, useState, type ReactNode } from "react";
+import { api, type VaultStatus } from "../lib/api";
 import type { CycleProposal, PulseProposal } from "../lib/ai";
 import { useStore } from "../lib/store";
 import type { LinkType, PermissionMode, Project, RunMode, Status, Ticket } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
 import { WORKFLOW_LABELS } from "../lib/workflow";
-import { addLink, deleteTicket, saveProject, saveSettings, saveTicket, slugify } from "../lib/vault";
+import { addLink, deleteTicket, draftFromDetection, saveProject, saveSettings, saveTicket, slugify } from "../lib/vault";
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -25,11 +25,37 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 
 // ---------------------------------------------------------------------------
 
-export function ProjectModal({ initial, onClose, onSettings }: { initial?: Project; onClose: () => void; onSettings?: () => void }) {
+export function ProjectModal({
+  initial,
+  draft,
+  detected,
+  onClose,
+  onSettings,
+}: {
+  initial?: Project;
+  /** Nouveau projet pré-rempli (dossier déjà choisi dans le Finder). */
+  draft?: Project;
+  detected?: string[];
+  onClose: () => void;
+  onSettings?: () => void;
+}) {
   const { projects, reloadProjects, selectProject, setError } = useStore();
+  const [summary, setSummary] = useState<string[]>(detected ?? []);
   const [p, setP] = useState<Project>(
-    initial ?? { slug: "", name: "", prefix: "", repo: "", mode: "auto", permissionMode: "acceptEdits", workflow: "wf-pulse", notebook: "", body: "" },
+    initial ?? draft ?? { slug: "", name: "", prefix: "", repo: "", mode: "auto", permissionMode: "acceptEdits", workflow: "wf-pulse", notebook: "", body: "" },
   );
+  // Choisit un dossier dans le Finder ; un nouveau projet est pré-rempli, un projet existant ne change que de dossier.
+  const pick = async () => {
+    try {
+      const dir = await api.pickFolder("Choisis le dossier du projet", p.repo || undefined);
+      if (!dir) return;
+      const d = draftFromDetection(await api.detectProject(dir));
+      setSummary(d.summary);
+      setP((cur) => (initial ? { ...cur, repo: d.project.repo } : { ...d.project, mode: cur.mode, permissionMode: cur.permissionMode }));
+    } catch (e) {
+      setError(String(e));
+    }
+  };
   const set = (k: Partial<Project>) => setP((cur) => ({ ...cur, ...k }));
   const save = async () => {
     if (!p.name.trim()) return;
@@ -75,8 +101,20 @@ export function ProjectModal({ initial, onClose, onSettings }: { initial?: Proje
       </div>
       <label>
         Dossier du code (où Claude Code travaille)
-        <input value={p.repo} onChange={(e) => set({ repo: e.target.value })} placeholder="/Users/baptiste/mon-projet (facultatif)" />
+        <div className="row">
+          <input value={p.repo} onChange={(e) => set({ repo: e.target.value })} placeholder="/Users/baptiste/mon-projet (facultatif)" />
+          <button type="button" className="primary pick" onClick={pick}>
+            📁 Choisir dans le Finder…
+          </button>
+        </div>
       </label>
+      {summary.length > 0 && (
+        <div className="detected">
+          Détecté : {summary.map((x) => (
+            <span key={x} className="chip">{x}</span>
+          ))}
+        </div>
+      )}
       <label>
         Permissions de Claude Code dans les sessions lancées par PulseDeck
         <select value={p.permissionMode} onChange={(e) => set({ permissionMode: e.target.value as PermissionMode })}>
@@ -125,7 +163,7 @@ export function ProjectModal({ initial, onClose, onSettings }: { initial?: Proje
 // ---------------------------------------------------------------------------
 
 export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () => void }) {
-  const { tickets, reloadTickets, setError, openInTerminal } = useStore();
+  const { tickets, reloadTickets, setError, openInTerminal, openInObsidian } = useStore();
   const [t, setT] = useState<Ticket>({ ...ticket, links: { ...ticket.links } });
   const [linkType, setLinkType] = useState<LinkType>("depends_on");
   const [linkTarget, setLinkTarget] = useState("");
@@ -168,6 +206,15 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
           </select>
         </label>
       </div>
+      {t.type === "bug" && (
+        <label>
+          Cause du {TYPE_LABELS.bug.toLowerCase()}
+          <select value={t.cause ?? "known"} onChange={(e) => set({ cause: e.target.value as "known" | "unknown" })}>
+            <option value="known">Connue ou plausible → workflow /wf-fix (corrige, avec test qui échoue d'abord)</option>
+            <option value="unknown">Inconnue → workflow /wf-debug (lecture seule, cherche la cause)</option>
+          </select>
+        </label>
+      )}
       <label>
         Description (Markdown — un [[lien]] vers une note du cerveau l'ajoute au contexte de la session)
         <textarea rows={12} value={t.body} onChange={(e) => set({ body: e.target.value })} />
@@ -220,7 +267,7 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
         <button className="danger" onClick={remove}>
           {confirmDel ? (kids.length ? `Confirmer (${kids.length} enfant(s) orphelin(s))` : "Confirmer la suppression") : "Supprimer"}
         </button>
-        <button onClick={() => api.openInObsidian(t.path)}>Ouvrir dans Obsidian</button>
+        <button onClick={() => openInObsidian(t.path)}>Ouvrir dans Obsidian</button>
         <button onClick={() => openInTerminal(t)} title="Session Claude Code interactive, suivie en direct dans PulseDeck">
           ⌨ Terminal
         </button>
@@ -325,15 +372,59 @@ export function ProposalModal({
 // ---------------------------------------------------------------------------
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
-  const { settings, setSettings, vaultRoot } = useStore();
+  const { settings, setSettings, vaultRoot, openInObsidian, setError } = useStore();
   const [claudePath, setClaudePath] = useState(settings.claudePath);
+  const [vault, setVault] = useState(vaultRoot);
+  const [status, setStatus] = useState<VaultStatus | null>(null);
+  const refresh = () => api.vaultStatus().then(setStatus).catch(() => setStatus(null));
+  useEffect(() => {
+    refresh();
+  }, []);
+  const ok = (v: boolean) => <span className={v ? "ok" : "ko"}>{v ? "✓" : "✗"}</span>;
+  const pickVault = async () => {
+    const dir = await api.pickFolder("Choisis le dossier du vault (cerveau)", vault || undefined).catch((e) => (setError(String(e)), null));
+    if (dir) setVault(dir);
+  };
   return (
     <Modal title="Réglages" onClose={onClose}>
       <label>
-        Vault (cerveau Obsidian)
-        <input value={vaultRoot} disabled />
+        Vault Obsidian (cerveau : tickets, notes, journal)
+        <div className="row">
+          <input value={vault} onChange={(e) => setVault(e.target.value)} />
+          <button type="button" onClick={pickVault}>
+            📁 Choisir…
+          </button>
+        </div>
       </label>
-      <p className="muted">Pour utiliser un autre dossier, lance l'app avec la variable PULSEDECK_VAULT.</p>
+      {vault !== vaultRoot && (
+        <div className="actions" style={{ marginTop: 0 }}>
+          <span className="faint">Les tickets déjà créés restent dans l'ancien dossier (rien n'est déplacé).</span>
+          <button
+            className="primary"
+            onClick={async () => {
+              await api.setVault(vault).catch((e) => setError(String(e)));
+              window.location.reload();
+            }}
+          >
+            Utiliser ce vault et recharger
+          </button>
+        </div>
+      )}
+      {status && (
+        <div className="diag">
+          <div>{ok(status.vaultExists)} Dossier du vault : {status.vault} ({status.noteCount} notes Markdown)</div>
+          <div>{ok(status.installed)} Obsidian installé{status.running ? " · ouvert en ce moment" : ""}</div>
+          <div>{ok(status.registered)} Vault connu d'Obsidian{status.registered ? "" : " (sera ajouté automatiquement au premier clic sur « Ouvrir dans Obsidian »)"}</div>
+          <button
+            onClick={async () => {
+              await openInObsidian();
+              setTimeout(refresh, 800);
+            }}
+          >
+            🧠 Ouvrir le vault dans Obsidian
+          </button>
+        </div>
+      )}
       <label>
         Commande Claude Code
         <input value={claudePath} onChange={(e) => setClaudePath(e.target.value)} placeholder="claude" />

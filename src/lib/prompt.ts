@@ -1,6 +1,7 @@
 import type { Project, Ticket } from "./types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS } from "./types";
 import { linkedBrainNotes, projectCwd } from "./vault";
+import { workflowFor } from "./workflow";
 
 const section = (title: string, body: string) => (body.trim() ? `## ${title}\n\n${body.trim()}\n\n` : "");
 
@@ -42,12 +43,13 @@ export async function buildSessionPrompt(project: Project, all: Ticket[], ticket
   const notes = await linkedBrainNotes(chain.map((t) => t.body).concat(project.body));
   for (const n of notes) p += section(`Note du cerveau : ${n.name}`, n.content);
 
-  const wf = project.workflow && project.workflow !== "none" ? project.workflow : null;
+  const wf = workflowFor(project, ticket);
   if (wf) {
     p += section(
       "Consignes PulseDeck",
       [
         `Exécute ce ticket avec le workflow /${wf}, en suivant ses étapes.`,
+        ...(wf === "wf-debug" ? ["Cause inconnue : diagnostique sans rien modifier, et termine par la cause racine et le correctif proposé."] : []),
         "La validation humaine finale (HITL) se fait dans PulseDeck après la session : termine par ton rapport HITL, sans attendre de réponse.",
         "Ne commit pas et ne push pas.",
       ].join("\n"),

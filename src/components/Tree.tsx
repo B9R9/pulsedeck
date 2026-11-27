@@ -1,13 +1,16 @@
 import { Fragment, useState } from "react";
 import { useStore } from "../lib/store";
 import type { Ticket, TicketType } from "../lib/types";
-import { STATUS_LABELS } from "../lib/types";
-import { childrenOf, newTicket, pulsesUnder, saveTicket } from "../lib/vault";
+import { STATUS_LABELS, TYPE_LABELS, isLeaf } from "../lib/types";
+import { childrenOf, newTicket, pulsesUnder, saveTicket, sameKind } from "../lib/vault";
+
+/** Types qu'on peut ajouter sous chaque type. La hiérarchie est facultative : tout peut aussi être posé à la racine. */
+const CHILD_TYPES: Record<TicketType, TicketType[]> = { feature: ["cycle"], cycle: ["pulse", "bug"], pulse: [], bug: [] };
+const ROOT_ORDER: TicketType[] = ["feature", "cycle", "pulse", "bug"];
 
 /**
- * Arbre de gestion manuelle : Features › Cycles › Pulses.
+ * Arbre de gestion manuelle : Features › Cycles › Pulses / Fix, avec cycles, pulses et fix aussi posables seuls.
  * Créer (+), modifier (clic), réordonner (↑↓), découper avec Claude (✨), lancer (▶).
- * La suppression, le statut et les liens se règlent dans la fiche du ticket.
  */
 export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Ticket) => void }) {
   const s = useStore();
@@ -20,6 +23,14 @@ export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Tick
   const busy = !!run.current || !!run.awaiting || !!planning;
   const isOpen = (id: string) => open[id] ?? (id === focus || tickets.some((t) => t.parent === id && t.id === run.current?.ticketId));
   const toggle = (id: string) => setOpen({ ...open, [id]: !isOpen(id) });
+  const ids = new Set(tickets.map((t) => t.id));
+  const roots = tickets.filter((t) => !t.parent || !ids.has(t.parent));
+
+  const startAdd = (parent: string | null, type: TicketType) => {
+    if (parent) setOpen({ ...open, [parent]: true });
+    setDraft("");
+    setAdding({ parent, type });
+  };
 
   const create = async () => {
     if (!adding || !draft.trim()) return setAdding(null);
@@ -27,14 +38,19 @@ export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Tick
     await saveTicket(t);
     await s.reloadTickets();
     if (adding.parent) setOpen({ ...open, [adding.parent]: true });
-    if (t.type === "feature") s.setFocus(t.id);
+    if (!t.parent) s.setFocus(t.id);
     setDraft("");
     setAdding(null);
     onEdit(t); // ouvre la fiche pour écrire la description
   };
 
+  const siblingsOf = (t: Ticket) =>
+    (t.parent && ids.has(t.parent) ? childrenOf(tickets, t.parent) : roots.filter((r) => r.type === t.type))
+      .filter((x) => sameKind(x.type, t.type))
+      .sort((a, b) => a.order - b.order);
+
   const move = async (t: Ticket, dir: -1 | 1) => {
-    const sibs = t.parent ? childrenOf(tickets, t.parent) : tickets.filter((x) => x.type === "feature").sort((a, b) => a.order - b.order);
+    const sibs = siblingsOf(t);
     const i = sibs.findIndex((x) => x.id === t.id);
     if (!sibs[i + dir]) return;
     sibs.splice(i, 1);
@@ -48,14 +64,14 @@ export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Tick
     await s.reloadTickets();
   };
 
-  const AddInput = ({ type, parent, depth }: { type: TicketType; parent: string | null; depth: number }) =>
-    adding && adding.parent === parent && adding.type === type ? (
+  const addInput = (parent: string | null, depth: number) =>
+    adding && adding.parent === parent ? (
       <input
         autoFocus
         className="tree-input"
         style={{ marginLeft: depth * 14 }}
         value={draft}
-        placeholder={`Titre ${type === "feature" ? "de la feature" : type === "cycle" ? "du cycle" : "de la pulse"} (Entrée)`}
+        placeholder={`Titre · ${TYPE_LABELS[adding.type]} (Entrée)`}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") create();
@@ -65,23 +81,24 @@ export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Tick
       />
     ) : null;
 
-  const Row = ({ t, depth, index, count }: { t: Ticket; depth: number; index: number; count: number }) => {
+  const row = (t: Ticket, depth: number, index: number, count: number) => {
     const kids = childrenOf(tickets, t.id);
-    const ps = t.type === "pulse" ? [] : pulsesUnder(tickets, t);
+    const ps = isLeaf(t) ? [] : pulsesUnder(tickets, t);
     const done = ps.filter((p) => p.status === "done").length;
-    const childType: TicketType | null = t.type === "feature" ? "cycle" : t.type === "cycle" ? "pulse" : null;
+    const childTypes = CHILD_TYPES[t.type];
+    const canHaveKids = childTypes.length > 0;
     return (
       <>
         <div
           className={`tree-row ${t.type} ${t.status} ${t.id === focus ? "focus" : ""} ${t.id === run.current?.ticketId ? "live" : ""}`}
           style={{ paddingLeft: 6 + depth * 14 }}
           onClick={() => {
-            if (t.type === "feature") s.setFocus(t.id);
+            if (!t.parent) s.setFocus(t.id);
             onEdit(t);
           }}
-          title={`${t.id} · ${t.title} — ${STATUS_LABELS[t.status]}`}
+          title={`${TYPE_LABELS[t.type]} ${t.id} · ${t.title} — ${STATUS_LABELS[t.status]}`}
         >
-          {childType ? (
+          {canHaveKids ? (
             <button
               className="tree-caret"
               onClick={(e) => {
@@ -96,27 +113,24 @@ export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Tick
           )}
           <span className={`dot ${t.status}`} />
           <span className="tree-title">{t.title}</span>
-          {ps.length > 0 && <span className="tree-count">{done}/{ps.length}</span>}
+          {ps.length > 0 && !isLeaf(t) && <span className="tree-count">{done}/{ps.length}</span>}
           <span className="tree-actions" onClick={(e) => e.stopPropagation()}>
             <button title="Monter" disabled={index === 0} onClick={() => move(t, -1)}>↑</button>
             <button title="Descendre" disabled={index === count - 1} onClick={() => move(t, 1)}>↓</button>
-            {childType && (
+            {childTypes.map((ct) => (
+              <button key={ct} title={`Ajouter : ${TYPE_LABELS[ct]}`} onClick={() => startAdd(t.id, ct)}>
+                {ct === "bug" ? "▲" : "+"}
+              </button>
+            ))}
+            {canHaveKids && (
               <button
-                title={`Ajouter ${childType === "cycle" ? "un cycle" : "une pulse"}`}
+                title="Découper avec Claude (sans lancer)"
+                disabled={busy}
                 onClick={() => {
                   setOpen({ ...open, [t.id]: true });
-                  setDraft("");
-                  setAdding({ parent: t.id, type: childType });
+                  s.plan(t);
                 }}
               >
-                +
-              </button>
-            )}
-            {childType && (
-              <button title="Découper avec Claude (sans lancer)" disabled={busy} onClick={() => {
-                  setOpen({ ...open, [t.id]: true });
-                  s.plan(t);
-                }}>
                 ✨
               </button>
             )}
@@ -125,45 +139,49 @@ export function Tree({ focus, onEdit }: { focus: string | null; onEdit: (t: Tick
             </button>
           </span>
         </div>
-        {childType && isOpen(t.id) && (
+        {canHaveKids && isOpen(t.id) && (
           <>
             {kids.map((k, i) => (
-              <Fragment key={k.id}>{Row({ t: k, depth: depth + 1, index: i, count: kids.length })}</Fragment>
+              <Fragment key={k.id}>{row(k, depth + 1, i, kids.length)}</Fragment>
             ))}
             {kids.length === 0 && !(adding?.parent === t.id) && (
               <div className="tree-empty" style={{ paddingLeft: 26 + (depth + 1) * 14 }}>
                 vide · + pour ajouter, ✨ pour découper
               </div>
             )}
-            {AddInput({ type: childType, parent: t.id, depth: depth + 1 })}
+            {addInput(t.id, depth + 1)}
           </>
         )}
       </>
     );
   };
 
-  const features = tickets.filter((t) => t.type === "feature").sort((a, b) => a.order - b.order);
+  const sections = ROOT_ORDER.map((type) => ({ type, items: roots.filter((r) => r.type === type).sort((a, b) => a.order - b.order) }));
   return (
     <div className="tree">
-      <div className="hud-title">
-        FEATURES
-        <span className="spacer" />
-        <button
-          className="tree-add"
-          onClick={() => {
-            setDraft("");
-            setAdding({ parent: null, type: "feature" });
-          }}
-        >
-          + FEATURE
-        </button>
+      <div className="hud-title">À FAIRE</div>
+      <div className="tree-new">
+        {ROOT_ORDER.map((type) => (
+          <button key={type} className="tree-add" title={`Nouveau : ${TYPE_LABELS[type]} (seul, sans parent)`} onClick={() => startAdd(null, type)}>
+            + {TYPE_LABELS[type].toUpperCase()}
+          </button>
+        ))}
       </div>
-      {AddInput({ type: "feature", parent: null, depth: 0 })}
-      {features.length === 0 && !adding && <div className="faint">Aucune feature. Tape une demande en bas, ou + FEATURE.</div>}
-      {features.map((f, i) => (
-        <Fragment key={f.id}>{Row({ t: f, depth: 0, index: i, count: features.length })}</Fragment>
-      ))}
-      <div className="tree-help faint">Clic : ouvrir la fiche (titre, description, statut, liens, suppression). Survol : ↑↓ + ✨ ▶</div>
+      {addInput(null, 0)}
+      {roots.length === 0 && !adding && <div className="faint">Rien pour l'instant. Tape une demande en bas, ou utilise les boutons +.</div>}
+      {sections.map(({ type, items }) =>
+        items.length === 0 ? null : (
+          <Fragment key={type}>
+            {type !== "feature" && <div className="tree-group">{TYPE_LABELS[type]} · sans parent</div>}
+            {items.map((r, i) => (
+              <Fragment key={r.id}>{row(r, 0, i, items.length)}</Fragment>
+            ))}
+          </Fragment>
+        ),
+      )}
+      <div className="tree-help faint">
+        Un cycle, une pulse ou un fix peut vivre seul ou sous une feature / un cycle. Clic : fiche complète. Survol : ↑↓ + ✨ ▶
+      </div>
     </div>
   );
 }

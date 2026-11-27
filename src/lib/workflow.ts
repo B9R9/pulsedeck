@@ -102,6 +102,12 @@ export const WORKFLOWS: Record<string, string[][]> = {
   ],
 };
 
+/** Workflow d'un ticket : un bug suit /wf-fix (cause connue) ou /wf-debug (inconnue), le reste le workflow du projet. */
+export function workflowFor(project: { workflow: string } | null, ticket: { type: string; cause?: string } | undefined): string | null {
+  if (ticket?.type === "bug") return ticket.cause === "unknown" ? "wf-debug" : "wf-fix";
+  return project && project.workflow !== "none" ? project.workflow : null;
+}
+
 export const WORKFLOW_LABELS: Record<string, string> = {
   "wf-pulse": "/wf-pulse : micro-tâche, 1 à 3 fichiers",
   "wf-cycle": "/wf-cycle : tâche moyenne avec plan",

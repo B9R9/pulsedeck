@@ -3,6 +3,30 @@ import type { SessionRecord } from "./types";
 
 // Fines enveloppes autour des commandes Rust (src-tauri/src/lib.rs).
 
+export interface VaultStatus {
+  vault: string;
+  vaultExists: boolean;
+  noteCount: number;
+  installed: boolean;
+  running: boolean;
+  registered: boolean;
+  configPath: string;
+}
+
+export interface DetectedProject {
+  path: string;
+  name: string;
+  prefix: string;
+  isGit: boolean;
+  branch: string | null;
+  remote: string | null;
+  stack: string[];
+  description: string;
+  hasClaudeMd: boolean;
+  hasRunsDir: boolean;
+  workflows: string[];
+}
+
 export interface MdFile {
   path: string;
   content: string;
@@ -18,7 +42,11 @@ export const api = {
   latestFile: (dir: string, prefix: string, suffix: string) =>
     invoke<[string, number] | null>("latest_file", { dir, prefix, suffix }),
   trashFile: (path: string) => invoke<void>("trash_file", { path }),
-  openInObsidian: (path?: string) => invoke<void>("open_in_obsidian", { path: path ?? null }),
+  openInObsidian: (path?: string) => invoke<string>("open_in_obsidian", { path: path ?? null }),
+  vaultStatus: () => invoke<VaultStatus>("vault_status"),
+  setVault: (path: string) => invoke<void>("set_vault", { path }),
+  pickFolder: (prompt: string, start?: string) => invoke<string | null>("pick_folder", { prompt, start: start ?? null }),
+  detectProject: (path: string) => invoke<DetectedProject>("detect_project", { path }),
   startSession: (a: {
     sessionId: string;
     ticketId: string;

@@ -1,4 +1,4 @@
-export type TicketType = "feature" | "cycle" | "pulse";
+export type TicketType = "feature" | "cycle" | "pulse" | "bug";
 export type Status = "todo" | "running" | "review" | "done" | "failed";
 export type RunMode = "auto" | "human";
 export type PermissionMode = "default" | "acceptEdits" | "plan" | "bypassPermissions";
@@ -21,11 +21,22 @@ export const STATUS_LABELS: Record<Status, string> = {
   failed: "Échec",
 };
 
+/**
+ * Noms affichés des types de ticket. Pour renommer le type « bug », change UNIQUEMENT `bug` ici
+ * (l'identifiant interne reste « bug » et les fichiers existants ne changent pas).
+ */
 export const TYPE_LABELS: Record<TicketType, string> = {
   feature: "Feature",
   cycle: "Cycle",
   pulse: "Pulse",
+  bug: "Fix",
 };
+
+/** Cause d'un bug : connue → /wf-fix, inconnue → /wf-debug (lecture seule). */
+export type BugCause = "known" | "unknown";
+
+/** Ticket feuille : une session Claude Code travaille dessus (pulse ou bug). */
+export const isLeaf = (t: { type: TicketType }) => t.type === "pulse" || t.type === "bug";
 
 export interface Project {
   slug: string;
@@ -51,6 +62,8 @@ export interface Ticket {
   parent: string | null;
   order: number;
   links: Partial<Record<LinkType, string[]>>;
+  /** Bug uniquement : cause connue ou non (choisit le workflow). */
+  cause?: BugCause;
   created: string;
   body: string;
   /** Chemin relatif au vault. */

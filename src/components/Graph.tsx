@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { SessionRecord, Ticket } from "../lib/types";
+import { isLeaf } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS } from "../lib/types";
 import { childrenOf, wikilinks } from "../lib/vault";
 import { sessionEvents } from "../lib/workflow";
@@ -91,7 +92,20 @@ export function Graph({
     const edges: GEdge[] = [];
     const pos = new Map<string, { x: number; y: number; angle: number }>();
     const center = { x: 0, y: 0 };
-    const cycles = childrenOf(tickets, feature.id).filter((t) => t.type === "cycle");
+    const addLeaf = (pl: Ticket, a: number, from: { x: number; y: number }, r: number) => {
+      const pp = polar(r, a);
+      pos.set(pl.id, { ...pp, angle: a });
+      nodes.push({ id: pl.id, kind: "pulse", ...pp, label: trunc(pl.title, 24), title: `${pl.id} · ${pl.title}`, status: pl.status, ticket: pl });
+      edges.push({ id: `t-${pl.id}`, a: from, b: pp, kind: "tree", active: pl.id === currentId, status: pl.status });
+    };
+    // La racine peut être une feature (cycles en orbite), un cycle (ses pulses en orbite) ou une pulse / un bug seul.
+    const cycles = feature.type === "feature" ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle") : [];
+    if (feature.type === "cycle") {
+      const leaves = childrenOf(tickets, feature.id).filter(isLeaf);
+      leaves.forEach((pl, k) => addLeaf(pl, -90 + (360 * k) / Math.max(leaves.length, 1), center, R_CYCLE + 40));
+    } else if (isLeaf(feature)) {
+      addLeaf(feature, -90, center, R_CYCLE + 40);
+    }
     const n = Math.max(cycles.length, 1);
     const sector = 360 / n;
 
@@ -100,16 +114,13 @@ export function Graph({
       const p = polar(R_CYCLE, angle);
       pos.set(c.id, { ...p, angle });
       nodes.push({ id: c.id, kind: "cycle", ...p, label: `${String(i + 1).padStart(2, "0")} ${trunc(c.title, 26)}`, title: c.title, status: c.status, ticket: c });
-      const pulses = childrenOf(tickets, c.id).filter((t) => t.type === "pulse");
+      const pulses = childrenOf(tickets, c.id).filter(isLeaf);
       const live = pulses.some((x) => x.id === currentId);
       edges.push({ id: `t-${c.id}`, a: center, b: p, kind: "tree", active: live, status: c.status });
       const span = Math.min(sector * 0.78, 22 * Math.max(pulses.length - 1, 1));
       pulses.forEach((pl, k) => {
         const a = pulses.length === 1 ? angle : angle - span / 2 + (span * k) / (pulses.length - 1);
-        const pp = polar(R_PULSE, a);
-        pos.set(pl.id, { ...pp, angle: a });
-        nodes.push({ id: pl.id, kind: "pulse", ...pp, label: trunc(pl.title, 24), title: `${pl.id} · ${pl.title}`, status: pl.status, ticket: pl });
-        edges.push({ id: `t-${pl.id}`, a: p, b: pp, kind: "tree", active: pl.id === currentId, status: pl.status });
+        addLeaf(pl, a, p, R_PULSE);
       });
     });
 
@@ -222,7 +233,8 @@ export function Graph({
           <g className="pop">
             {n.kind === "cycle" && <circle r="15" />}
             {n.kind === "cycle" && <circle r="21" className="halo" />}
-            {n.kind === "pulse" && <rect x="-8" y="-8" width="16" height="16" transform="rotate(45)" />}
+            {n.kind === "pulse" && n.ticket?.type !== "bug" && <rect x="-8" y="-8" width="16" height="16" transform="rotate(45)" />}
+            {n.kind === "pulse" && n.ticket?.type === "bug" && <polygon className="bugmark" points="0,-11 10,7 -10,7" />}
             {n.kind === "pulse" && n.id === currentId && <circle r="24" className="ping" />}
             {n.kind === "file" && <rect x="-5" y="-6" width="10" height="12" rx="1.5" />}
             {n.kind === "note" && <polygon points="0,-8 7,-4 7,4 0,8 -7,4 -7,-4" />}

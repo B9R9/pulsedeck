@@ -1,7 +1,7 @@
 import YAML from "yaml";
-import { api } from "./api";
+import { api, type DetectedProject } from "./api";
 import type { LinkType, Project, Settings, Status, Ticket, TicketType } from "./types";
-import { LINK_TYPES } from "./types";
+import { LINK_TYPES, isLeaf } from "./types";
 
 // Le vault est la source de vérité : un fichier Markdown + frontmatter YAML par élément.
 //
@@ -112,14 +112,45 @@ export async function saveProject(p: Project): Promise<void> {
 /** Dossier où tournent les sessions : le repo du projet, sinon le dossier du projet dans le vault. */
 export const projectCwd = (p: Project) => p.repo.trim() || `${vaultRoot}/projects/${p.slug}`;
 
+/** Brouillon de projet pré-rempli à partir d'un dossier (nom, préfixe, pile, git, workflows…). */
+export function draftFromDetection(d: DetectedProject): { project: Project; summary: string[] } {
+  const bits: string[] = [];
+  if (d.stack.length) bits.push(`Pile : ${d.stack.join(", ")}.`);
+  if (d.isGit) bits.push(`Dépôt git${d.branch ? ` (branche ${d.branch})` : ""}.`);
+  if (d.hasClaudeMd) bits.push("Les conventions du projet sont dans CLAUDE.md, que Claude Code lit seul.");
+  const body = [d.description, bits.join(" ")].filter(Boolean).join("\n\n");
+  const summary = [
+    ...d.stack,
+    d.isGit ? `git${d.branch ? ` · ${d.branch}` : ""}` : "pas de git",
+    d.hasClaudeMd ? "CLAUDE.md" : "",
+    d.workflows.length ? `${d.workflows.length} workflows /wf` : "aucun workflow /wf",
+    d.hasRunsDir ? "docs/runs ✓" : "",
+  ].filter(Boolean);
+  return {
+    summary,
+    project: {
+      slug: "",
+      name: d.name,
+      prefix: d.prefix,
+      repo: d.path,
+      mode: "auto",
+      permissionMode: "acceptEdits",
+      workflow: d.workflows.includes("wf-pulse") ? "wf-pulse" : "none",
+      notebook: "",
+      body,
+    },
+  };
+}
+
 // ---------- tickets ----------
 
-const FOLDER: Record<TicketType, string> = { feature: "features", cycle: "cycles", pulse: "pulses" };
+const FOLDER: Record<TicketType, string> = { feature: "features", cycle: "cycles", pulse: "pulses", bug: "bugs" };
+const TYPES = Object.keys(FOLDER) as TicketType[];
 
 function toTicket(project: string, path: string, content: string): Ticket | null {
   const { data, body } = parseMd(content);
   const type = data.type as TicketType;
-  if (!["feature", "cycle", "pulse"].includes(type)) return null;
+  if (!TYPES.includes(type)) return null;
   const links: Ticket["links"] = {};
   for (const lt of LINK_TYPES) {
     const v = data[lt];
@@ -134,6 +165,7 @@ function toTicket(project: string, path: string, content: string): Ticket | null
     parent: data.parent ? unlink(data.parent) : null,
     order: Number(data.order ?? 0),
     links,
+    cause: type === "bug" ? (data.cause === "unknown" ? "unknown" : "known") : undefined,
     created: String(data.created ?? ""),
     body,
     path,
@@ -142,7 +174,7 @@ function toTicket(project: string, path: string, content: string): Ticket | null
 
 export async function loadTickets(slug: string): Promise<Ticket[]> {
   const out: Ticket[] = [];
-  for (const t of ["feature", "cycle", "pulse"] as TicketType[]) {
+  for (const t of TYPES) {
     const files = await api.listMd(`projects/${slug}/${FOLDER[t]}`);
     for (const f of files) {
       const tk = toTicket(slug, f.path, f.content);
@@ -163,6 +195,10 @@ export async function saveTicket(t: Ticket): Promise<void> {
     parent: t.parent ? link(t.parent) : undefined,
     order: t.order,
     created: t.created,
+    cause: t.type === "bug" ? (t.cause ?? "known") : undefined,
+    // Pour Obsidian : titre lisible dans la recherche et les [[liens]], filtre par étiquette.
+    aliases: [t.title],
+    tags: [`pulsedeck/${t.type}`],
   };
   for (const lt of LINK_TYPES) {
     const v = t.links[lt];
@@ -179,7 +215,7 @@ export function newTicket(
 ): Ticket {
   const max = all.reduce((m, t) => Math.max(m, idNum(t.id)), 0);
   const id = `${project.prefix}-${max + 1}`;
-  const siblings = all.filter((t) => t.type === type && (t.parent ?? null) === (fields.parent ?? null));
+  const siblings = all.filter((t) => sameKind(t.type, type) && (t.parent ?? null) === (fields.parent ?? null));
   return {
     id,
     project: project.slug,
@@ -195,6 +231,9 @@ export function newTicket(
   };
 }
 
+/** Pulses et bugs partagent le même ordre d'exécution. */
+export const sameKind = (a: TicketType, b: TicketType) => a === b || (isLeaf({ type: a }) && isLeaf({ type: b }));
+
 export const deleteTicket = (t: Ticket) => api.trashFile(t.path);
 
 export const childrenOf = (all: Ticket[], id: string) =>
@@ -202,11 +241,11 @@ export const childrenOf = (all: Ticket[], id: string) =>
 
 /** Pulses d'une feature ou d'un cycle, dans l'ordre d'exécution (cycle par cycle). */
 export function pulsesUnder(all: Ticket[], t: Ticket): Ticket[] {
-  if (t.type === "pulse") return [t];
-  if (t.type === "cycle") return childrenOf(all, t.id).filter((x) => x.type === "pulse");
+  if (isLeaf(t)) return [t];
+  if (t.type === "cycle") return childrenOf(all, t.id).filter(isLeaf);
   return childrenOf(all, t.id)
     .filter((x) => x.type === "cycle")
-    .flatMap((c) => childrenOf(all, c.id).filter((x) => x.type === "pulse"));
+    .flatMap((c) => childrenOf(all, c.id).filter(isLeaf));
 }
 
 /** Recalcule le statut des cycles et features à partir de leurs pulses. Retourne les tickets modifiés. */

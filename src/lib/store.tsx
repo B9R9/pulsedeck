@@ -5,6 +5,7 @@ import { buildSessionPrompt } from "./prompt";
 import { proposeCycles, proposePulses } from "./ai";
 import { say } from "./voice";
 import type { Project, RunMode, Settings, Ticket } from "./types";
+import { isLeaf } from "./types";
 import {
   childrenOf,
   initVault,
@@ -59,6 +60,11 @@ interface Store {
   setFocus: (featureId: string | null) => void;
   error: string | null;
   setError: (e: string | null) => void;
+  /** Message d'information (non bloquant). */
+  info: string | null;
+  setInfo: (m: string | null) => void;
+  /** Ouvre le vault, ou une note (chemin relatif au vault), dans Obsidian. */
+  openInObsidian: (path?: string) => Promise<void>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -68,16 +74,17 @@ export const useStore = () => {
   return s;
 };
 
-const featureOf = (all: Ticket[], t: Ticket): string | null => {
+/** Racine de l'arbre d'un ticket (feature, ou cycle / pulse / bug posé seul). */
+const rootOf = (all: Ticket[], t: Ticket): string | null => {
   const byId = new Map(all.map((x) => [x.id, x]));
-  let cur: Ticket | undefined = t;
-  while (cur && cur.type !== "feature") cur = cur.parent ? byId.get(cur.parent) : undefined;
-  return cur?.id ?? null;
+  let cur: Ticket = t;
+  while (cur.parent && byId.has(cur.parent)) cur = byId.get(cur.parent)!;
+  return cur.id;
 };
 
 const needsPlanning = (all: Ticket[], t: Ticket) => {
   const cycles = t.type === "feature" ? childrenOf(all, t.id).filter((x) => x.type === "cycle") : [t];
-  return !cycles.length || cycles.some((c) => !childrenOf(all, c.id).some((x) => x.type === "pulse"));
+  return !cycles.length || cycles.some((c) => !childrenOf(all, c.id).some(isLeaf));
 };
 
 /** Demande à Claude les cycles et/ou pulses manquants sous un ticket, et les crée. */
@@ -97,7 +104,7 @@ async function planInto(p: Project, all: Ticket[], t: Ticket, settings: Settings
   }
   const cycles = t.type === "feature" ? childrenOf(all, t.id).filter((x) => x.type === "cycle") : [t];
   for (const c of cycles) {
-    if (childrenOf(all, c.id).some((x) => x.type === "pulse")) continue;
+    if (childrenOf(all, c.id).some(isLeaf)) continue;
     for (const ps of await proposePulses(p, feature, c, [], settings)) await add("pulse", ps.title, ps.description, c.id);
   }
   return loadTickets(p.slug);
@@ -114,6 +121,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [run, setRunState] = useState<RunState>(IDLE);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [planning, setPlanning] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
 
@@ -182,7 +190,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await saveTicket(pulse);
       for (const t of rollupStatuses(all)) await saveTicket(t);
       setRun({ ...base, current: { ticketId: pulseId, sessionId }, awaiting: null, error: null });
-      setFocus(featureOf(all, pulse));
+      setFocus(rootOf(all, pulse));
       if (slugRef.current === p.slug) setTickets(all);
       await api.startSession({
         sessionId,
@@ -220,7 +228,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       let all = await loadTickets(ticket.project);
       const t = all.find((x) => x.id === ticket.id) ?? ticket;
       // Découpage automatique : feature → cycles → pulses, cycle → pulses.
-      if (t.type !== "pulse" && needsPlanning(all, t)) {
+      if (!isLeaf(t) && needsPlanning(all, t)) {
         setPlanning(t.id);
         say("J'analyse le code et je découpe le travail en pulses.");
         try {
@@ -328,7 +336,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const plan = useCallback(async (ticket: Ticket) => {
     const p = projectsRef.current.find((x) => x.slug === ticket.project);
-    if (!p || ticket.type === "pulse") return;
+    if (!p || isLeaf(ticket)) return;
     const all = await loadTickets(p.slug);
     const t = all.find((x) => x.id === ticket.id) ?? ticket;
     if (!needsPlanning(all, t)) return setError(`${t.id} est déjà découpé. Supprime ses enfants pour le redécouper, ou ajoute-les à la main.`);
@@ -425,6 +433,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setFocus,
     error,
     setError,
+    info,
+    setInfo,
+    openInObsidian: async (path?: string) => {
+      try {
+        setInfo(await api.openInObsidian(path));
+      } catch (e) {
+        setError(errMsg(e));
+      }
+    },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

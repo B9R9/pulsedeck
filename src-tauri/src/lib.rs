@@ -5,6 +5,9 @@
 //!   dont la sortie est diffusée aux fenêtres via l'événement `session-event`.
 //! - Appels IA ponctuels (`claude -p --output-format json`) pour proposer cycles et pulses.
 
+mod detect;
+mod obsidian;
+
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -18,18 +21,41 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder
 // Vault
 // ---------------------------------------------------------------------------
 
-fn vault_root() -> PathBuf {
+/// Fichier de réglages global de PulseDeck (emplacement du vault) : ~/.pulsedeck.json
+fn app_config_path() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join(".pulsedeck.json")
+}
+
+/// Vault : variable PULSEDECK_VAULT, sinon réglage de l'app, sinon ~/PulseDeck.
+pub(crate) fn vault_root() -> PathBuf {
     if let Ok(v) = std::env::var("PULSEDECK_VAULT") {
         if !v.trim().is_empty() {
-            return PathBuf::from(v);
+            return PathBuf::from(expand_home(v.trim()));
+        }
+    }
+    if let Ok(t) = fs::read_to_string(app_config_path()) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) {
+            if let Some(p) = v.get("vault").and_then(|p| p.as_str()).filter(|p| !p.trim().is_empty()) {
+                return PathBuf::from(expand_home(p.trim()));
+            }
         }
     }
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
     PathBuf::from(home).join("PulseDeck")
 }
 
+/// Change l'emplacement du vault (vide = ~/PulseDeck). L'app doit ensuite être rechargée.
+#[tauri::command]
+fn set_vault(path: String) -> Result<(), String> {
+    let p = path.trim();
+    if !p.is_empty() {
+        fs::create_dir_all(expand_home(p)).map_err(|e| format!("Impossible de créer ce dossier : {e}"))?;
+    }
+    fs::write(app_config_path(), serde_json::json!({ "vault": p }).to_string()).map_err(|e| e.to_string())
+}
+
 /// Résout un chemin relatif au vault en refusant toute sortie du vault.
-fn resolve(rel: &str) -> Result<PathBuf, String> {
+pub(crate) fn resolve(rel: &str) -> Result<PathBuf, String> {
     let p = Path::new(rel);
     for c in p.components() {
         match c {
@@ -210,36 +236,6 @@ fn trash_file(path: String) -> Result<(), String> {
     fs::rename(p, dest).map_err(|e| e.to_string())
 }
 
-/// Ouvre le vault (ou une note) dans Obsidian.
-#[tauri::command]
-fn open_in_obsidian(path: Option<String>) -> Result<(), String> {
-    let target = match path {
-        Some(p) => resolve(&p)?,
-        None => vault_root(),
-    };
-    let url = format!("obsidian://open?path={}", url_encode(&target.to_string_lossy()));
-    open_url(&url)
-}
-
-fn url_encode(s: &str) -> String {
-    let mut out = String::new();
-    for b in s.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => out.push(b as char),
-            _ => out.push_str(&format!("%{b:02X}")),
-        }
-    }
-    out
-}
-
-fn open_url(url: &str) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    let cmd = "open";
-    #[cfg(not(target_os = "macos"))]
-    let cmd = "xdg-open";
-    Command::new(cmd).arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
-}
-
 // ---------------------------------------------------------------------------
 // Claude Code
 // ---------------------------------------------------------------------------
@@ -248,7 +244,7 @@ fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
-fn expand_home(p: &str) -> String {
+pub(crate) fn expand_home(p: &str) -> String {
     if let Some(rest) = p.strip_prefix("~/") {
         if let Ok(home) = std::env::var("HOME") {
             return format!("{home}/{rest}");
@@ -656,7 +652,11 @@ pub fn run() {
             trash_file,
             read_abs,
             latest_file,
-            open_in_obsidian,
+            obsidian::open_in_obsidian,
+            obsidian::vault_status,
+            detect::pick_folder,
+            detect::detect_project,
+            set_vault,
             start_session,
             stop_session,
             list_sessions,
