@@ -2,12 +2,21 @@ import { useMemo } from "react";
 import type { SessionRecord, Ticket } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS } from "../lib/types";
 import { childrenOf, wikilinks } from "../lib/vault";
+import { sessionEvents } from "../lib/workflow";
 
 // Vue réseau : la feature au centre, ses cycles en orbite, les pulses autour,
 // les liens entre tickets, et ce que fait l'agent en direct (fichiers lus / modifiés,
 // notes du cerveau injectées).
 
-type Kind = "cycle" | "pulse" | "file" | "note";
+type Kind = "cycle" | "pulse" | "file" | "note" | "agent";
+
+export interface AgentInfo {
+  name: string;
+  status: string;
+  opus: boolean;
+  attempts: number;
+  note?: string;
+}
 interface GNode {
   id: string;
   kind: Kind;
@@ -18,12 +27,13 @@ interface GNode {
   status?: string;
   ticket?: Ticket;
   write?: boolean;
+  agent?: AgentInfo;
 }
 interface GEdge {
   id: string;
   a: { x: number; y: number };
   b: { x: number; y: number };
-  kind: "tree" | "link" | "file" | "note";
+  kind: "tree" | "link" | "file" | "note" | "agent";
   active?: boolean;
   status?: string;
 }
@@ -32,30 +42,22 @@ const R_CYCLE = 165;
 const R_PULSE = 285;
 const R_FILE = 395;
 const R_NOTE = 400;
+const R_AGENT = 205;
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const polar = (r: number, deg: number) => ({ x: r * Math.cos(rad(deg)), y: r * Math.sin(rad(deg)) });
 const trunc = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
 /** Fichiers touchés par une session, d'après ses appels d'outils. */
 export function filesTouched(session: SessionRecord | undefined): { path: string; write: boolean }[] {
-  if (!session) return [];
   const map = new Map<string, boolean>();
-  for (const l of session.lines) {
-    let j: any;
-    try {
-      j = JSON.parse(l);
-    } catch {
-      continue;
-    }
-    if (j.type !== "assistant") continue;
-    for (const c of j.message?.content ?? []) {
-      if (c.type !== "tool_use") continue;
-      const p = c.input?.file_path ?? c.input?.notebook_path ?? c.input?.path;
-      if (typeof p !== "string") continue;
-      const write = /Edit|Write/.test(c.name);
-      map.delete(p);
-      map.set(p, write || !!map.get(p));
-    }
+  for (const ev of sessionEvents(session)) {
+    if (ev.kind !== "use") continue;
+    const p = ev.input?.file_path ?? ev.input?.notebook_path ?? ev.input?.path;
+    if (typeof p !== "string") continue;
+    const write = /Edit|Write/.test(ev.name);
+    const prev = map.get(p) ?? false;
+    map.delete(p);
+    map.set(p, write || prev);
   }
   return [...map.entries()].map(([path, write]) => ({ path, write })).slice(-10);
 }
@@ -74,12 +76,14 @@ export function Graph({
   tickets,
   session,
   currentId,
+  agents = [],
   onOpen,
 }: {
   feature: Ticket;
   tickets: Ticket[];
   session?: SessionRecord;
   currentId: string | null;
+  agents?: AgentInfo[];
   onOpen: (t: Ticket) => void;
 }) {
   const { nodes, edges } = useMemo(() => {
@@ -136,6 +140,19 @@ export function Graph({
       });
     }
 
+    // Agents du workflow en cours, en satellites de la pulse active.
+    const live = currentId ? pos.get(currentId) : undefined;
+    if (live && agents.length) {
+      const span = Math.min(30 * (agents.length - 1), 100);
+      agents.forEach((ag, k) => {
+        const a = agents.length === 1 ? live.angle - 14 : live.angle - 14 - span / 2 + (span * k) / (agents.length - 1);
+        const p = polar(R_AGENT, a);
+        const id = `a-${ag.name}`;
+        nodes.push({ id, kind: "agent", ...p, label: ag.name, title: `Agent ${ag.name}${ag.note ? ` — ${ag.note}` : ""}`, status: ag.status, agent: ag });
+        edges.push({ id: `e-${id}`, a: live, b: p, kind: "agent", active: true });
+      });
+    }
+
     // Notes du cerveau citées par la feature, un cycle ou une pulse.
     const ids = new Set(tickets.map((t) => t.id));
     const sources: [Ticket, { x: number; y: number; angle: number }][] = [[feature, { ...center, angle: 90 }]];
@@ -159,7 +176,7 @@ export function Graph({
       }
     }
     return { nodes, edges };
-  }, [feature, tickets, session, currentId]);
+  }, [feature, tickets, session, currentId, agents]);
 
   return (
     <svg className="graph" viewBox="-560 -470 1120 940" preserveAspectRatio="xMidYMid meet">
@@ -202,10 +219,27 @@ export function Graph({
             {n.kind === "pulse" && n.id === currentId && <circle r="24" className="ping" />}
             {n.kind === "file" && <rect x="-5" y="-6" width="10" height="12" rx="1.5" />}
             {n.kind === "note" && <polygon points="0,-8 7,-4 7,4 0,8 -7,4 -7,-4" />}
+            {n.kind === "agent" && (
+              <>
+                <circle r="20" className="agent-ring" />
+                <polygon points="0,-11 9.5,-5.5 9.5,5.5 0,11 -9.5,5.5 -9.5,-5.5" className={n.agent?.opus ? "opus" : ""} />
+              </>
+            )}
+            {n.kind === "agent" && n.agent?.note && (
+              <text className="agent-note" x={0} y={36} textAnchor="middle">
+                « {trunc(n.agent.note, 46)} »
+              </text>
+            )}
+            {n.kind === "agent" && (n.agent?.attempts ?? 0) > 1 && (
+              <text className="agent-badge" x={0} y={-26} textAnchor="middle">
+                ↻{(n.agent?.attempts ?? 1) - 1}
+                {n.agent?.opus ? " · OPUS" : ""}
+              </text>
+            )}
             <text
               className="glabel"
-              x={n.kind === "cycle" ? 0 : n.x >= 0 ? 16 : -16}
-              y={n.kind === "cycle" ? -24 : 4}
+              x={n.kind === "cycle" ? 0 : n.kind === "agent" ? (n.x >= 0 ? 26 : -26) : n.x >= 0 ? 16 : -16}
+              y={n.kind === "cycle" ? -24 : n.kind === "agent" ? 4 : 4}
               textAnchor={n.kind === "cycle" ? "middle" : n.x >= 0 ? "start" : "end"}
             >
               {n.kind === "pulse" ? `${n.id}  ${n.label}` : n.label}

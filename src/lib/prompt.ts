@@ -42,6 +42,19 @@ export async function buildSessionPrompt(project: Project, all: Ticket[], ticket
   const notes = await linkedBrainNotes(chain.map((t) => t.body).concat(project.body));
   for (const n of notes) p += section(`Note du cerveau : ${n.name}`, n.content);
 
+  const wf = project.workflow && project.workflow !== "none" ? project.workflow : null;
+  if (wf) {
+    p += section(
+      "Consignes PulseDeck",
+      [
+        `Exécute ce ticket avec le workflow /${wf}, en suivant ses étapes.`,
+        "La validation humaine finale (HITL) se fait dans PulseDeck après la session : termine par ton rapport HITL, sans attendre de réponse.",
+        "Ne commit pas et ne push pas.",
+      ].join("\n"),
+    );
+    // Le prompt commence par la commande du workflow pour que Claude Code la déclenche.
+    return `/${wf} ${p}`;
+  }
   p += section(
     "Consignes",
     [

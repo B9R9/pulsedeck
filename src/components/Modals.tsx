@@ -4,6 +4,7 @@ import type { CycleProposal, PulseProposal } from "../lib/ai";
 import { useStore } from "../lib/store";
 import type { LinkType, PermissionMode, Project, RunMode, Status, Ticket } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
+import { WORKFLOW_LABELS } from "../lib/workflow";
 import { addLink, deleteTicket, saveProject, saveSettings, saveTicket, slugify } from "../lib/vault";
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -27,7 +28,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 export function ProjectModal({ initial, onClose, onSettings }: { initial?: Project; onClose: () => void; onSettings?: () => void }) {
   const { projects, reloadProjects, selectProject, setError } = useStore();
   const [p, setP] = useState<Project>(
-    initial ?? { slug: "", name: "", prefix: "", repo: "", mode: "auto", permissionMode: "acceptEdits", body: "" },
+    initial ?? { slug: "", name: "", prefix: "", repo: "", mode: "auto", permissionMode: "acceptEdits", workflow: "wf-pulse", notebook: "", body: "" },
   );
   const set = (k: Partial<Project>) => setP((cur) => ({ ...cur, ...k }));
   const save = async () => {
@@ -85,6 +86,26 @@ export function ProjectModal({ initial, onClose, onSettings }: { initial?: Proje
           <option value="bypassPermissions">Tout autoriser (commandes comprises)</option>
         </select>
       </label>
+      <div className="row">
+        <label>
+          Workflow Claude Code pour chaque pulse
+          <select value={p.workflow} onChange={(e) => set({ workflow: e.target.value })}>
+            {Object.entries(WORKFLOW_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Carnet de suivi des agents
+          <input
+            value={p.notebook}
+            onChange={(e) => set({ notebook: e.target.value })}
+            placeholder="vide = détecté automatiquement"
+          />
+        </label>
+      </div>
       <label>
         Contexte du projet (injecté dans chaque session, Markdown, [[liens]] vers le cerveau)
         <textarea rows={6} value={p.body} onChange={(e) => set({ body: e.target.value })} />
@@ -104,7 +125,7 @@ export function ProjectModal({ initial, onClose, onSettings }: { initial?: Proje
 // ---------------------------------------------------------------------------
 
 export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () => void }) {
-  const { tickets, reloadTickets, setError } = useStore();
+  const { tickets, reloadTickets, setError, openInTerminal } = useStore();
   const [t, setT] = useState<Ticket>({ ...ticket, links: { ...ticket.links } });
   const [linkType, setLinkType] = useState<LinkType>("depends_on");
   const [linkTarget, setLinkTarget] = useState("");
@@ -200,6 +221,9 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
           {confirmDel ? (kids.length ? `Confirmer (${kids.length} enfant(s) orphelin(s))` : "Confirmer la suppression") : "Supprimer"}
         </button>
         <button onClick={() => api.openInObsidian(t.path)}>Ouvrir dans Obsidian</button>
+        <button onClick={() => openInTerminal(t)} title="Session Claude Code interactive, suivie en direct dans PulseDeck">
+          ⌨ Terminal
+        </button>
         <span className="spacer" />
         <button onClick={onClose}>Annuler</button>
         <button className="primary" onClick={save}>

@@ -13,6 +13,20 @@ les étapes, les pulses, l'agent actif, les fichiers qu'il lit ou modifie et les
 - Commandes rapides dans la barre : `pause`, `go`, `valide`, `relance`, `stop`.
 - Annonces vocales désactivables (VOIX).
 
+## Workflows /wf et suivi des agents
+
+- Chaque pulse est lancée avec le workflow du projet (`/wf-pulse` par défaut, réglable dans ⚙ : wf-cycle, wf-feat, wf-fix ou aucun).
+- Lancer une feature sans cycles, ou un cycle sans pulses, déclenche d'abord le découpage par Claude, puis l'exécution pulse par pulse.
+- La chaîne du workflow (pre-scout → scout → coder… → HITL) s'allume en direct sous la toile : branches parallèles, retries (↻), escalade OPUS.
+  Le HITL final du workflow = la validation dans PulseDeck (mode pause), ou validé automatiquement en mode AUTO.
+- Les agents actifs apparaissent en satellites violets de la pulse en cours, avec leur dernière entrée du carnet.
+- **Carnet de suivi** : onglet CARNET à droite. Chemin réglable par projet ; sinon repéré dès qu'un agent écrit dans un fichier
+  nommé carnet / suivi / journal / log.
+- **Interception par hooks** : chaque session lancée par PulseDeck, et chaque session interactive ⌨ Terminal, reçoit des hooks
+  Claude Code (`--settings`) qui envoient ses événements (outils, agents, fins de tour) à un serveur local de PulseDeck
+  (127.0.0.1, port aléatoire). Rien ne sort de ta machine, aucun identifiant ne transite. Nécessite `curl` (présent sur macOS).
+  Les schémas des workflows sont dans `src/lib/workflow.ts` : à ajuster si tes SKILL.md évoluent.
+
 - Une **feature** se découpe en **cycles** (étapes ordonnées), chaque cycle en **pulses** (une pulse = une session Claude Code).
 - Chaque ticket est un fichier Markdown dans le vault Obsidian `~/PulseDeck/` (le « cerveau »).
 - ▶ sur une pulse, un cycle ou une feature lance les sessions Claude Code avec le ticket injecté dans le prompt.

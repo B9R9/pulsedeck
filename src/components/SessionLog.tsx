@@ -6,10 +6,11 @@ export function SessionLog({ lines }: { lines: string[] }) {
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [lines.length]);
+  const hasStream = lines.some((l) => l.startsWith('{"type":"system"') || l.startsWith('{"type":"assistant"'));
   return (
     <div className="log">
       {lines.map((l, i) => (
-        <Line key={i} raw={l} />
+        <Line key={i} raw={l} showHooks={!hasStream} />
       ))}
       <div ref={end} />
     </div>
@@ -27,7 +28,7 @@ function toolSummary(name: string, input: any): string {
   return key ? `${name} · ${short(key, 120)}` : name;
 }
 
-function Line({ raw }: { raw: string }) {
+function Line({ raw, showHooks }: { raw: string; showHooks: boolean }) {
   let j: any;
   try {
     j = JSON.parse(raw);
@@ -83,6 +84,20 @@ function Line({ raw }: { raw: string }) {
           {j.result && <div className="log-text">{j.result}</div>}
         </div>
       );
+    case "hook": {
+      // Sessions Terminal : on ne voit que les hooks.
+      if (!showHooks) return null;
+      const ev = j.hook_event_name;
+      if (ev === "PreToolUse")
+        return <div className="log-tool">⚙ {toolSummary(j.tool_name ?? "outil", j.tool_input)}</div>;
+      if (ev === "UserPromptSubmit") return <div className="log-text">› {short(j.prompt ?? "", 300)}</div>;
+      if (ev === "SubagentStop") return <div className="log-sys">agent terminé</div>;
+      if (ev === "Stop") return <div className="log-sys">— fin du tour, Claude attend dans le Terminal —</div>;
+      if (ev === "Notification") return <div className="log-sys">🔔 {short(j.message ?? "", 160)}</div>;
+      if (ev === "SessionStart") return <div className="log-sys">Session Terminal connectée à PulseDeck</div>;
+      if (ev === "SessionEnd") return <div className="log-sys">Session Terminal fermée</div>;
+      return null;
+    }
     case "stderr":
       return <div className="log-err">{j.text}</div>;
     default:

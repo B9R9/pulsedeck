@@ -35,6 +35,10 @@ export interface Project {
   repo: string;
   mode: RunMode;
   permissionMode: PermissionMode;
+  /** Workflow Claude Code utilisé pour chaque pulse (ex. « wf-pulse »), ou « none ». */
+  workflow: string;
+  /** Carnet de suivi rempli par les agents (chemin absolu ou relatif au dossier du code). Vide = détection automatique. */
+  notebook: string;
   body: string;
 }
 

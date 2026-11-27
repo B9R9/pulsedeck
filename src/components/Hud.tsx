@@ -9,6 +9,9 @@ import { Graph } from "./Graph";
 import { Reactor, type ReactorState } from "./Reactor";
 import { SessionLog } from "./SessionLog";
 import { useSessions } from "./Sessions";
+import { WorkflowTrack } from "./WorkflowTrack";
+import { activeNodes, workflowState } from "../lib/workflow";
+import { useNotebook } from "../lib/notebook";
 
 function useClock() {
   const [now, setNow] = useState(new Date());
@@ -91,6 +94,25 @@ export function Hud() {
     if (run.current) return sessions.find((x) => x.meta.sessionId === run.current!.sessionId);
     return sessions[sessions.length - 1];
   }, [sessions, run.current]);
+
+  const wfHint = project && project.workflow !== "none" ? project.workflow : null;
+  const wf = useMemo(() => workflowState(session, wfHint), [session, wfHint]);
+  const notebook = useNotebook(project, session, wf);
+  const [panel, setPanel] = useState<"flux" | "carnet">("flux");
+  const lastNote = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const e of notebook.entries) if (e.node) m.set(e.node, e.text);
+    return m;
+  }, [notebook.entries]);
+  const agents = useMemo(() => {
+    let list = activeNodes(wf);
+    if (!list.length && wf && session?.running) {
+      const all = [...wf.steps.flat(), ...wf.extras].filter((n) => n.seenAt >= 0);
+      const last = all.sort((a, b) => b.seenAt - a.seenAt)[0];
+      if (last) list = [last];
+    }
+    return list.map((n) => ({ name: n.name, status: n.status, opus: n.opus, attempts: n.attempts, note: lastNote.get(n.name) }));
+  }, [wf, session?.running, lastNote]);
 
   const submit = async () => {
     const text = input.trim();
@@ -221,6 +243,7 @@ export function Hud() {
               tickets={tickets}
               session={session && tickets.some((t) => t.id === session.meta.ticketId) ? session : undefined}
               currentId={currentId ?? null}
+              agents={session?.running ? agents : []}
               onOpen={setEditing}
             />
           )}
@@ -245,6 +268,9 @@ export function Hud() {
         </div>
 
         <div className="command-zone">
+          {wf && wf.steps.length + wf.extras.length > 0 && (
+            <WorkflowTrack wf={wf} notes={lastNote} awaiting={!!run.awaiting} validated={current?.status === "done"} />
+          )}
           {(run.awaiting || run.error || run.current) && (
             <div className="chips">
               {run.awaiting && (
@@ -302,11 +328,32 @@ export function Hud() {
       </main>
 
       <aside className="hud-right">
-        <div className="hud-title">
-          FLUX {session ? `· ${session.meta.ticketId}` : ""}
+        <div className="hud-title tabs">
+          <button className={panel === "flux" ? "on" : ""} onClick={() => setPanel("flux")}>
+            FLUX {session ? `· ${session.meta.ticketId}` : ""}
+          </button>
+          <button className={panel === "carnet" ? "on" : ""} onClick={() => setPanel("carnet")}>
+            CARNET {notebook.entries.length ? `· ${notebook.entries.length}` : ""}
+          </button>
           {session?.running && <span className="live-dot" />}
         </div>
-        {session ? <SessionLog lines={session.lines} /> : <div className="faint">Le flux de Claude Code apparaîtra ici.</div>}
+        {panel === "flux" ? (
+          session ? (
+            <SessionLog lines={session.lines} />
+          ) : (
+            <div className="faint">Le flux de Claude Code apparaîtra ici.</div>
+          )
+        ) : (
+          <div className="carnet">
+            <div className="faint carnet-path">{notebook.path ?? "Carnet pas encore repéré : il apparaît dès qu'un agent y écrit (ou règle son chemin dans ⚙)."}</div>
+            {notebook.entries.map((e) => (
+              <div key={e.n} className="carnet-entry">
+                {e.node && <span className="carnet-node">{e.node}</span>}
+                <span>{e.text}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </aside>
 
       {s.error && (
@@ -333,7 +380,7 @@ function Onboarding() {
     if (!name.trim()) return;
     const slug = slugify(name);
     const prefix = (name.replace(/[^A-Za-z]/g, "").slice(0, 3) || "PD").toUpperCase();
-    await saveProject({ slug, name: name.trim(), prefix, repo: repo.trim(), mode: "auto", permissionMode: "acceptEdits", body: "" });
+    await saveProject({ slug, name: name.trim(), prefix, repo: repo.trim(), mode: "auto", permissionMode: "acceptEdits", workflow: "wf-pulse", notebook: "", body: "" });
     await s.reloadProjects();
     s.selectProject(slug);
   };

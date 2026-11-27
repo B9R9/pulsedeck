@@ -148,6 +148,25 @@ fn write_text(path: String, content: String) -> Result<(), String> {
     fs::write(p, content).map_err(|e| e.to_string())
 }
 
+/// Lit la fin d'un fichier hors du vault (carnet de suivi des agents). Chemin absolu ou ~/…
+#[tauri::command]
+fn read_abs(path: String, max_bytes: Option<u64>) -> Result<Option<String>, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let p = PathBuf::from(expand_home(&path));
+    if !p.is_file() {
+        return Ok(None);
+    }
+    let mut f = fs::File::open(&p).map_err(|e| e.to_string())?;
+    let len = f.metadata().map_err(|e| e.to_string())?.len();
+    let max = max_bytes.unwrap_or(200_000);
+    if len > max {
+        f.seek(SeekFrom::Start(len - max)).map_err(|e| e.to_string())?;
+    }
+    let mut buf = Vec::new();
+    f.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+    Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
+}
+
 /// « Supprime » un fichier en le déplaçant dans la corbeille Obsidian (.trash).
 #[tauri::command]
 fn trash_file(path: String) -> Result<(), String> {
@@ -296,7 +315,10 @@ fn start_session(
     claude_path: String,
 ) -> Result<(), String> {
     let mode = check_permission_mode(&permission_mode)?;
-    let args = format!("-p --output-format stream-json --verbose --permission-mode {mode}");
+    let mut args = format!("-p --output-format stream-json --verbose --permission-mode {mode}");
+    if let Some(f) = hook_settings(&app, &session_id) {
+        args.push_str(&format!(" --settings {}", shell_quote(&f.to_string_lossy())));
+    }
     let mut child = claude_command(&claude_path, &args, &cwd)?
         .spawn()
         .map_err(|e| format!("impossible de lancer claude : {e}"))?;
@@ -368,6 +390,119 @@ fn push_line(app: &AppHandle, sid: &str, line: String) {
     let _ = app.emit("session-event", SessionEvent { session_id: sid.to_string(), line });
 }
 
+// ---------------------------------------------------------------------------
+// Hooks Claude Code : chaque session lancée par PulseDeck (et chaque session Terminal ⌨)
+// reçoit des hooks qui envoient ses événements (outils, agents, fin de tour…) à un petit
+// serveur HTTP local. Rien ne sort de la machine ; aucun identifiant ne transite.
+// ---------------------------------------------------------------------------
+
+struct HookServer {
+    port: u16,
+}
+
+fn start_hook_server(app: AppHandle) -> u16 {
+    use std::io::Read;
+    use std::net::TcpListener;
+    let listener = match TcpListener::bind("127.0.0.1:0") {
+        Ok(l) => l,
+        Err(_) => return 0,
+    };
+    let port = listener.local_addr().map(|a| a.port()).unwrap_or(0);
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                let mut stream = stream;
+                let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 8192];
+                // Lecture des en-têtes puis du corps (Content-Length).
+                let (head_end, len) = loop {
+                    match stream.read(&mut chunk) {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                    }
+                    if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let head = String::from_utf8_lossy(&buf[..i]).to_lowercase();
+                        let len = head
+                            .lines()
+                            .find_map(|l| l.strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0)))
+                            .unwrap_or(0);
+                        break (i + 4, len);
+                    }
+                    if buf.len() > 1 << 20 {
+                        return;
+                    }
+                };
+                while buf.len() < head_end + len {
+                    match stream.read(&mut chunk) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                    }
+                }
+                let head = String::from_utf8_lossy(&buf[..head_end]).to_string();
+                let path = head.split_whitespace().nth(1).unwrap_or("").to_string();
+                let body = String::from_utf8_lossy(&buf[head_end..(head_end + len).min(buf.len())]).to_string();
+                let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                if let Some(sid) = path.strip_prefix("/hook/") {
+                    handle_hook(&app, sid, &body);
+                }
+            });
+        }
+    });
+    port
+}
+
+fn handle_hook(app: &AppHandle, sid: &str, body: &str) {
+    let mut v: serde_json::Value = serde_json::from_str(body).unwrap_or(serde_json::json!({ "raw": body }));
+    let event = v.get("hook_event_name").and_then(|e| e.as_str()).unwrap_or("").to_string();
+    if let Some(o) = v.as_object_mut() {
+        o.insert("type".into(), "hook".into());
+        // Champs volumineux inutiles pour la visualisation.
+        o.remove("transcript_path");
+        if let Some(r) = o.get_mut("tool_response") {
+            let s = r.to_string();
+            if s.len() > 2000 {
+                *r = serde_json::Value::String(format!("{}…", &s[..s.char_indices().take_while(|(i, _)| *i < 2000).last().map(|(i, _)| i).unwrap_or(0)]));
+            }
+        }
+    }
+    push_line(app, sid, v.to_string());
+    if event == "SessionEnd" {
+        let st = app.state::<Sessions>();
+        let headless = st.children.lock().unwrap().contains_key(sid);
+        if !headless {
+            if let Some(rec) = st.records.lock().unwrap().get_mut(sid) {
+                rec.running = false;
+                rec.exit_code = Some(0);
+            }
+            let _ = app.emit("sessions-changed", ());
+        }
+    }
+}
+
+/// Fichier de réglages Claude Code (--settings) qui branche les hooks sur PulseDeck.
+fn hook_settings(app: &AppHandle, sid: &str) -> Option<PathBuf> {
+    let port = app.state::<HookServer>().port;
+    if port == 0 {
+        return None;
+    }
+    let cmd = format!(
+        "curl -s -m 2 -o /dev/null -X POST -H 'Content-Type: application/json' -H 'Expect:' --data-binary @- http://127.0.0.1:{port}/hook/{sid} || true"
+    );
+    let h = serde_json::json!([{ "hooks": [{ "type": "command", "command": cmd, "timeout": 5 }] }]);
+    let hm = serde_json::json!([{ "matcher": "*", "hooks": [{ "type": "command", "command": cmd, "timeout": 5 }] }]);
+    let settings = serde_json::json!({ "hooks": {
+        "SessionStart": h, "UserPromptSubmit": h, "PreToolUse": hm, "PostToolUse": hm,
+        "SubagentStop": h, "Stop": h, "Notification": h, "SessionEnd": h
+    }});
+    let dir = vault_root().join(".pulsedeck/hooks");
+    fs::create_dir_all(&dir).ok()?;
+    let file = dir.join(format!("{sid}.json"));
+    fs::write(&file, settings.to_string()).ok()?;
+    Some(file)
+}
+
 #[tauri::command]
 fn stop_session(state: State<'_, Sessions>, session_id: String) -> Result<(), String> {
     let child = state.children.lock().unwrap().get(&session_id).cloned();
@@ -412,7 +547,18 @@ async fn ai_ask(cwd: String, prompt: String, claude_path: String) -> Result<Stri
 
 /// Ouvre un nouvel onglet Terminal avec une session Claude Code interactive sur le ticket.
 #[tauri::command]
-fn open_in_terminal(cwd: String, prompt: String, claude_path: String) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+fn open_in_terminal(
+    app: AppHandle,
+    state: State<'_, Sessions>,
+    session_id: String,
+    ticket_id: String,
+    project: String,
+    title: String,
+    cwd: String,
+    prompt: String,
+    claude_path: String,
+) -> Result<(), String> {
     let cwd = expand_home(&cwd);
     let dir = vault_root().join(".pulsedeck/prompts");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -423,12 +569,28 @@ fn open_in_terminal(cwd: String, prompt: String, claude_path: String) -> Result<
     let file = dir.join(format!("{stamp}.md"));
     fs::write(&file, prompt).map_err(|e| e.to_string())?;
     let bin = if claude_path.trim().is_empty() { "claude".to_string() } else { claude_path.trim().to_string() };
+    let settings = hook_settings(&app, &session_id)
+        .map(|f| format!(" --settings {}", shell_quote(&f.to_string_lossy())))
+        .unwrap_or_default();
     let shell_cmd = format!(
-        "cd {} && {} \"$(cat {})\"",
+        "cd {} && {}{} \"$(cat {})\"",
         shell_quote(&cwd),
         shell_quote(&expand_home(&bin)),
+        settings,
         shell_quote(&file.to_string_lossy())
     );
+    // La session interactive apparaît dans PulseDeck, alimentée par les hooks.
+    let started_at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let meta = SessionMeta { session_id: session_id.clone(), ticket_id, project, title, cwd: cwd.clone(), started_at };
+    state
+        .records
+        .lock()
+        .unwrap()
+        .insert(session_id, SessionRecord { meta, lines: Vec::new(), running: true, exit_code: None });
+    let _ = app.emit("sessions-changed", ());
     let escaped = shell_cmd.replace('\\', "\\\\").replace('"', "\\\"");
     let script = format!("tell application \"Terminal\"\n activate\n do script \"{escaped}\"\nend tell");
     Command::new("osascript").arg("-e").arg(script).spawn().map(|_| ()).map_err(|e| e.to_string())
@@ -452,6 +614,11 @@ fn open_sessions_window(app: AppHandle) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .manage(Sessions::default())
+        .setup(|app| {
+            let port = start_hook_server(app.handle().clone());
+            app.manage(HookServer { port });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             vault_init,
             list_md,
@@ -459,6 +626,7 @@ pub fn run() {
             read_text,
             write_text,
             trash_file,
+            read_abs,
             open_in_obsidian,
             start_session,
             stop_session,

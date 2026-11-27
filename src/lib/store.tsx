@@ -2,10 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { emit, listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import { buildSessionPrompt } from "./prompt";
-import { proposeCycles } from "./ai";
+import { proposeCycles, proposePulses } from "./ai";
 import { say } from "./voice";
 import type { Project, RunMode, Settings, Ticket } from "./types";
 import {
+  childrenOf,
   initVault,
   loadProjects,
   loadSettings,
@@ -71,6 +72,34 @@ const featureOf = (all: Ticket[], t: Ticket): string | null => {
   while (cur && cur.type !== "feature") cur = cur.parent ? byId.get(cur.parent) : undefined;
   return cur?.id ?? null;
 };
+
+const needsPlanning = (all: Ticket[], t: Ticket) => {
+  const cycles = t.type === "feature" ? childrenOf(all, t.id).filter((x) => x.type === "cycle") : [t];
+  return !cycles.length || cycles.some((c) => !childrenOf(all, c.id).some((x) => x.type === "pulse"));
+};
+
+/** Demande à Claude les cycles et/ou pulses manquants sous un ticket, et les crée. */
+async function planInto(p: Project, all: Ticket[], t: Ticket, settings: Settings): Promise<Ticket[]> {
+  const add = async (type: "cycle" | "pulse", title: string, body: string, parent: string) => {
+    const x = newTicket(p, all, type, { title, body, parent });
+    await saveTicket(x);
+    all.push(x);
+    return x;
+  };
+  const feature = t.type === "feature" ? t : all.find((x) => x.id === t.parent);
+  if (t.type === "feature" && !childrenOf(all, t.id).some((x) => x.type === "cycle")) {
+    for (const c of await proposeCycles(p, t, settings)) {
+      const ct = await add("cycle", c.title, c.description, t.id);
+      for (const ps of c.pulses) await add("pulse", ps.title, ps.description, ct.id);
+    }
+  }
+  const cycles = t.type === "feature" ? childrenOf(all, t.id).filter((x) => x.type === "cycle") : [t];
+  for (const c of cycles) {
+    if (childrenOf(all, c.id).some((x) => x.type === "pulse")) continue;
+    for (const ps of await proposePulses(p, feature, c, [], settings)) await add("pulse", ps.title, ps.description, c.id);
+  }
+  return loadTickets(p.slug);
+}
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -184,12 +213,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const launch = useCallback(
     async (ticket: Ticket, mode: RunMode) => {
       if (runRef.current.current) return setError("Une exécution est déjà en cours. Arrête-la avant d'en lancer une autre.");
-      const all = await loadTickets(ticket.project);
+      const p = projectsRef.current.find((x) => x.slug === ticket.project);
+      if (!p) return setError("Projet introuvable.");
+      let all = await loadTickets(ticket.project);
       const t = all.find((x) => x.id === ticket.id) ?? ticket;
+      // Découpage automatique : feature → cycles → pulses, cycle → pulses.
+      if (t.type !== "pulse" && needsPlanning(all, t)) {
+        setPlanning(t.id);
+        say("J'analyse le code et je découpe le travail en pulses.");
+        try {
+          all = await planInto(p, all, t, settingsRef.current);
+        } finally {
+          setPlanning(null);
+        }
+        if (slugRef.current === p.slug) setTickets(all);
+        const n = pulsesUnder(all, t).length;
+        say(`Plan prêt : ${n} pulse${n > 1 ? "s" : ""}. Je lance.`);
+      }
       const queue = pulsesUnder(all, t)
         .filter((x) => x.status !== "done")
         .map((x) => x.id);
-      if (!queue.length) return setError("Aucune pulse à exécuter (toutes terminées, ou aucune pulse créée).");
+      if (!queue.length) return setError("Aucune pulse à exécuter : tout est déjà terminé.");
       await next({ project: ticket.project, mode, queue, current: null, awaiting: null, error: null });
     },
     [next],
@@ -288,34 +332,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!text) return;
       const firstLine = text.split(/\n|(?<=[.!?])\s/)[0];
       const title = firstLine.length > 80 ? firstLine.slice(0, 77) + "…" : firstLine;
-      let all = await loadTickets(p.slug);
+      const all = await loadTickets(p.slug);
       const feature = newTicket(p, all, "feature", { title, body: text });
       await saveTicket(feature);
-      all.push(feature);
-      setTickets([...all]);
+      setTickets([...all, feature]);
       setFocus(feature.id);
-      setPlanning(feature.id);
-      say("Bien reçu. J'analyse le code et je prépare le plan.");
-      try {
-        const cycles = await proposeCycles(p, feature, settingsRef.current);
-        for (const c of cycles) {
-          const ct = newTicket(p, all, "cycle", { title: c.title, body: c.description, parent: feature.id });
-          await saveTicket(ct);
-          all.push(ct);
-          for (const ps of c.pulses) {
-            const pt = newTicket(p, all, "pulse", { title: ps.title, body: ps.description, parent: ct.id });
-            await saveTicket(pt);
-            all.push(pt);
-          }
-        }
-        all = await loadTickets(p.slug);
-        setTickets(all);
-        const n = all.filter((t) => t.type === "pulse" && pulsesUnder(all, feature).some((x) => x.id === t.id)).length;
-        say(`Plan prêt : ${cycles.length} étapes, ${n} pulses. Je lance.`);
-      } finally {
-        setPlanning(null);
-      }
-      if (runRef.current.current) return setError("Plan créé. Une exécution est déjà en cours : la feature attend son tour.");
+      say("Bien reçu.");
+      if (runRef.current.current) return setError("Feature créée. Une exécution est déjà en cours : lance-la quand elle sera finie.");
       await launch(feature, p.mode);
     },
     [launch],
@@ -326,7 +349,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!p) return;
     const all = await loadTickets(p.slug);
     const prompt = await buildSessionPrompt(p, all, all.find((t) => t.id === ticket.id) ?? ticket);
-    await api.openInTerminal(projectCwd(p), prompt, settingsRef.current.claudePath);
+    await api.openInTerminal({
+      sessionId: crypto.randomUUID(),
+      ticketId: ticket.id,
+      project: p.slug,
+      title: `${ticket.title} (Terminal)`,
+      cwd: projectCwd(p),
+      prompt,
+      claudePath: settingsRef.current.claudePath,
+    });
   }, []);
 
   // Événements du backend et de la fenêtre Sessions.

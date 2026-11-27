@@ -93,6 +93,8 @@ export async function loadProjects(): Promise<Project[]> {
       repo: String(data.repo ?? ""),
       mode: data.mode === "human" ? "human" : "auto",
       permissionMode: (data.permission_mode as Project["permissionMode"]) ?? "acceptEdits",
+      workflow: String(data.workflow ?? "wf-pulse"),
+      notebook: String(data.notebook ?? ""),
       body,
     });
   }
@@ -101,7 +103,7 @@ export async function loadProjects(): Promise<Project[]> {
 
 export async function saveProject(p: Project): Promise<void> {
   const content = serializeMd(
-    { type: "project", name: p.name, prefix: p.prefix, repo: p.repo, mode: p.mode, permission_mode: p.permissionMode },
+    { type: "project", name: p.name, prefix: p.prefix, repo: p.repo, mode: p.mode, permission_mode: p.permissionMode, workflow: p.workflow, notebook: p.notebook },
     p.body || `# ${p.name}\n\nDescription du projet, conventions, liens vers les notes du [[README|cerveau]].`,
   );
   await api.writeText(`projects/${p.slug}/project.md`, content);

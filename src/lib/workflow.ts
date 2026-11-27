@@ -1,0 +1,287 @@
+import type { SessionRecord } from "./types";
+
+// Suivi des workflows Claude Code /wf-* à partir du flux stream-json d'une session.
+//
+// Les schémas ci-dessous reprennent ceux de ~/.claude/skills/wf-*/SKILL.md.
+// Chaque étape est une liste de nœuds exécutés en parallèle ; un nom finissant par « ? »
+// est conditionnel (il peut être sauté sans que ce soit une erreur).
+// Un agent lancé par Claude mais absent du schéma apparaît quand même (« extras »).
+
+// ---------- normalisation des sources ----------
+//
+// Deux sources possibles pour une session :
+//  - le flux stream-json (sessions lancées par PulseDeck) : messages, appels d'outils, résultats ;
+//  - les hooks Claude Code (toutes les sessions, y compris Terminal) : PreToolUse / PostToolUse…
+// Quand le flux est là, il fait foi (les hooks feraient doublon).
+
+export type SessionEvent =
+  | { kind: "text"; text: string }
+  | { kind: "use"; id: string; name: string; input: any }
+  | { kind: "result"; id: string; isError: boolean; text: string }
+  | { kind: "end"; isError: boolean; text: string };
+
+export function sessionEvents(session: SessionRecord | undefined): SessionEvent[] {
+  if (!session) return [];
+  const parsed: any[] = [];
+  for (const l of session.lines) {
+    try {
+      parsed.push(JSON.parse(l));
+    } catch {
+      /* ligne non JSON */
+    }
+  }
+  const hasStream = parsed.some((j) => j.type === "assistant" || j.type === "system");
+  const out: SessionEvent[] = [];
+  const pending = new Map<string, string[]>();
+  const keyOf = (j: any) => `${j.tool_name}:${JSON.stringify(j.tool_input ?? {})}`;
+  let n = 0;
+  for (const j of parsed) {
+    if (j.type === "assistant") {
+      for (const c of j.message?.content ?? []) {
+        if (c.type === "text") out.push({ kind: "text", text: String(c.text ?? "") });
+        else if (c.type === "tool_use") out.push({ kind: "use", id: c.id, name: c.name, input: c.input ?? {} });
+      }
+    } else if (j.type === "user") {
+      for (const c of j.message?.content ?? []) {
+        if (c.type !== "tool_result") continue;
+        const text = Array.isArray(c.content) ? c.content.map((x: any) => x.text ?? "").join(" ") : String(c.content ?? "");
+        out.push({ kind: "result", id: c.tool_use_id, isError: !!c.is_error, text });
+      }
+    } else if (j.type === "result") {
+      out.push({ kind: "end", isError: !!j.is_error, text: String(j.result ?? "") });
+    } else if (j.type === "hook" && !hasStream) {
+      const ev = j.hook_event_name;
+      if (ev === "PreToolUse") {
+        const id = j.tool_use_id ?? `h${n++}`;
+        const k = keyOf(j);
+        pending.set(k, [...(pending.get(k) ?? []), id]);
+        out.push({ kind: "use", id, name: j.tool_name, input: j.tool_input ?? {} });
+      } else if (ev === "PostToolUse") {
+        const k = keyOf(j);
+        const q = pending.get(k) ?? [];
+        const id = j.tool_use_id ?? q.shift() ?? `h${n++}`;
+        if (j.tool_use_id) pending.set(k, q.filter((x) => x !== id));
+        const resp = typeof j.tool_response === "string" ? j.tool_response : JSON.stringify(j.tool_response ?? "");
+        out.push({ kind: "result", id, isError: /"is_error":\s*true|"error"/.test(resp) && !/"success":\s*true/.test(resp), text: resp });
+      } else if (ev === "UserPromptSubmit" && typeof j.prompt === "string") {
+        out.push({ kind: "text", text: j.prompt });
+      }
+    }
+  }
+  return out;
+}
+
+export const WORKFLOWS: Record<string, string[][]> = {
+  "wf-pulse": [
+    ["pre-scout"], ["scout"], ["coder-hydrogen"], ["verify-fast"], ["format-fix"], ["guard"],
+    ["reviewer?"], ["verify-tests"], ["métriques"], ["HITL"],
+  ],
+  "wf-cycle": [
+    ["pre-scout"], ["scout"], ["planner"], ["coder-1", "coder-hydrogen"], ["verify-fast"], ["format-fix"],
+    ["test-writer"], ["guard"], ["verify-tests"], ["qa-tester"], ["audit-static"], ["reviewer"],
+    ["auditor?"], ["verify-full"], ["doc-sync"], ["métriques"], ["HITL"],
+  ],
+  "wf-feat": [
+    ["pre-scout"], ["scout", "doc-researcher"], ["task-dispatcher"], ["planner"], ["boilerplate"],
+    ["coder-1", "coder-hydrogen", "coder-argon"], ["verify-fast"], ["format-fix"], ["test-writer"],
+    ["verify-tests"], ["qa-tester"], ["audit-static"], ["reviewer", "auditor?"], ["verify-full"],
+    ["doc-sync"], ["diff-i18n"], ["translator"], ["HITL"],
+  ],
+  "wf-fix": [
+    ["pre-scout"], ["find-callers"], ["test-writer"], ["coder-hydrogen", "coder-argon?"], ["verify-fast"],
+    ["format-fix"], ["verify-tests"], ["audit-static"], ["reviewer?"], ["HITL"],
+  ],
+  "wf-debug": [["repro"], ["find-callers", "scout?"], ["hypothèses"], ["planner?"], ["rapport"]],
+  "wf-hotfix": [
+    ["triage"], ["pre-scout"], ["test-writer"], ["coder"], ["verify-fast"], ["format-fix"], ["verify-tests"],
+    ["verify-full"], ["reviewer"], ["CONFIRM 1"], ["CONFIRM 2"], ["smoke-prod"], ["CONFIRM 3"],
+  ],
+  "wf-release": [
+    ["release-readiness"], ["verify-full"], ["changelog"], ["checklist"], ["bump"], ["CONFIRM 1"],
+    ["CONFIRM 2"], ["smoke-prod"],
+  ],
+};
+
+export const WORKFLOW_LABELS: Record<string, string> = {
+  "wf-pulse": "/wf-pulse : micro-tâche, 1 à 3 fichiers",
+  "wf-cycle": "/wf-cycle : tâche moyenne avec plan",
+  "wf-feat": "/wf-feat : feature multi-domaines",
+  "wf-fix": "/wf-fix : bug à cause plausible",
+  none: "Aucun : prompt direct à Claude Code",
+};
+
+export type NodeStatus = "pending" | "running" | "done" | "failed" | "skipped" | "waiting";
+
+export interface WNode {
+  key: string;
+  name: string;
+  optional: boolean;
+  status: NodeStatus;
+  attempts: number;
+  opus: boolean;
+  /** Ordre d'apparition dans le flux (pour savoir ce qui vient de se passer). */
+  seenAt: number;
+}
+
+export interface WorkflowState {
+  workflow: string | null;
+  steps: WNode[][];
+  extras: WNode[];
+}
+
+const ALIASES: Record<string, string[]> = {
+  metriques: ["run-metrics", "metrics"],
+  hitl: ["hitl", "validation humaine"],
+  hypotheses: ["hypothese"],
+};
+
+export const normalize = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\?$/, "")
+    .replace(/^wf[-_:]/, "")
+    .trim();
+
+function mentions(text: string, key: string): boolean {
+  const t = normalize(text);
+  const keys = [key, ...(ALIASES[key] ?? [])];
+  return keys.some((k) => new RegExp(`(^|[^a-z0-9-])${k.replace(/[-]/g, "[-_ ]")}([^a-z0-9-]|$)`).test(t));
+}
+
+function detectWorkflow(text: string): string | null {
+  const m = text.match(/\/?(wf-(?:pulse|cycle|feat|fix|debug|hotfix|release))\b/);
+  return m ? m[1] : null;
+}
+
+/** Reconstruit l'état du workflow à partir des lignes d'une session. */
+export function workflowState(session: SessionRecord | undefined, hint?: string | null): WorkflowState | null {
+  if (!session) return null;
+  let workflow: string | null = hint ?? null;
+  const steps: WNode[][] = [];
+  const extras: WNode[] = [];
+  const byKey = new Map<string, WNode>();
+  const build = (wf: string) => {
+    steps.length = 0;
+    byKey.clear();
+    for (const step of WORKFLOWS[wf] ?? []) {
+      steps.push(
+        step.map((n) => {
+          const node: WNode = { key: normalize(n), name: n.replace(/\?$/, ""), optional: n.endsWith("?"), status: "pending", attempts: 0, opus: false, seenAt: -1 };
+          byKey.set(node.key, node);
+          return node;
+        }),
+      );
+    }
+  };
+  if (workflow) build(workflow);
+
+  const toolNode = new Map<string, WNode>();
+  let tick = 0;
+  let finished = false;
+  let failed = false;
+
+  const findNode = (text: string): WNode | undefined => {
+    const k = normalize(text);
+    if (byKey.has(k)) return byKey.get(k);
+    for (const node of byKey.values()) if (mentions(text, node.key)) return node;
+    return undefined;
+  };
+  const start = (node: WNode, toolId?: string) => {
+    if (node.status !== "running") node.attempts += 1;
+    node.status = "running";
+    node.seenAt = tick;
+    if (toolId) toolNode.set(toolId, node);
+  };
+
+  for (const ev of sessionEvents(session)) {
+    tick++;
+    if (ev.kind === "text") {
+      if (!workflow) {
+        const wf = detectWorkflow(ev.text);
+        if (wf) build((workflow = wf));
+      }
+      if (/ESCALADE_OPUS/.test(ev.text)) for (const n of byKey.values()) if (n.status === "running") n.opus = true;
+    } else if (ev.kind === "use") {
+      const input = ev.input ?? {};
+      if (ev.name === "Skill" || ev.name === "SlashCommand") {
+        const wf = detectWorkflow(String(input.skill ?? input.command ?? input.name ?? ""));
+        if (wf && wf !== workflow) build((workflow = wf));
+        continue;
+      }
+      if (ev.name === "Task" || ev.name === "Agent") {
+        const label = String(input.subagent_type ?? input.description ?? "agent");
+        let node = findNode(label);
+        if (!node) {
+          const key = normalize(label);
+          node = extras.find((x) => x.key === key);
+          if (!node) {
+            node = { key, name: label.replace(/^wf-/, ""), optional: false, status: "pending", attempts: 0, opus: false, seenAt: -1 };
+            extras.push(node);
+          }
+        }
+        start(node, ev.id);
+        if (/opus/i.test(String(input.model ?? ""))) node.opus = true;
+        continue;
+      }
+      if (ev.name === "Bash") {
+        const cmd = String(input.command ?? "");
+        // Seuls les scripts du workflow (scripts/X.sh, wf-log.sh) comptent comme des nœuds ;
+        // un simple « echo … >> carnet » qui cite un agent n'en est pas un.
+        if (!/\.sh\b|wf-log/.test(cmd) || /^\s*(echo|printf|cat)\b/.test(cmd)) continue;
+        const node = findNode(cmd);
+        if (!node) continue;
+        if (/wf-log/.test(cmd)) {
+          if (/\b(fail|failed|error|ko|echec)\b/i.test(cmd)) node.status = "failed";
+          else if (/\b(skip|skipped)\b/i.test(cmd)) node.status = "skipped";
+          else if (/\b(done|end|ok|pass|passed|success|fin)\b/i.test(cmd)) node.status = "done";
+          else start(node);
+          node.seenAt = tick;
+        } else start(node, ev.id);
+      }
+    } else if (ev.kind === "result") {
+      const node = toolNode.get(ev.id);
+      if (!node) continue;
+      if (/ESCALADE_OPUS/.test(ev.text)) node.opus = true;
+      node.status = ev.isError ? "failed" : "done";
+      toolNode.delete(ev.id);
+    } else if (ev.kind === "end") {
+      finished = true;
+      failed = ev.isError;
+      if (!workflow) {
+        const wf = detectWorkflow(ev.text);
+        if (wf) build((workflow = wf));
+      }
+    }
+  }
+
+  // Inférences : une étape plus loin a démarré, donc les nœuds non vus avant elle ont été sautés,
+  // et un nœud « running » sans résultat explicite est terminé.
+  const flat = steps.flat();
+  const lastSeen = flat.reduce((m, n, i) => (n.seenAt >= 0 ? i : m), -1);
+  flat.forEach((n, i) => {
+    if (i < lastSeen && n.status === "pending") n.status = "skipped";
+    if (i < lastSeen && n.status === "running" && flat.slice(i + 1).some((x) => x.seenAt > n.seenAt && x.status !== "pending"))
+      n.status = n.status === "running" && !toolNodeHas(toolNode, n) ? "done" : n.status;
+  });
+  if (finished) {
+    for (const n of [...flat, ...extras]) if (n.status === "running") n.status = failed ? "failed" : "done";
+    const hitl = byKey.get("hitl");
+    if (hitl && !failed) {
+      for (const n of flat) if (n.status === "pending" && n !== hitl) n.status = "skipped";
+      hitl.status = "waiting";
+    }
+  }
+  if (!workflow && !extras.length) return null;
+  return { workflow, steps, extras };
+}
+
+function toolNodeHas(m: Map<string, WNode>, n: WNode) {
+  for (const v of m.values()) if (v === n) return true;
+  return false;
+}
+
+/** Nœuds actuellement en cours (agents actifs). */
+export const activeNodes = (w: WorkflowState | null) =>
+  w ? [...w.steps.flat(), ...w.extras].filter((n) => n.status === "running") : [];

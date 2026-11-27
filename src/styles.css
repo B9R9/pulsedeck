@@ -285,3 +285,36 @@ label.check input { width: auto; margin-top: 2px; }
 @keyframes flow { to { stroke-dashoffset: -12; } }
 @keyframes pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes ping { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(1.8); opacity: 0; } }
+
+/* ---------- workflow /wf ---------- */
+.wf-track { display: flex; align-items: center; flex-wrap: wrap; row-gap: 6px; gap: 0; padding: 6px 2px 8px; font-family: var(--mono); font-size: 10px; }
+.wf-title { color: var(--violet); letter-spacing: 0.1em; margin-right: 10px; white-space: nowrap; }
+.wf-step { display: flex; align-items: center; }
+.wf-link { width: 12px; height: 1px; background: var(--line-strong); flex: none; }
+.wf-sep { color: var(--muted); margin: 0 8px; }
+.wf-par { display: flex; flex-direction: column; gap: 3px; }
+.wf-node { display: flex; align-items: center; gap: 4px; padding: 3px 7px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; letter-spacing: 0.04em; }
+.wf-node.optional { border-style: dashed; }
+.wf-node.running { color: #fff; border-color: var(--cyan); background: rgba(90, 224, 255, 0.15); box-shadow: 0 0 10px rgba(90, 224, 255, 0.4); animation: blink 1.2s infinite; }
+.wf-node.done { color: var(--green); border-color: rgba(77, 255, 176, 0.5); }
+.wf-node.failed { color: var(--red); border-color: var(--red); }
+.wf-node.skipped { opacity: 0.35; text-decoration: line-through; }
+.wf-node.waiting { color: var(--amber); border-color: var(--amber); box-shadow: 0 0 10px rgba(255, 181, 71, 0.35); }
+.wf-badge { font-size: 9px; padding: 0 3px; border-radius: 2px; }
+.wf-badge.retry { color: var(--amber); border: 1px solid var(--amber); }
+.wf-badge.opus { color: var(--violet); border: 1px solid var(--violet); }
+.gnode.agent .agent-ring { fill: none; stroke: var(--violet); stroke-dasharray: 4 5; animation: spin 3s linear infinite; transform-origin: 0 0; }
+.gnode.agent polygon { fill: rgba(169, 139, 255, 0.35); stroke: var(--violet); filter: drop-shadow(0 0 6px var(--violet)); }
+.gnode.agent polygon.opus { fill: rgba(255, 181, 71, 0.4); stroke: var(--amber); }
+.gnode.agent .glabel { fill: var(--violet); font-weight: 600; }
+.agent-note { fill: var(--text); font-size: 11px; font-style: italic; opacity: 0.85; font-family: -apple-system, sans-serif; }
+.agent-badge { fill: var(--amber); font-size: 10px; font-family: var(--mono); }
+.edge.agent path { stroke: var(--violet); stroke-width: 1.5; stroke-dasharray: 4 4; animation: flow 0.6s linear infinite; }
+.edge.agent .particle { filter: drop-shadow(0 0 5px var(--violet)); }
+.hud-title.tabs { gap: 4px; }
+.hud-title.tabs button { font-family: var(--mono); font-size: 10px; letter-spacing: 0.25em; color: var(--muted); border-color: transparent; padding: 3px 6px; }
+.hud-title.tabs button.on { color: var(--cyan); border-bottom: 1px solid var(--cyan); }
+.carnet { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.carnet-path { font-family: var(--mono); font-size: 10px; word-break: break-all; margin-bottom: 4px; }
+.carnet-entry { line-height: 1.4; border-left: 2px solid var(--line); padding-left: 8px; animation: pop 0.3s ease both; }
+.carnet-node { font-family: var(--mono); font-size: 10px; color: var(--violet); border: 1px solid rgba(169, 139, 255, 0.5); padding: 0 4px; margin-right: 6px; }

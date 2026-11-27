@@ -14,6 +14,7 @@ export const api = {
   listDirs: (dir: string) => invoke<string[]>("list_dirs", { dir }),
   readText: (path: string) => invoke<string | null>("read_text", { path }),
   writeText: (path: string, content: string) => invoke<void>("write_text", { path, content }),
+  readAbs: (path: string, maxBytes?: number) => invoke<string | null>("read_abs", { path, maxBytes: maxBytes ?? null }),
   trashFile: (path: string) => invoke<void>("trash_file", { path }),
   openInObsidian: (path?: string) => invoke<void>("open_in_obsidian", { path: path ?? null }),
   startSession: (a: {
@@ -30,7 +31,14 @@ export const api = {
   listSessions: () => invoke<SessionRecord[]>("list_sessions"),
   aiAsk: (cwd: string, prompt: string, claudePath: string) =>
     invoke<string>("ai_ask", { cwd, prompt, claudePath }),
-  openInTerminal: (cwd: string, prompt: string, claudePath: string) =>
-    invoke<void>("open_in_terminal", { cwd, prompt, claudePath }),
+  openInTerminal: (a: {
+    sessionId: string;
+    ticketId: string;
+    project: string;
+    title: string;
+    cwd: string;
+    prompt: string;
+    claudePath: string;
+  }) => invoke<void>("open_in_terminal", a),
   openSessionsWindow: () => invoke<void>("open_sessions_window"),
 };
