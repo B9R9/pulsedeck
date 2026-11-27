@@ -13,6 +13,13 @@ les étapes, les pulses, l'agent actif, les fichiers qu'il lit ou modifie et les
 - Commandes rapides dans la barre : `pause`, `go`, `valide`, `relance`, `stop`.
 - Annonces vocales désactivables (VOIX).
 
+## Gestion manuelle (panneau de gauche)
+
+- **+ FEATURE** : nouvelle feature (titre, Entrée), sa fiche s'ouvre pour la description.
+- Survol d'une ligne : **↑ ↓** réordonner, **+** ajouter un cycle (sous une feature) ou une pulse (sous un cycle),
+  **✨** découper avec Claude sans lancer, **▶** lancer.
+- **Clic** sur une ligne (ou sur un nœud de la toile) : fiche du ticket : titre, description, statut, liens, suppression, ⌨ Terminal.
+
 ## Workflows /wf et suivi des agents
 
 - Chaque pulse est lancée avec le workflow du projet (`/wf-pulse` par défaut, réglable dans ⚙ : wf-cycle, wf-feat, wf-fix ou aucun).

@@ -51,6 +51,8 @@ interface Store {
   openInTerminal: (ticket: Ticket) => Promise<void>;
   /** Ordre en langage naturel : crée la feature, la planifie avec Claude et la lance. */
   build: (request: string) => Promise<void>;
+  /** Découpe une feature ou un cycle avec Claude, sans lancer l'exécution. */
+  plan: (ticket: Ticket) => Promise<void>;
   /** Feature en cours de planification par Claude (null sinon). */
   planning: string | null;
   focus: string | null;
@@ -324,6 +326,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {};
   };
 
+  const plan = useCallback(async (ticket: Ticket) => {
+    const p = projectsRef.current.find((x) => x.slug === ticket.project);
+    if (!p || ticket.type === "pulse") return;
+    const all = await loadTickets(p.slug);
+    const t = all.find((x) => x.id === ticket.id) ?? ticket;
+    if (!needsPlanning(all, t)) return setError(`${t.id} est déjà découpé. Supprime ses enfants pour le redécouper, ou ajoute-les à la main.`);
+    setPlanning(t.id);
+    say("Je découpe le travail.");
+    try {
+      const next = await planInto(p, all, t, settingsRef.current);
+      if (slugRef.current === p.slug) setTickets(next);
+      say(`Plan prêt : ${pulsesUnder(next, t).length} pulses.`);
+    } finally {
+      setPlanning(null);
+    }
+  }, []);
+
   const build = useCallback(
     async (request: string) => {
       const p = projectsRef.current.find((x) => x.slug === slugRef.current);
@@ -400,6 +419,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     command,
     openInTerminal: (t) => openInTerminal(t).catch((e) => setError(errMsg(e))),
     build: (r) => build(r).catch((e) => setError(errMsg(e))),
+    plan: (t) => plan(t).catch((e) => setError(errMsg(e))),
     planning,
     focus,
     setFocus,

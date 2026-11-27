@@ -10,6 +10,7 @@ import { Reactor, type ReactorState } from "./Reactor";
 import { SessionLog } from "./SessionLog";
 import { useSessions } from "./Sessions";
 import { WorkflowTrack } from "./WorkflowTrack";
+import { Tree } from "./Tree";
 import { activeNodes, workflowState } from "../lib/workflow";
 import { useNotebook } from "../lib/notebook";
 
@@ -180,35 +181,7 @@ export function Hud() {
       </header>
 
       <aside className="hud-left">
-        <div className="hud-title">MISSIONS</div>
-        {features.length === 0 && <div className="faint">Aucune pour l'instant.</div>}
-        {[...features].reverse().map((f) => {
-          const ps = pulsesUnder(tickets, f);
-          const d = ps.filter((p) => p.status === "done").length;
-          return (
-            <div key={f.id} className={`mission ${f.id === feature?.id ? "active" : ""} ${f.status}`} onClick={() => s.setFocus(f.id)}>
-              <div className="mission-head">
-                <span className="id">{f.id}</span>
-                <span className="mission-pct">{ps.length ? Math.round((d / ps.length) * 100) : 0}%</span>
-              </div>
-              <div className="mission-title">{f.title}</div>
-              <div className="bar">
-                <div style={{ width: `${ps.length ? (d / ps.length) * 100 : 0}%` }} />
-              </div>
-              {f.id === feature?.id && !run.current && !run.awaiting && !planning && f.status !== "done" && ps.length > 0 && (
-                <button
-                  className="hud-btn small"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    s.launch(f, project.mode);
-                  }}
-                >
-                  ▶ LANCER
-                </button>
-              )}
-            </div>
-          );
-        })}
+        <Tree focus={feature?.id ?? null} onEdit={setEditing} />
         <div className="hud-title muted-title">
           {project.repo ? project.repo.split("/").slice(-2).join("/") : "aucun dossier de code"}
         </div>
