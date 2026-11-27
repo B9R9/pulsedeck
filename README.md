@@ -3,6 +3,16 @@
 Gestion locale de **features → cycles → pulses**, pilotée par Claude Code. Générique et multi-projets.
 
 - Un projet = un dossier de code (facultatif) + des tickets.
+## Comment ça marche
+
+Tu tapes ce que tu veux construire dans la barre du bas (« ajoute un système d'inventaire avec sauvegarde ») et PulseDeck fait le reste :
+Claude lit le code, découpe en étapes (cycles) et pulses, puis les exécute une par une. Au centre, le réseau montre en direct
+les étapes, les pulses, l'agent actif, les fichiers qu'il lit ou modifie et les notes du cerveau utilisées.
+
+- **AUTO** (par défaut) : tout s'enchaîne. « Pause après cette pulse » ou l'interrupteur AUTO te rendent la main entre deux pulses.
+- Commandes rapides dans la barre : `pause`, `go`, `valide`, `relance`, `stop`.
+- Annonces vocales désactivables (VOIX).
+
 - Une **feature** se découpe en **cycles** (étapes ordonnées), chaque cycle en **pulses** (une pulse = une session Claude Code).
 - Chaque ticket est un fichier Markdown dans le vault Obsidian `~/PulseDeck/` (le « cerveau »).
 - ▶ sur une pulse, un cycle ou une feature lance les sessions Claude Code avec le ticket injecté dans le prompt.

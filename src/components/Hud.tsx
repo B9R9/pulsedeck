@@ -1,0 +1,362 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api } from "../lib/api";
+import { useStore } from "../lib/store";
+import type { Ticket } from "../lib/types";
+import { childrenOf, pulsesUnder, saveProject, slugify } from "../lib/vault";
+import { setVoiceEnabled, voiceEnabled } from "../lib/voice";
+import { ProjectModal, SettingsModal, TicketModal } from "./Modals";
+import { Graph } from "./Graph";
+import { Reactor, type ReactorState } from "./Reactor";
+import { SessionLog } from "./SessionLog";
+import { useSessions } from "./Sessions";
+
+function useClock() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+/** Dernière phrase prononcée par l'assistant, affichée en sous-titre. */
+function useAssistantLine() {
+  const [line, setLine] = useState("Prêt. Dis-moi ce qu'on construit.");
+  useEffect(() => {
+    const h = (e: Event) => setLine((e as CustomEvent<string>).detail);
+    window.addEventListener("pulsedeck-say", h);
+    return () => window.removeEventListener("pulsedeck-say", h);
+  }, []);
+  return line;
+}
+
+const COMMANDS: Record<string, "pause" | "resume" | "stop" | "validate" | "retry"> = {
+  pause: "pause",
+  stop: "stop",
+  arrête: "stop",
+  arrete: "stop",
+  go: "resume",
+  continue: "resume",
+  reprends: "resume",
+  valide: "validate",
+  ok: "validate",
+  relance: "retry",
+};
+
+export function Hud() {
+  const s = useStore();
+  const { project, projects, tickets, run, planning, focus } = s;
+  const sessions = useSessions();
+  const clock = useClock();
+  const line = useAssistantLine();
+  const [input, setInput] = useState("");
+  const [editing, setEditing] = useState<Ticket | null>(null);
+  const [modal, setModal] = useState<"project" | "new-project" | "settings" | null>(null);
+  const [voice, setVoice] = useState(voiceEnabled());
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => inputRef.current?.focus(), [project?.slug]);
+
+  const features = tickets.filter((t) => t.type === "feature");
+  const feature = features.find((f) => f.id === focus) ?? features.find((f) => f.status !== "done") ?? features[features.length - 1];
+  const pulses = feature ? pulsesUnder(tickets, feature) : [];
+  const done = pulses.filter((p) => p.status === "done").length;
+  const currentId = run.current?.ticketId ?? run.awaiting;
+  const current = tickets.find((t) => t.id === currentId) ?? null;
+  const cycle = current?.parent ? tickets.find((t) => t.id === current.parent) : undefined;
+  const cycles = feature ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle") : [];
+
+  const state: ReactorState = planning
+    ? "planning"
+    : run.error
+      ? "error"
+      : run.awaiting
+        ? "awaiting"
+        : run.current
+          ? "running"
+          : feature && pulses.length && done === pulses.length
+            ? "done"
+            : "idle";
+
+  const status = {
+    idle: "EN VEILLE",
+    planning: "PLANIFICATION",
+    running: "EXÉCUTION",
+    awaiting: "EN ATTENTE DE VALIDATION",
+    error: "INTERVENTION REQUISE",
+    done: "MISSION ACCOMPLIE",
+  }[state];
+
+  const session = useMemo(() => {
+    if (run.current) return sessions.find((x) => x.meta.sessionId === run.current!.sessionId);
+    return sessions[sessions.length - 1];
+  }, [sessions, run.current]);
+
+  const submit = async () => {
+    const text = input.trim();
+    if (!text) return;
+    const cmd = COMMANDS[text.toLowerCase()];
+    setInput("");
+    if (cmd) return s.command(cmd);
+    await s.build(text);
+  };
+
+  if (!project) return <Onboarding />;
+
+  const cycleIndex = cycle ? cycles.findIndex((c) => c.id === cycle.id) : -1;
+
+  return (
+    <div className="hud">
+      <div className="hud-grid" />
+
+      <header className="hud-top">
+        <div className="logo">
+          PULSE<span>DECK</span>
+        </div>
+        <select className="project-switch" value={project.slug} onChange={(e) => (e.target.value === "+" ? setModal("new-project") : s.selectProject(e.target.value))}>
+          {projects.map((p) => (
+            <option key={p.slug} value={p.slug}>
+              {p.prefix} · {p.name}
+            </option>
+          ))}
+          <option value="+">+ Nouveau projet…</option>
+        </select>
+        <span className={`status-tag ${state}`}>{status}</span>
+        <span className="spacer" />
+        <button
+          className={`toggle ${project.mode === "auto" ? "on" : ""}`}
+          title="Auto : les pulses s'enchaînent. Désactivé : je m'arrête après chaque pulse pour ta validation."
+          onClick={async () => {
+            const mode = project.mode === "auto" ? "human" : "auto";
+            await saveProject({ ...project, mode });
+            await s.reloadProjects();
+            if (run.current || run.awaiting) s.command(mode === "auto" ? "resume" : "pause");
+          }}
+        >
+          <span className="knob" /> AUTO
+        </button>
+        <button
+          className={`icon ${voice ? "on" : ""}`}
+          title="Voix"
+          onClick={() => {
+            setVoiceEnabled(!voice);
+            setVoice(!voice);
+          }}
+        >
+          {voice ? "◉ VOIX" : "○ VOIX"}
+        </button>
+        <button className="icon" title="Ouvrir le cerveau dans Obsidian" onClick={() => api.openInObsidian()}>
+          CERVEAU
+        </button>
+        <button className="icon" title="Fenêtre Sessions (autre écran)" onClick={() => api.openSessionsWindow()}>
+          ⧉
+        </button>
+        <button className="icon" title="Réglages du projet" onClick={() => setModal("project")}>
+          ⚙
+        </button>
+        <span className="clock">{clock}</span>
+      </header>
+
+      <aside className="hud-left">
+        <div className="hud-title">MISSIONS</div>
+        {features.length === 0 && <div className="faint">Aucune pour l'instant.</div>}
+        {[...features].reverse().map((f) => {
+          const ps = pulsesUnder(tickets, f);
+          const d = ps.filter((p) => p.status === "done").length;
+          return (
+            <div key={f.id} className={`mission ${f.id === feature?.id ? "active" : ""} ${f.status}`} onClick={() => s.setFocus(f.id)}>
+              <div className="mission-head">
+                <span className="id">{f.id}</span>
+                <span className="mission-pct">{ps.length ? Math.round((d / ps.length) * 100) : 0}%</span>
+              </div>
+              <div className="mission-title">{f.title}</div>
+              <div className="bar">
+                <div style={{ width: `${ps.length ? (d / ps.length) * 100 : 0}%` }} />
+              </div>
+              {f.id === feature?.id && !run.current && !run.awaiting && !planning && f.status !== "done" && ps.length > 0 && (
+                <button
+                  className="hud-btn small"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    s.launch(f, project.mode);
+                  }}
+                >
+                  ▶ LANCER
+                </button>
+              )}
+            </div>
+          );
+        })}
+        <div className="hud-title muted-title">
+          {project.repo ? project.repo.split("/").slice(-2).join("/") : "aucun dossier de code"}
+        </div>
+      </aside>
+
+      <main className="hud-center">
+        <div className="focus">
+          {current ? (
+            <>
+              <div className="focus-kicker">
+                {cycle && cycleIndex >= 0 ? `ÉTAPE ${cycleIndex + 1}/${cycles.length} · ${cycle.title}` : "PULSE"}
+              </div>
+              <div className="focus-title" onClick={() => setEditing(current)}>
+                {current.title}
+              </div>
+            </>
+          ) : feature ? (
+            <>
+              <div className="focus-kicker">MISSION {feature.id}</div>
+              <div className="focus-title" onClick={() => setEditing(feature)}>
+                {feature.title}
+              </div>
+            </>
+          ) : null}
+          <div className="assistant-line">{line}</div>
+        </div>
+
+        <div className="stage-area">
+          {feature && (
+            <Graph
+              feature={feature}
+              tickets={tickets}
+              session={session && tickets.some((t) => t.id === session.meta.ticketId) ? session : undefined}
+              currentId={currentId ?? null}
+              onOpen={setEditing}
+            />
+          )}
+          <div className={`core-slot ${feature ? "" : "alone"}`} onClick={() => feature && setEditing(feature)}>
+            <Reactor
+              state={state}
+              progress={pulses.length ? done / pulses.length : 0}
+              label={state === "planning" ? "…" : pulses.length ? `${done}/${pulses.length}` : "◇"}
+              sub={state === "planning" ? "planification" : pulses.length ? "pulses" : undefined}
+            />
+          </div>
+          {feature && (
+            <div className="legend">
+              <span><i className="lg pulse" /> pulse</span>
+              <span><i className="lg cycle" /> étape</span>
+              <span><i className="lg file" /> fichier lu</span>
+              <span><i className="lg file write" /> fichier modifié</span>
+              <span><i className="lg note" /> note du cerveau</span>
+              <span><i className="lg link" /> lien entre tickets</span>
+            </div>
+          )}
+        </div>
+
+        <div className="command-zone">
+          {(run.awaiting || run.error || run.current) && (
+            <div className="chips">
+              {run.awaiting && (
+                <>
+                  <button className="hud-btn primary" onClick={() => s.command("validate")}>
+                    ✓ VALIDER {run.queue.length ? "ET CONTINUER" : ""}
+                  </button>
+                  <button className="hud-btn" onClick={() => s.command("resume")}>
+                    ⟫ VALIDER ET PASSER EN AUTO
+                  </button>
+                  <button className="hud-btn" onClick={() => s.command("retry")}>
+                    ↻ RELANCER
+                  </button>
+                </>
+              )}
+              {run.current && project.mode === "auto" && run.mode === "auto" && (
+                <button className="hud-btn" onClick={() => s.command("pause")}>
+                  ❚❚ PAUSE APRÈS CETTE PULSE
+                </button>
+              )}
+              {run.current && run.mode === "human" && <span className="faint">Pause prévue après cette pulse.</span>}
+              {run.error && current && (
+                <button className="hud-btn" onClick={() => s.launch(current, project.mode)}>
+                  ↻ RELANCER {current.id}
+                </button>
+              )}
+              {(run.current || run.awaiting) && (
+                <button className="hud-btn danger" onClick={() => s.command("stop")}>
+                  ■ STOP
+                </button>
+              )}
+            </div>
+          )}
+          <div className={`command ${planning ? "busy" : ""}`}>
+            <span className="prompt-mark">›</span>
+            <textarea
+              ref={inputRef}
+              rows={1}
+              value={input}
+              disabled={!!planning}
+              placeholder={planning ? "Claude prépare le plan…" : "Que construit-on ?  ex. « ajoute un système d'inventaire avec sauvegarde »"}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+            />
+            <button className="hud-btn primary" disabled={!input.trim() || !!planning} onClick={submit}>
+              EXÉCUTER
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <aside className="hud-right">
+        <div className="hud-title">
+          FLUX {session ? `· ${session.meta.ticketId}` : ""}
+          {session?.running && <span className="live-dot" />}
+        </div>
+        {session ? <SessionLog lines={session.lines} /> : <div className="faint">Le flux de Claude Code apparaîtra ici.</div>}
+      </aside>
+
+      {s.error && (
+        <div className="hud-error" onClick={() => s.setError(null)}>
+          <span className="pre">{s.error}</span>
+          <span className="faint">cliquer pour fermer</span>
+        </div>
+      )}
+
+      {editing && <TicketModal ticket={editing} onClose={() => setEditing(null)} />}
+      {modal === "project" && <ProjectModal initial={project} onClose={() => setModal(null)} onSettings={() => setModal("settings")} />}
+      {modal === "new-project" && <ProjectModal onClose={() => setModal(null)} />}
+      {modal === "settings" && <SettingsModal onClose={() => setModal(null)} />}
+    </div>
+  );
+}
+
+/** Premier lancement : création du projet en deux champs. */
+function Onboarding() {
+  const s = useStore();
+  const [name, setName] = useState("");
+  const [repo, setRepo] = useState("");
+  const create = async () => {
+    if (!name.trim()) return;
+    const slug = slugify(name);
+    const prefix = (name.replace(/[^A-Za-z]/g, "").slice(0, 3) || "PD").toUpperCase();
+    await saveProject({ slug, name: name.trim(), prefix, repo: repo.trim(), mode: "auto", permissionMode: "acceptEdits", body: "" });
+    await s.reloadProjects();
+    s.selectProject(slug);
+  };
+  return (
+    <div className="hud onboarding">
+      <div className="hud-grid" />
+      <Reactor state="idle" progress={0} label="◇" />
+      <div className="focus">
+        <div className="focus-kicker">INITIALISATION</div>
+        <div className="focus-title">Sur quel projet travaille-t-on ?</div>
+      </div>
+      <div className="onboard-form">
+        <input autoFocus placeholder="Nom du projet" value={name} onChange={(e) => setName(e.target.value)} />
+        <input
+          placeholder="Dossier du code, ex. /Users/baptiste/mon-projet"
+          value={repo}
+          onChange={(e) => setRepo(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && create()}
+        />
+        <button className="hud-btn primary" disabled={!name.trim()} onClick={create}>
+          INITIALISER
+        </button>
+      </div>
+    </div>
+  );
+}

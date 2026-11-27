@@ -91,7 +91,7 @@ export async function loadProjects(): Promise<Project[]> {
       name: String(data.name ?? slug),
       prefix: String(data.prefix ?? slug.slice(0, 3).toUpperCase()),
       repo: String(data.repo ?? ""),
-      mode: data.mode === "auto" ? "auto" : "human",
+      mode: data.mode === "human" ? "human" : "auto",
       permissionMode: (data.permission_mode as Project["permissionMode"]) ?? "acceptEdits",
       body,
     });

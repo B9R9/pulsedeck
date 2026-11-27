@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { emit, listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import { buildSessionPrompt } from "./prompt";
+import { proposeCycles } from "./ai";
+import { say } from "./voice";
 import type { Project, RunMode, Settings, Ticket } from "./types";
 import {
   initVault,
@@ -11,6 +13,7 @@ import {
   projectCwd,
   pulsesUnder,
   rollupStatuses,
+  newTicket,
   saveTicket,
   writeJournal,
 } from "./vault";
@@ -26,7 +29,7 @@ export interface RunState {
   error: string | null;
 }
 
-export type RunnerCommand = "validate" | "validate-stop" | "retry" | "stop";
+export type RunnerCommand = "validate" | "validate-stop" | "retry" | "stop" | "pause" | "resume";
 
 const IDLE: RunState = { project: null, mode: "human", queue: [], current: null, awaiting: null, error: null };
 
@@ -45,6 +48,12 @@ interface Store {
   launch: (ticket: Ticket, mode: RunMode) => Promise<void>;
   command: (c: RunnerCommand) => Promise<void>;
   openInTerminal: (ticket: Ticket) => Promise<void>;
+  /** Ordre en langage naturel : crée la feature, la planifie avec Claude et la lance. */
+  build: (request: string) => Promise<void>;
+  /** Feature en cours de planification par Claude (null sinon). */
+  planning: string | null;
+  focus: string | null;
+  setFocus: (featureId: string | null) => void;
   error: string | null;
   setError: (e: string | null) => void;
 }
@@ -54,6 +63,13 @@ export const useStore = () => {
   const s = useContext(Ctx);
   if (!s) throw new Error("useStore hors du StoreProvider");
   return s;
+};
+
+const featureOf = (all: Ticket[], t: Ticket): string | null => {
+  const byId = new Map(all.map((x) => [x.id, x]));
+  let cur: Ticket | undefined = t;
+  while (cur && cur.type !== "feature") cur = cur.parent ? byId.get(cur.parent) : undefined;
+  return cur?.id ?? null;
 };
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -67,6 +83,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [run, setRunState] = useState<RunState>(IDLE);
   const [error, setError] = useState<string | null>(null);
+  const [planning, setPlanning] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
 
   // Références pour les callbacks d'événements (évite les closures périmées).
   const runRef = useRef(run);
@@ -133,6 +151,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await saveTicket(pulse);
       for (const t of rollupStatuses(all)) await saveTicket(t);
       setRun({ ...base, current: { ticketId: pulseId, sessionId }, awaiting: null, error: null });
+      setFocus(featureOf(all, pulse));
       if (slugRef.current === p.slug) setTickets(all);
       await api.startSession({
         sessionId,
@@ -204,10 +223,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const base = { ...r, current: null };
       if (!success) {
         setRun({ ...base, queue: [], error: `La pulse ${r.current.ticketId} a échoué (voir la session).` });
+        say(`Échec sur ${pulse?.title ?? r.current.ticketId}. J'attends tes instructions.`);
       } else if (r.mode === "auto") {
+        if (!base.queue.length) say("Feature terminée. Tout est livré.");
         await next(base);
       } else {
         setRun({ ...base, awaiting: r.current.ticketId });
+        say(`${pulse?.title ?? "Pulse"} terminée. J'attends ton feu vert.`);
       }
     },
     [next, setRun],
@@ -216,6 +238,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const command = useCallback(
     async (c: RunnerCommand) => {
       const r = runRef.current;
+      if (c === "pause") return setRun({ ...r, mode: "human" });
+      if (c === "resume") {
+        if (r.awaiting) return next({ ...r, mode: "auto", awaiting: null, ...(await markDone(r)) });
+        return setRun({ ...r, mode: "auto" });
+      }
       if (c === "stop") {
         if (r.current) {
           setRun({ ...r, queue: [] });
@@ -237,6 +264,61 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       else setRun({ ...r, awaiting: null, queue: [] });
     },
     [next, setRun],
+  );
+
+  /** Marque la pulse en attente comme terminée. */
+  const markDone = async (r: RunState) => {
+    if (!r.awaiting || !r.project) return {};
+    const all = await loadTickets(r.project);
+    const pulse = all.find((t) => t.id === r.awaiting);
+    if (pulse) {
+      pulse.status = "done";
+      await saveTicket(pulse);
+      for (const t of rollupStatuses(all)) await saveTicket(t);
+      if (slugRef.current === r.project) setTickets(all);
+    }
+    return {};
+  };
+
+  const build = useCallback(
+    async (request: string) => {
+      const p = projectsRef.current.find((x) => x.slug === slugRef.current);
+      if (!p) throw new Error("Choisis ou crée un projet d'abord.");
+      const text = request.trim();
+      if (!text) return;
+      const firstLine = text.split(/\n|(?<=[.!?])\s/)[0];
+      const title = firstLine.length > 80 ? firstLine.slice(0, 77) + "…" : firstLine;
+      let all = await loadTickets(p.slug);
+      const feature = newTicket(p, all, "feature", { title, body: text });
+      await saveTicket(feature);
+      all.push(feature);
+      setTickets([...all]);
+      setFocus(feature.id);
+      setPlanning(feature.id);
+      say("Bien reçu. J'analyse le code et je prépare le plan.");
+      try {
+        const cycles = await proposeCycles(p, feature, settingsRef.current);
+        for (const c of cycles) {
+          const ct = newTicket(p, all, "cycle", { title: c.title, body: c.description, parent: feature.id });
+          await saveTicket(ct);
+          all.push(ct);
+          for (const ps of c.pulses) {
+            const pt = newTicket(p, all, "pulse", { title: ps.title, body: ps.description, parent: ct.id });
+            await saveTicket(pt);
+            all.push(pt);
+          }
+        }
+        all = await loadTickets(p.slug);
+        setTickets(all);
+        const n = all.filter((t) => t.type === "pulse" && pulsesUnder(all, feature).some((x) => x.id === t.id)).length;
+        say(`Plan prêt : ${cycles.length} étapes, ${n} pulses. Je lance.`);
+      } finally {
+        setPlanning(null);
+      }
+      if (runRef.current.current) return setError("Plan créé. Une exécution est déjà en cours : la feature attend son tour.");
+      await launch(feature, p.mode);
+    },
+    [launch],
   );
 
   const openInTerminal = useCallback(async (ticket: Ticket) => {
@@ -286,6 +368,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     launch: (t, m) => launch(t, m).catch((e) => setError(errMsg(e))),
     command,
     openInTerminal: (t) => openInTerminal(t).catch((e) => setError(errMsg(e))),
+    build: (r) => build(r).catch((e) => setError(errMsg(e))),
+    planning,
+    focus,
+    setFocus,
     error,
     setError,
   };

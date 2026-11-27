@@ -24,10 +24,10 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 
 // ---------------------------------------------------------------------------
 
-export function ProjectModal({ initial, onClose }: { initial?: Project; onClose: () => void }) {
+export function ProjectModal({ initial, onClose, onSettings }: { initial?: Project; onClose: () => void; onSettings?: () => void }) {
   const { projects, reloadProjects, selectProject, setError } = useStore();
   const [p, setP] = useState<Project>(
-    initial ?? { slug: "", name: "", prefix: "", repo: "", mode: "human", permissionMode: "acceptEdits", body: "" },
+    initial ?? { slug: "", name: "", prefix: "", repo: "", mode: "auto", permissionMode: "acceptEdits", body: "" },
   );
   const set = (k: Partial<Project>) => setP((cur) => ({ ...cur, ...k }));
   const save = async () => {
@@ -67,8 +67,8 @@ export function ProjectModal({ initial, onClose }: { initial?: Project; onClose:
         <label>
           Mode d'exécution
           <select value={p.mode} onChange={(e) => set({ mode: e.target.value as RunMode })}>
-            <option value="human">Humain : je valide avant la pulse suivante</option>
             <option value="auto">Auto : les pulses s'enchaînent</option>
+            <option value="human">Pause : je valide après chaque pulse</option>
           </select>
         </label>
       </div>
@@ -90,6 +90,8 @@ export function ProjectModal({ initial, onClose }: { initial?: Project; onClose:
         <textarea rows={6} value={p.body} onChange={(e) => set({ body: e.target.value })} />
       </label>
       <div className="actions">
+        {onSettings && <button onClick={onSettings}>Réglages de Claude Code…</button>}
+        <span className="spacer" />
         <button onClick={onClose}>Annuler</button>
         <button className="primary" onClick={save} disabled={!p.name.trim()}>
           Enregistrer
