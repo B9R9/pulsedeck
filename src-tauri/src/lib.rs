@@ -193,6 +193,21 @@ fn read_abs(path: String, max_bytes: Option<u64>) -> Result<Option<String>, Stri
     Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
 }
 
+/// Écrit un fichier .csv hors du vault (tickets du projet), de façon atomique, en créant les dossiers.
+#[tauri::command]
+fn write_abs(path: String, content: String) -> Result<(), String> {
+    let p = PathBuf::from(expand_home(&path));
+    if p.extension().and_then(|e| e.to_str()) != Some("csv") {
+        return Err("write_abs : seuls les fichiers .csv sont autorisés".into());
+    }
+    if let Some(d) = p.parent() {
+        fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    let tmp = p.with_extension("csv.pulsetmp");
+    fs::write(&tmp, content).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &p).map_err(|e| e.to_string())
+}
+
 /// Fichier le plus récent d'un dossier dont le nom commence par `prefix` et finit par `suffix`.
 /// Retourne (chemin, date de modification en ms).
 #[tauri::command]
@@ -651,6 +666,7 @@ pub fn run() {
             write_text,
             trash_file,
             read_abs,
+            write_abs,
             latest_file,
             obsidian::open_in_obsidian,
             obsidian::vault_status,

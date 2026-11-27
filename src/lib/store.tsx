@@ -12,6 +12,7 @@ import {
   loadProjects,
   loadSettings,
   loadTickets,
+  watchTickets,
   projectCwd,
   pulsesUnder,
   rollupStatuses,
@@ -173,6 +174,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (slug) localStorage.setItem("pulsedeck.project", slug);
     reloadTickets().catch((e) => setError(errMsg(e)));
+  }, [slug, reloadTickets]);
+
+  // Synchro : le CSV du projet peut changer hors de l'app (agent, git pull, éditeur).
+  useEffect(() => {
+    if (!slug) return;
+    return watchTickets(slug, () => reloadTickets().catch((e) => setError(errMsg(e))));
   }, [slug, reloadTickets]);
 
   // ---------- exécution ----------

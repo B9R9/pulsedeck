@@ -2,6 +2,7 @@ import YAML from "yaml";
 import { api, type DetectedProject } from "./api";
 import type { LinkType, Project, Settings, Status, Ticket, TicketType } from "./types";
 import { LINK_TYPES, isLeaf } from "./types";
+import { STD_COLS, normType, normStatus, normalizeHeader, normalizeRow, parseCsv, toCsv } from "./csv";
 
 // Le vault est la source de vérité : un fichier Markdown + frontmatter YAML par élément.
 //
@@ -79,6 +80,8 @@ export function slugify(s: string): string {
   );
 }
 
+const projectIndex = new Map<string, Project>();
+
 export async function loadProjects(): Promise<Project[]> {
   const slugs = await api.listDirs("projects");
   const out: Project[] = [];
@@ -98,6 +101,8 @@ export async function loadProjects(): Promise<Project[]> {
       body,
     });
   }
+  projectIndex.clear();
+  for (const p of out) projectIndex.set(p.slug, p);
   return out;
 }
 
@@ -107,6 +112,7 @@ export async function saveProject(p: Project): Promise<void> {
     p.body || `# ${p.name}\n\nDescription du projet, conventions, liens vers les notes du [[README|cerveau]].`,
   );
   await api.writeText(`projects/${p.slug}/project.md`, content);
+  projectIndex.set(p.slug, p);
 }
 
 /** Dossier où tournent les sessions : le repo du projet, sinon le dossier du projet dans le vault. */
@@ -172,7 +178,7 @@ function toTicket(project: string, path: string, content: string): Ticket | null
   };
 }
 
-export async function loadTickets(slug: string): Promise<Ticket[]> {
+async function loadTicketsMd(slug: string): Promise<Ticket[]> {
   const out: Ticket[] = [];
   for (const t of TYPES) {
     const files = await api.listMd(`projects/${slug}/${FOLDER[t]}`);
@@ -186,7 +192,7 @@ export async function loadTickets(slug: string): Promise<Ticket[]> {
 
 const idNum = (id: string) => Number(id.split("-").pop()) || 0;
 
-export async function saveTicket(t: Ticket): Promise<void> {
+async function saveTicketMd(t: Ticket): Promise<void> {
   const data: Record<string, unknown> = {
     id: t.id,
     type: t.type,
@@ -234,7 +240,6 @@ export function newTicket(
 /** Pulses et bugs partagent le même ordre d'exécution. */
 export const sameKind = (a: TicketType, b: TicketType) => a === b || (isLeaf({ type: a }) && isLeaf({ type: b }));
 
-export const deleteTicket = (t: Ticket) => api.trashFile(t.path);
 
 export const childrenOf = (all: Ticket[], id: string) =>
   all.filter((t) => t.parent === id).sort((a, b) => a.order - b.order);
@@ -320,4 +325,221 @@ export async function writeJournal(entry: {
     entry.success ? "réussie" : "échouée"
   }\n\n## Résultat\n\n${entry.result || "_(pas de résumé)_"}\n`;
   await api.writeText(path, serializeMd(data, body));
+}
+
+// ---------- tickets du projet : CSV dans le dossier du projet ----------
+//
+// Si le projet a un dossier de code, ses tickets vivent dans <dossier>/.pulsesdeck/tickets/tickets.csv (source de vérité,
+// versionnable avec le code). Un fichier existant à un emplacement connu est repris tel quel. Le vault ne garde qu'un
+// miroir Markdown (pour Obsidian et les [[liens]]), reconstruit depuis le CSV. Sans dossier de code : Markdown seul.
+
+const CSV_CANDIDATES = [
+  ".pulsesdeck/tickets/tickets.csv",
+  ".pulsedeck/tickets/tickets.csv",
+  ".pulsedeck/tickets.csv",
+  ".pulsesdeck/tickets.csv",
+  ".tickets/tickets.csv",
+  "docs/tickets.csv",
+  "tickets.csv",
+];
+const CSV_READ_MAX = 50_000_000;
+
+const csvRoot = (p: Project) => p.repo.trim().replace(/\/+$/, "");
+
+/** Chemin du CSV du projet : le premier emplacement connu qui existe, sinon l'emplacement par défaut. */
+async function csvPathFor(p: Project): Promise<string | null> {
+  const root = csvRoot(p);
+  if (!root) return null;
+  for (const c of CSV_CANDIDATES) {
+    if ((await api.readAbs(`${root}/${c}`, 1)) !== null) return `${root}/${c}`;
+  }
+  return `${root}/${CSV_CANDIDATES[0]}`;
+}
+
+const lastSeen = new Map<string, string>(); // chemin CSV → dernier contenu lu ou écrit (pour détecter les changements externes)
+const mirrored = new Map<string, string>(); // chemin md → dernier contenu miroir écrit
+const queues = new Map<string, Promise<unknown>>();
+const serial = <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
+  const next = (queues.get(key) ?? Promise.resolve()).then(fn, fn);
+  queues.set(key, next.catch(() => undefined));
+  return next;
+};
+
+const parseLinks = (v: string): Ticket["links"] => {
+  const out: Ticket["links"] = {};
+  for (const part of v.split(/[;\n]/).map((x) => x.trim()).filter(Boolean)) {
+    const [a, b] = part.includes(":") ? part.split(":", 2) : ["related", part];
+    const lt = (LINK_TYPES as readonly string[]).includes(a.trim()) ? (a.trim() as LinkType) : "related";
+    (out[lt] ??= []).push(b.trim());
+  }
+  return out;
+};
+const linksToString = (l: Ticket["links"]) =>
+  LINK_TYPES.flatMap((lt) => (l[lt] ?? []).map((id) => `${lt}:${id}`)).join(";");
+
+function rowToTicket(p: Project, row: Record<string, string>, id: string): Ticket {
+  const type = normType(row.type ?? "");
+  return {
+    id,
+    project: p.slug,
+    type,
+    title: (row.title ?? "").trim() || "Sans titre",
+    status: normStatus(row.status ?? ""),
+    parent: (row.parent ?? "").trim() || null,
+    order: Number(row.order) || 0,
+    links: parseLinks(row.links ?? ""),
+    cause: type === "bug" ? (row.cause === "unknown" ? "unknown" : "known") : undefined,
+    created: row.created ?? "",
+    body: row.description ?? "",
+    path: `projects/${p.slug}/${FOLDER[type]}/${id}.md`,
+  };
+}
+
+function ticketToRow(t: Ticket, base: Record<string, string> = {}): Record<string, string> {
+  return {
+    ...base,
+    id: t.id,
+    type: t.type,
+    parent: t.parent ?? "",
+    title: t.title,
+    description: t.body,
+    status: t.status,
+    order: String(t.order),
+    links: linksToString(t.links),
+    cause: t.type === "bug" ? (t.cause ?? "known") : "",
+    created: t.created,
+    updated: base.updated ?? "",
+  };
+}
+
+interface CsvFile {
+  header: string[];
+  rows: Record<string, string>[];
+  text: string | null;
+}
+
+async function readCsv(path: string): Promise<CsvFile> {
+  const text = await api.readAbs(path, CSV_READ_MAX);
+  if (text === null) return { header: [...STD_COLS], rows: [], text: null };
+  const t = parseCsv(text);
+  const header = normalizeHeader(t.header);
+  const rows = t.rows.map(normalizeRow);
+  // Colonnes inconnues du fichier : on les garde après les colonnes standard.
+  for (const r of rows) for (const k of Object.keys(r)) if (!header.includes(k)) header.push(k);
+  // Valeurs canoniques. Sans type renseigné : un ticket qui a des enfants est une feature (ou un cycle s'il a un parent), sinon une pulse.
+  const parents = new Set(rows.map((r) => (r.parent ?? "").trim()).filter(Boolean));
+  for (const r of rows) {
+    r.type = (r.type ?? "").trim() ? normType(r.type) : parents.has((r.id ?? "").trim()) ? ((r.parent ?? "").trim() ? "cycle" : "feature") : "pulse";
+    r.status = normStatus(r.status ?? "");
+  }
+  return { header, rows, text };
+}
+
+async function writeCsv(path: string, f: CsvFile): Promise<void> {
+  const text = toCsv(f.header, f.rows);
+  if (text === f.text) return;
+  await api.writeAbs(path, text);
+  lastSeen.set(path, text);
+}
+
+/** Écrit (si besoin) le miroir Markdown d'un ticket dans le vault. */
+async function mirror(t: Ticket): Promise<void> {
+  const before = mirrored.get(t.path);
+  const sig = JSON.stringify(t);
+  if (before === sig) return;
+  await saveTicketMd(t);
+  mirrored.set(t.path, sig);
+}
+
+export async function loadTickets(slug: string): Promise<Ticket[]> {
+  const p = projectIndex.get(slug);
+  const path = p ? await csvPathFor(p) : null;
+  if (!p || !path) return loadTicketsMd(slug);
+  return serial(path, async () => {
+    const f = await readCsv(path);
+    let tickets: Ticket[];
+    if (f.text === null) {
+      // Pas de CSV : on le crée, en y migrant les tickets déjà présents dans le vault.
+      tickets = await loadTicketsMd(slug);
+      const now = new Date().toISOString();
+      f.rows = tickets.map((t) => ({ ...ticketToRow(t), updated: now }));
+      await writeCsv(path, f);
+    } else {
+      const maxNum = f.rows.reduce((m, r) => Math.max(m, idNum(r.id ?? "")), 0);
+      let next = maxNum;
+      let fixed = false;
+      tickets = f.rows.map((r) => {
+        if (!r.id?.trim()) {
+          r.id = `${p.prefix}-${++next}`;
+          fixed = true;
+        }
+        return rowToTicket(p, r, r.id.trim());
+      });
+      if (fixed) await writeCsv(path, f);
+      else lastSeen.set(path, f.text);
+    }
+    tickets.forEach((t, i) => t.order || (t.order = i + 1));
+    for (const t of tickets) await mirror(t);
+    return tickets.sort((a, b) => a.order - b.order || idNum(a.id) - idNum(b.id));
+  });
+}
+
+export async function saveTicket(t: Ticket): Promise<void> {
+  const p = projectIndex.get(t.project);
+  const path = p ? await csvPathFor(p) : null;
+  if (!p || !path) return saveTicketMd(t);
+  await serial(path, async () => {
+    const f = await readCsv(path); // relecture : on ne perd pas ce qui a changé hors de l'app
+    const i = f.rows.findIndex((r) => r.id === t.id);
+    const row = ticketToRow(t, i >= 0 ? f.rows[i] : {});
+    const same = i >= 0 && STD_COLS.every((c) => c === "updated" || (f.rows[i][c] ?? "") === (row[c] ?? ""));
+    if (!same) {
+      row.updated = new Date().toISOString();
+      if (i >= 0) f.rows[i] = row;
+      else f.rows.push(row);
+      await writeCsv(path, f);
+    }
+    await mirror(t);
+  });
+}
+
+export async function deleteTicket(t: Ticket): Promise<void> {
+  const p = projectIndex.get(t.project);
+  const path = p ? await csvPathFor(p) : null;
+  if (p && path) {
+    await serial(path, async () => {
+      const f = await readCsv(path);
+      f.rows = f.rows.filter((r) => r.id !== t.id);
+      await writeCsv(path, f);
+    });
+    mirrored.delete(t.path);
+  }
+  await api.trashFile(t.path);
+}
+
+/** Surveille le CSV du projet : appelle onChange quand il est modifié hors de l'app (agent, git pull, éditeur…). */
+export function watchTickets(slug: string, onChange: () => void): () => void {
+  let stop = false;
+  const tick = async () => {
+    if (stop) return;
+    try {
+      const p = projectIndex.get(slug);
+      const path = p ? await csvPathFor(p) : null;
+      if (path) {
+        const text = await api.readAbs(path, CSV_READ_MAX);
+        const seen = lastSeen.get(path);
+        if (text !== null && seen !== undefined && text !== seen) {
+          lastSeen.set(path, text);
+          onChange();
+        }
+      }
+    } catch {
+      /* fichier en cours d'écriture : on réessaie au prochain tour */
+    }
+  };
+  const id = setInterval(tick, 2000);
+  return () => {
+    stop = true;
+    clearInterval(id);
+  };
 }

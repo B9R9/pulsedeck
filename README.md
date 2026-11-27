@@ -27,6 +27,15 @@ les étapes, les pulses, l'agent actif, les fichiers qu'il lit ou modifie et les
 - **Fix** (type `bug`) : cause connue → `/wf-fix`, inconnue → `/wf-debug` (lecture seule). Pour le renommer : `TYPE_LABELS.bug` dans `src/lib/types.ts`.
 - **Obsidian** : le vault doit être enregistré dans Obsidian (`obsidian.json`), sinon le lien `obsidian://` échoue. PulseDeck l'enregistre automatiquement ; si Obsidian tourne, PulseDeck le ferme et le rouvre tout seul. ⚙ Réglages affiche un diagnostic et permet de changer le dossier du vault (`~/.pulsedeck.json`).
 
+### Tickets dans le dossier du projet (CSV)
+
+Pour un projet qui a un dossier de code, les tickets vivent dans **`<dossier>/.pulsesdeck/tickets/tickets.csv`** (source de vérité, versionnable avec le code). Colonnes : `id, type, parent, title, description, status, order, links, cause, created, updated` (`links` = `depends_on:AFT-1;related:AFT-2`).
+- Un fichier existant est repris tel quel s'il se trouve à un des emplacements connus (`.pulsesdeck/tickets/`, `.pulsedeck/tickets/`, `.tickets/`, `docs/tickets.csv`, `tickets.csv`) ; noms de colonnes courants acceptés (Key/Summary/Status/Epic…), séparateur `;` accepté. Colonnes inconnues conservées.
+- Sinon il est créé, avec les tickets déjà présents dans le vault (migration).
+- Synchro dans les deux sens : modifié hors de l'app (agent, git pull, éditeur), il se recharge en ≤ 2 s ; chaque modification dans l'app relit le fichier, change seulement la ligne concernée et écrit de façon atomique.
+- Le vault garde un miroir Markdown de chaque ticket (Obsidian, [[liens]]), reconstruit depuis le CSV.
+- Sans dossier de code : tickets en Markdown dans le vault, comme avant.
+
 ## Workflows /wf et suivi des agents
 
 - Chaque pulse est lancée avec le workflow du projet (`/wf-pulse` par défaut, réglable dans ⚙ : wf-cycle, wf-feat, wf-fix ou aucun).
