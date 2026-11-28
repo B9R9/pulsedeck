@@ -8,7 +8,7 @@ import { childrenOf, draftFromDetection, pulsesUnder, saveProject, saveSettings,
 import { setVoiceEnabled, voiceEnabled } from "../lib/voice";
 import { NewTicketModal, ProjectModal, SettingsModal, TicketModal, TicketsMapModal } from "./Modals";
 import { Graph } from "./Graph";
-import { FilesView, FileViewer, collectFiles, demoSession } from "./FilesView";
+import { FileViewer, collectFiles, demoSession } from "./FilesView";
 import { Reactor, type ReactorState } from "./Reactor";
 import { SessionLog } from "./SessionLog";
 import { useSessions } from "./Sessions";
@@ -65,9 +65,9 @@ export function Hud() {
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
   const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "map" | null>(null);
   const [voice, setVoice] = useState(voiceEnabled());
-  const [stageView, setStageView] = useState<"map" | "files" | "workflow" | "terminals" | "github">("map");
-  const [demo, setDemo] = useState(false);
-  const [filesGraph, setFilesGraph] = useState(false);
+  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "github">("files");
+  const [demo, setDemo] = useState<TicketType | null>(null);
+  const [demoMenu, setDemoMenu] = useState(false);
   const [openFile, setOpenFile] = useState<string | null>(null);
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -112,8 +112,19 @@ export function Hud() {
   const ids = new Set(tickets.map((t) => t.id));
   const roots = tickets.filter((t) => !t.parent || !ids.has(t.parent));
   const focused = tickets.find((t) => t.id === focus);
-  const focusRoot = focused ? roots.find((r) => r.id === focused.id) ?? roots.find((r) => pulsesUnder(tickets, r).some((x) => x.id === focused.id) || childrenOf(tickets, r.id).some((x) => x.id === focused.id)) : undefined;
-  const feature = focusRoot ?? roots.find((f) => f.status !== "done") ?? roots[roots.length - 1];
+  const fallbackRoot = roots.find((f) => f.status !== "done") ?? roots[roots.length - 1];
+  // Démo : ticket du type choisi, le plus proche du focus (lui-même, un ancêtre, sinon le premier du type).
+  const demoCenter = (() => {
+    if (!demo) return undefined;
+    let t: Ticket | undefined = focused ?? fallbackRoot;
+    while (t) {
+      if (t.type === demo) return t;
+      const pid: string | null | undefined = t.parent;
+      t = pid ? tickets.find((x) => x.id === pid) : undefined;
+    }
+    return tickets.find((t) => t.type === demo);
+  })();
+  const feature = demoCenter ?? focused ?? fallbackRoot;
   const pulses = feature ? pulsesUnder(tickets, feature) : [];
   const done = pulses.filter((p) => p.status === "done").length;
   const currentId = run.current?.ticketId ?? run.awaiting;
@@ -149,9 +160,9 @@ export function Hud() {
 
   const featureSessions = useMemo(() => {
     const ids = new Set(feature ? [feature.id, ...childrenOf(tickets, feature.id).map((t) => t.id), ...pulses.map((t) => t.id)] : []);
-    if (demo && feature) return [demoSession(currentId ?? pulses[pulses.length - 1]?.id ?? feature.id)];
+    if (demo && feature) return (pulses.length ? pulses : [feature]).map((p) => demoSession(p.id));
     return sessions.filter((x) => ids.has(x.meta.ticketId));
-  }, [sessions, tickets, feature, pulses, demo, currentId]);
+  }, [sessions, tickets, feature, pulses, demo]);
   const openEntry = useMemo(() => collectFiles(featureSessions).find((f) => f.path === openFile), [featureSessions, openFile]);
 
   const sessionTicket = session ? tickets.find((t) => t.id === session.meta.ticketId) : undefined;
@@ -335,19 +346,10 @@ export function Hud() {
           <div className="stage-switch" role="tablist" aria-label="Vue de la toile">
             <button
               role="tab"
-              aria-selected={stageView === "map"}
-              className={stageView === "map" ? "on" : ""}
-              onClick={() => setStageView("map")}
-              title="Carte du cycle et des pulses"
-            >
-              Carte
-            </button>
-            <button
-              role="tab"
               aria-selected={stageView === "files"}
               className={stageView === "files" ? "on" : ""}
               onClick={() => setStageView("files")}
-              title="Fichiers créés ou modifiés, avec diff et fichier complet"
+              title="Arbre du ticket au centre, fichiers touchés, diff et fichier complet"
             >
               Fichiers
             </button>
@@ -380,17 +382,23 @@ export function Hud() {
             </button>
           </div>
 
-          {(stageView === "map" || stageView === "files") && feature && (
-            <button className={`wf-demo-btn files-demo ${demo ? "on" : ""}`} onClick={() => { setDemo(!demo); setOpenFile(null); }}>
-              {demo ? "■ Quitter démo" : "▶ Démo"}
-            </button>
-          )}
           {stageView === "files" && feature && (
-            <button className="wf-demo-btn files-demo on" style={{ left: 120 }} onClick={() => setFilesGraph(!filesGraph)} title="Basculer liste de fichiers / graphe">
-              {filesGraph ? "☰ Liste" : "◎ Graphe"}
-            </button>
+            <div className="files-demo-wrap">
+              <button className={`wf-demo-btn files-demo ${demo ? "on" : ""}`} onClick={() => { if (demo) { setDemo(null); setOpenFile(null); } else setDemoMenu(!demoMenu); }}>
+                {demo ? "■ Quitter démo" : "▶ Démo"}
+              </button>
+              {demoMenu && !demo && (
+                <div className="demo-menu">
+                  {(["feature", "cycle", "pulse"] as TicketType[]).map((k) => (
+                    <button key={k} className="wf-demo-btn" onClick={() => { setDemo(k); setDemoMenu(false); setOpenFile(null); }}>
+                      {TYPE_LABELS[k]}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
-          {stageView === "map" || (stageView === "files" && filesGraph) ? (
+          {stageView === "files" ? (
             <>
               {feature && (
                 <Graph
@@ -427,8 +435,6 @@ export function Hud() {
                 </div>
               )}
             </>
-          ) : stageView === "files" ? (
-            <FilesView sessions={featureSessions} />
           ) : stageView === "terminals" ? (
             <TerminalsView sessions={sessions} tickets={tickets} selected={termSel} onSelect={setTermSel} onOpen={s.openBlankTerminal} />
           ) : stageView === "github" ? (

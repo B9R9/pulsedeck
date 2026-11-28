@@ -1076,4 +1076,6 @@ label.check input { width: auto; margin-top: 2px; }
 .files-hunk { border-top: 1px dashed var(--line); padding: 4px 0; }
 .d-add { color: var(--ok); background: rgb(var(--ok-rgb) / 0.08); }
 .d-del { color: var(--fail, #ff7438); background: rgb(255 116 56 / 0.08); }
-.files-demo { position: absolute; top: 6px; left: 6px; z-index: 5; }
+.files-demo-wrap { position: absolute; top: 6px; left: 6px; z-index: 5; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.files-demo-wrap .files-demo { position: static; }
+.demo-menu { display: flex; flex-direction: column; gap: 3px; }
