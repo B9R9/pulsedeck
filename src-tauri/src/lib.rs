@@ -6,6 +6,7 @@
 //! - Appels IA ponctuels (`claude -p --output-format json`) pour proposer cycles et pulses.
 
 mod detect;
+mod github;
 mod obsidian;
 mod pty;
 
