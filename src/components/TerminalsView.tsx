@@ -4,8 +4,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { api } from "../lib/api";
-import type { SessionRecord } from "../lib/types";
-import { SessionLog } from "./SessionLog";
+import type { SessionRecord, Ticket } from "../lib/types";
 
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
@@ -73,11 +72,10 @@ function TermPane({ sid, active }: { sid: string; active: boolean }) {
 
 const isTerminal = (s: SessionRecord) => s.meta.title.endsWith("(Terminal)");
 
-/** Vue « Terminaux » : sessions interactives, leur écran réel (pty intégré) et leur activité (hooks). */
-export function TerminalsView({ sessions }: { sessions: SessionRecord[] }) {
+/** Vue « Terminaux » : terminal intégré en plein espace + description de la pulse liée. La sélection vient de l'arbre (tag ⌨). */
+export function TerminalsView({ sessions, tickets, selected, onSelect }: { sessions: SessionRecord[]; tickets: Ticket[]; selected: string | null; onSelect: (id: string) => void }) {
   const [ptyIds, setPtyIds] = useState<string[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [log, setLog] = useState(true);
+  const [briefOpen, setBriefOpen] = useState(true);
 
   useEffect(() => {
     const refresh = () => api.ptyList().then(setPtyIds).catch(() => {});
@@ -87,46 +85,47 @@ export function TerminalsView({ sessions }: { sessions: SessionRecord[] }) {
         const ids = await api.ptyList();
         setPtyIds(ids);
         const newest = sessions.filter((s) => ids.includes(s.meta.sessionId)).sort((a, b) => b.meta.startedAt - a.meta.startedAt)[0];
-        setSelected((cur) => newest?.meta.sessionId ?? ids[ids.length - 1] ?? cur);
+        const id = newest?.meta.sessionId ?? ids[ids.length - 1];
+        if (id) onSelect(id);
       }),
       listen("sessions-changed", refresh),
     ];
     return () => un.forEach((p) => p.then((f) => f()));
-  }, [sessions]);
+  }, [sessions, onSelect]);
 
   const list = sessions.filter(isTerminal).sort((a, b) => b.meta.startedAt - a.meta.startedAt);
   const sel = list.find((s) => s.meta.sessionId === selected) ?? list[0];
   const selId = sel?.meta.sessionId;
   const embedded = !!selId && ptyIds.includes(selId);
 
+  const ticket = sel && tickets.find((t) => t.id === sel.meta.ticketId);
+
   const close = async (s: SessionRecord) => {
-    const id = s.meta.sessionId;
-    await api.closeTerminal(id).catch(() => {});
+    await api.closeTerminal(s.meta.sessionId).catch(() => {});
     setPtyIds(await api.ptyList());
   };
 
   return (
     <div className="terms">
-      <aside className="terms-list">
-        {list.length === 0 && <p className="muted">Aucun terminal. « ⌨ Terminal » sur un ticket en ouvre un ici.</p>}
-        {list.map((s) => (
-          <div
-            key={s.meta.sessionId}
-            className={`term-item ${s.meta.sessionId === selId ? "on" : ""}`}
-            onClick={() => setSelected(s.meta.sessionId)}
-          >
-            <span className={`dot ${s.running ? "running" : s.exitCode === 0 ? "done" : "failed"}`} />
-            <span className="term-name">
-              <strong>{s.meta.ticketId}</strong> {s.meta.title.replace(/ \(Terminal\)$/, "")}
-            </span>
-            <button className="small" title="Fermer le terminal" onClick={(e) => { e.stopPropagation(); close(s); }}>
-              ×
-            </button>
+      {sel && (
+        <div className="term-brief">
+          <div className="term-brief-head">
+            <strong>{sel.meta.ticketId}</strong>
+            <span className="term-brief-title">{ticket?.title ?? sel.meta.title.replace(/ \(Terminal\)$/, "")}</span>
+            <span className="muted">{ticket?.status ?? (sel.running ? "en cours" : "terminé")}</span>
+            {ticket && (
+              <button className="small" onClick={() => setBriefOpen(!briefOpen)} title="Replier la description">
+                {briefOpen ? "▴" : "▾"}
+              </button>
+            )}
+            <button className="small" title="Fermer le terminal" onClick={() => close(sel)}>×</button>
           </div>
-        ))}
-      </aside>
+          {ticket && briefOpen && <pre className="term-brief-body">{ticket.body.trim() || "(pas de description)"}</pre>}
+        </div>
+      )}
 
       <div className="terms-main">
+        {list.length === 0 && <p className="muted">Aucun terminal. ⌨ sur un ticket en ouvre un ici.</p>}
         {ptyIds.map((id) => (
           <TermPane key={id} sid={id} active={id === selId} />
         ))}
@@ -137,15 +136,6 @@ export function TerminalsView({ sessions }: { sessions: SessionRecord[] }) {
           </div>
         )}
       </div>
-
-      {sel && (
-        <aside className={`terms-log ${log ? "" : "closed"}`}>
-          <button className="small" onClick={() => setLog(!log)} title="Activité détectée par les hooks">
-            {log ? "Activité ▸" : "◂"}
-          </button>
-          {log && <SessionLog lines={sel.lines} />}
-        </aside>
-      )}
     </div>
   );
 }
