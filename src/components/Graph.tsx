@@ -40,6 +40,9 @@ interface GEdge {
   linkType?: LinkType;
   active?: boolean;
   status?: string;
+  /** Niveau du flux : feature→cycle, cycle→pulse, pulse→fichier. */
+  tier?: "cycle" | "pulse" | "file";
+  conflict?: boolean;
 }
 
 const R_CYCLE = 165;
@@ -169,7 +172,7 @@ export function Graph({
       const pp = polar(r, a);
       pos.set(pl.id, { ...pp, angle: a });
       nodes.push({ id: pl.id, kind: "pulse", ...pp, label: trunc(pl.title, 22), title: `${pl.id} · ${pl.title}`, status: pl.status, ticket: pl });
-      edges.push({ id: `t-${pl.id}`, fromId, toId: pl.id, a: from, b: pp, kind: "tree", active: pl.id === currentId, status: pl.status });
+      edges.push({ id: `t-${pl.id}`, fromId, toId: pl.id, a: from, b: pp, kind: "tree", tier: "pulse", active: pl.id === currentId, status: pl.status });
     };
 
     const cycles = feature.type === "feature" ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle") : [];
@@ -196,7 +199,7 @@ export function Graph({
       nodes.push({ id: c.id, kind: "cycle", ...p, label: `${String(i + 1).padStart(2, "0")} ${trunc(c.title, 24)}`, title: `${c.id} · ${c.title}`, status: c.status, ticket: c });
       const pulses = childrenOf(tickets, c.id).filter(isLeaf);
       const live = pulses.some((x) => x.id === currentId);
-      edges.push({ id: `t-${c.id}`, fromId: feature.id, toId: c.id, a: center, b: p, kind: "tree", active: live, status: c.status });
+      edges.push({ id: `t-${c.id}`, fromId: feature.id, toId: c.id, a: center, b: p, kind: "tree", tier: "cycle", active: live, status: c.status });
       const span = Math.min(sector * 0.84, 24 * Math.max(pulses.length - 1, 1));
       const dense = pulses.length > 5 || (pulses.length > 1 && span / (pulses.length - 1) < 16);
       pulses.forEach((pl, k) => {
@@ -288,7 +291,7 @@ export function Graph({
       const p = polar(R_FILE + (k % 3) * 36, f.angle);
       const id = `f-${f.path}`;
       nodes.push({ id, kind: "file", ...p, label: `${conflicts.has(f.path) ? "⚠ " : ""}${trunc(f.path.split("/").pop() ?? f.path, 18)}`, title: f.path, write: f.e.write, conflict: conflicts.has(f.path) });
-      for (const l of f.e.links) edges.push({ id: `e-${id}-${l.ticketId}`, fromId: l.ticketId, toId: id, a: pos.get(l.ticketId)!, b: p, kind: "file", active: l.active });
+      for (const l of f.e.links) edges.push({ id: `e-${id}-${l.ticketId}`, fromId: l.ticketId, toId: id, a: pos.get(l.ticketId)!, b: p, kind: "file", tier: "file", conflict: conflicts.has(f.path) && f.e.write, active: l.active });
     });
 
     // Agents du workflow en cours, en satellites de la pulse active.
@@ -409,7 +412,7 @@ export function Graph({
         return (
           <g
             key={e.id}
-            className={`edge ${e.kind} ${e.linkType ? `lt-${e.linkType}` : ""} ${e.active ? "active" : ""} ${touchHovered ? "highlighted" : ""} ${dim ? "dimmed" : ""} s-${e.status ?? ""}`}
+            className={`edge ${e.kind} ${e.linkType ? `lt-${e.linkType}` : ""} ${e.active ? "active" : ""} ${e.tier ? `tier-${e.tier}` : ""} ${e.conflict ? "conflict" : ""} ${touchHovered ? "highlighted" : ""} ${dim ? "dimmed" : ""} s-${e.status ?? ""}`}
           >
             <path d={d} markerEnd={isLink && e.linkType ? `url(#arrow-${e.linkType})` : undefined}>
               {isLink && <title>{`${e.fromId} ${e.status} ${e.toId}`}</title>}

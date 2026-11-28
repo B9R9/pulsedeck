@@ -393,10 +393,11 @@ export function Hud() {
           )}
           {stageView === "files" && conflicts.length > 0 && (
             <div className="conflict-alert" role="alert">
-              ⚠ Même fichier modifié par 2 pulses :
+              <div className="ca-head">⚠ CONFLIT · même fichier modifié par plusieurs pulses</div>
               {conflicts.map((c) => (
-                <div key={c.path} title={c.path}>
-                  {c.path.split("/").pop()} ← {c.tickets.join(", ")}
+                <div key={c.path} className="ca-row" title={c.path}>
+                  <b>{c.path.split("/").pop()}</b>
+                  <span>{c.tickets.join(" · ")}</span>
                 </div>
               ))}
             </div>
@@ -436,8 +437,11 @@ export function Hud() {
               )}
               {feature && (
                 <div className="legend">
-                  <span><i className="lg pulse" /> pulse</span>
-                  <span><i className="lg cycle" /> étape</span>
+                  <span><i className="lg flow tier-cycle" /> feature → cycle</span>
+                  <span><i className="lg flow tier-pulse" /> cycle → pulse</span>
+                  <span><i className="lg flow tier-file" /> pulse → fichier</span>
+                  <span><i className="lg flow tier-active" /> agent au travail</span>
+                  <span><i className="lg flow tier-conflict" /> conflit</span>
                   <span><i className="lg file" /> fichier lu</span>
                   <span><i className="lg file write" /> fichier modifié (clic = diff)</span>
                   <span><i className="lg note" /> note du cerveau</span>
