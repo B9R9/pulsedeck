@@ -280,6 +280,7 @@ export function Hud() {
           onEdit={setEditing}
           onCreate={(parent, type) => setCreating({ parent, type })}
           terminals={termByTicket}
+          onLaunched={() => setStageView("terminals")}
           onOpenTerminal={(sid) => {
             setTermSel(sid);
             setStageView("terminals");

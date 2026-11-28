@@ -12,10 +12,11 @@ const ROOT_ORDER: TicketType[] = ["feature", "cycle", "pulse", "bug"];
  * Arbre de gestion manuelle : Features › Cycles › Pulses / Fix, avec cycles, pulses et fix aussi posables seuls.
  * Créer (+), modifier (clic), réordonner (↑↓), découper avec Claude (✨), lancer (▶).
  */
-export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal }: { focus: string | null; onEdit: (t: Ticket) => void; onCreate: (parent: string | null, type: TicketType) => void; terminals: Record<string, string>; onOpenTerminal: (sessionId: string) => void }) {
+export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLaunched }: { focus: string | null; onEdit: (t: Ticket) => void; onCreate: (parent: string | null, type: TicketType) => void; terminals: Record<string, string>; onOpenTerminal: (sessionId: string) => void; onLaunched: () => void }) {
   const s = useStore();
   const { project, tickets, run, planning } = s;
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [picked, setPicked] = useState<string | null>(null);
   if (!project) return null;
 
   const busy = !!run.current || !!run.awaiting || !!planning;
@@ -73,11 +74,11 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal }: { f
     return (
       <>
         <div
-          className={`tree-row ${t.type} ${t.status} ${t.id === focus ? "focus" : ""} ${t.id === run.current?.ticketId ? "live" : ""}`}
+          className={`tree-row ${t.type} ${t.status} ${t.id === focus || t.id === picked ? "focus" : ""} ${t.id === run.current?.ticketId ? "live" : ""}`}
           style={{ paddingLeft: 6 + depth * 14 }}
           onClick={() => {
             if (!t.parent) s.setFocus(t.id);
-            onEdit(t);
+            setPicked(t.id);
           }}
           title={`${TYPE_LABELS[t.type]} ${t.id} · ${t.title} — ${STATUS_LABELS[t.status]}`}
         >
@@ -149,7 +150,16 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal }: { f
                 ✨
               </button>
             )}
-            <button title="Lancer dans le Terminal" className="go" disabled={busy} onClick={() => s.openInTerminal(t)}>
+            <button title="Modifier la fiche" onClick={() => onEdit(t)}>✎</button>
+            <button
+              title="Lancer dans le Terminal"
+              className="go"
+              disabled={busy}
+              onClick={() => {
+                s.openInTerminal(t);
+                if (s.settings.terminalApp === "integrated") onLaunched();
+              }}
+            >
               ▶
             </button>
           </span>
@@ -193,7 +203,7 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal }: { f
         ),
       )}
       <div className="tree-help faint">
-        Un cycle, une pulse ou un fix peut vivre seul ou sous une feature / un cycle. Clic : fiche complète. Survol : ↑↓ + ✨ ▶
+        Un cycle, une pulse ou un fix peut vivre seul ou sous une feature / un cycle. Clic : sélection. Survol : ✎ modifier, ↑↓, ✨, ▶
       </div>
     </div>
   );
