@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
-import type { SessionRecord } from "../lib/types";
+import type { SessionRecord, Ticket } from "../lib/types";
 import { sessionEvents } from "../lib/workflow";
 
 type Change = { old: string; next: string };
@@ -38,6 +38,21 @@ const DEMO_FULL: Record<string, string> = {
   "src/components/FilesView.tsx": 'export function FilesView() {\n  return <div className="files-view" />;\n}\n',
   "src/styles.css": ".stage-area { position: relative; }\n.files-view { position: absolute; inset: 34px 0 0 0; }\n.legend { bottom: 4px; }\n",
 };
+
+/** Arbre factice de la démo : 1 feature, 2 cycles, 5 pulses. */
+const dt = (id: string, type: Ticket["type"], parent: string | null, title: string, order: number): Ticket => ({
+  id, project: "demo", type, title, status: type === "pulse" ? "running" : "todo", parent, order, links: {}, created: "", body: "", path: "",
+});
+export const DEMO_TICKETS: Ticket[] = [
+  dt("DEMO-F", "feature", null, "Feature démo", 0),
+  dt("DEMO-C1", "cycle", "DEMO-F", "Cycle A", 0),
+  dt("DEMO-C2", "cycle", "DEMO-F", "Cycle B", 1),
+  dt("DEMO-P1", "pulse", "DEMO-C1", "Pulse 1", 0),
+  dt("DEMO-P2", "pulse", "DEMO-C1", "Pulse 2", 1),
+  dt("DEMO-P3", "pulse", "DEMO-C1", "Pulse 3", 2),
+  dt("DEMO-P4", "pulse", "DEMO-C2", "Pulse 4", 0),
+  dt("DEMO-P5", "pulse", "DEMO-C2", "Pulse 5", 1),
+];
 
 /** Session factice par pulse (index i) : fichier propre, fichiers partagés (Hud.tsx écrit par 2 pulses = conflit, types.ts lu par tous). */
 export function demoSession(ticketId: string, i = 0): SessionRecord {

@@ -125,6 +125,11 @@ export function Graph({
   const [view, setView] = useState({ k: 1, x: 0, y: 0 });
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ px: number; py: number; moved: boolean } | null>(null);
+  // Zoom centré sur l'origine du graphe (le centre).
+  const zoomBy = (v: { k: number; x: number; y: number }, f: number) => {
+    const k = Math.min(4, Math.max(0.4, v.k * f));
+    return { k, x: (v.x * k) / v.k, y: (v.y * k) / v.k };
+  };
   const toSvg = (cx: number, cy: number) => {
     const svg = svgRef.current!;
     const pt = svg.createSVGPoint();
@@ -474,11 +479,11 @@ export function Graph({
       })}
       </g>
     </svg>
-    {(view.k !== 1 || view.x !== 0 || view.y !== 0) && (
-      <button className="graph-reset" onClick={() => setView({ k: 1, x: 0, y: 0 })}>
-        ⌖ Recentrer
-      </button>
-    )}
+    <div className="graph-zoom">
+      <button title="Zoom +" onClick={() => setView((v) => zoomBy(v, 1.3))}>+</button>
+      <button title="Zoom −" onClick={() => setView((v) => zoomBy(v, 1 / 1.3))}>−</button>
+      <button title="Recentrer" onClick={() => setView({ k: 1, x: 0, y: 0 })}>⌖</button>
+    </div>
     </>
   );
 }

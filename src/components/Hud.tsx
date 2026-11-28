@@ -8,7 +8,7 @@ import { childrenOf, draftFromDetection, pulsesUnder, saveProject, saveSettings,
 import { setVoiceEnabled, voiceEnabled } from "../lib/voice";
 import { NewTicketModal, ProjectModal, SettingsModal, TicketModal, TicketsMapModal } from "./Modals";
 import { Graph, fileConflicts } from "./Graph";
-import { FileViewer, collectFiles, demoSession } from "./FilesView";
+import { DEMO_TICKETS, FileViewer, collectFiles, demoSession } from "./FilesView";
 import { Reactor, type ReactorState } from "./Reactor";
 import { SessionLog } from "./SessionLog";
 import { useSessions } from "./Sessions";
@@ -113,24 +113,16 @@ export function Hud() {
   const roots = tickets.filter((t) => !t.parent || !ids.has(t.parent));
   const focused = tickets.find((t) => t.id === focus);
   const fallbackRoot = roots.find((f) => f.status !== "done") ?? roots[roots.length - 1];
-  // Démo : ticket du type choisi, le plus proche du focus (lui-même, un ancêtre, sinon le premier du type).
-  const demoCenter = (() => {
-    if (!demo) return undefined;
-    let t: Ticket | undefined = focused ?? fallbackRoot;
-    while (t) {
-      if (t.type === demo) return t;
-      const pid: string | null | undefined = t.parent;
-      t = pid ? tickets.find((x) => x.id === pid) : undefined;
-    }
-    return tickets.find((t) => t.type === demo);
-  })();
+  // Démo : arbre factice, centre = premier ticket du type choisi.
+  const gt = demo ? DEMO_TICKETS : tickets;
+  const demoCenter = demo ? DEMO_TICKETS.find((t) => t.type === demo) : undefined;
   const feature = demoCenter ?? focused ?? fallbackRoot;
-  const pulses = feature ? pulsesUnder(tickets, feature) : [];
+  const pulses = feature ? pulsesUnder(gt, feature) : [];
   const done = pulses.filter((p) => p.status === "done").length;
   const currentId = run.current?.ticketId ?? run.awaiting;
   const current = tickets.find((t) => t.id === currentId) ?? null;
   const cycle = current?.parent ? tickets.find((t) => t.id === current.parent) : undefined;
-  const cycles = feature?.type === "feature" ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle") : [];
+  const cycles = feature?.type === "feature" ? childrenOf(gt, feature.id).filter((t) => t.type === "cycle") : [];
 
   const state: ReactorState = planning
     ? "planning"
@@ -159,10 +151,10 @@ export function Hud() {
   }, [sessions, run.current]);
 
   const featureSessions = useMemo(() => {
-    const ids = new Set(feature ? [feature.id, ...childrenOf(tickets, feature.id).map((t) => t.id), ...pulses.map((t) => t.id)] : []);
+    const ids = new Set(feature ? [feature.id, ...childrenOf(gt, feature.id).map((t) => t.id), ...pulses.map((t) => t.id)] : []);
     if (demo && feature) return (pulses.length ? pulses : [feature]).map((p, i) => demoSession(p.id, i));
     return sessions.filter((x) => ids.has(x.meta.ticketId));
-  }, [sessions, tickets, feature, pulses, demo]);
+  }, [sessions, gt, feature, pulses, demo]);
   const conflicts = useMemo(() => fileConflicts(featureSessions), [featureSessions]);
   const openEntry = useMemo(() => collectFiles(featureSessions).find((f) => f.path === openFile), [featureSessions, openFile]);
 
@@ -414,15 +406,15 @@ export function Hud() {
               {feature && (
                 <Graph
                   feature={feature}
-                  tickets={tickets}
+                  tickets={gt}
                   sessions={featureSessions}
                   currentId={currentId ?? null}
                   agents={session?.running ? agents : []}
-                  onOpen={setEditing}
+                  onOpen={(t) => !demo && setEditing(t)}
                   onOpenFile={setOpenFile}
                 />
               )}
-              <div className={`core-slot ${feature ? "" : "alone"}`} onClick={() => feature && setEditing(feature)}>
+              <div className={`core-slot ${feature ? "" : "alone"}`} onClick={() => feature && !demo && setEditing(feature)}>
                 <Reactor
                   state={state}
                   progress={pulses.length ? done / pulses.length : 0}
