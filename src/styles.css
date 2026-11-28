@@ -1069,3 +1069,5 @@ label.check input { width: auto; margin-top: 2px; }
 .files-hunk { border-top: 1px dashed var(--line); padding: 4px 0; }
 .d-add { color: var(--ok); background: rgb(var(--ok-rgb) / 0.08); }
 .d-del { color: var(--fail, #ff7438); background: rgb(255 116 56 / 0.08); }
+.files-demo { position: absolute; bottom: 0; left: 0; z-index: 3; }
+.files-list { padding-bottom: 28px; }

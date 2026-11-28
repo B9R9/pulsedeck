@@ -30,6 +30,16 @@ export function collectFiles(sessions: SessionRecord[]): FileEntry[] {
   return [...map.values()];
 }
 
+const DEMO: FileEntry[] = [
+  { path: "src/components/Hud.tsx", kind: "edited", changes: [
+    { old: 'import { Graph } from "./Graph";', next: 'import { FilesView } from "./FilesView";' },
+    { old: "<Graph feature={feature} />", next: "<FilesView sessions={featureSessions} />" },
+  ] },
+  { path: "src/components/FilesView.tsx", kind: "created", changes: [{ old: "", next: "export function FilesView() {\n  return <div className=\"files-view\" />;\n}" }] },
+  { path: "src/styles.css", kind: "edited", changes: [{ old: ".graph { position: absolute; }", next: ".files-view { position: absolute; inset: 34px 0 0 0; }" }] },
+  { path: "src/lib/types.ts", kind: "read", changes: [] },
+];
+
 const LABEL = { created: "créé", edited: "modifié", read: "lu" } as const;
 const lines = (s: string) => (s ? s.split("\n") : []);
 
@@ -51,7 +61,9 @@ function Diff({ changes }: { changes: Change[] }) {
 }
 
 export function FilesView({ sessions }: { sessions: SessionRecord[] }) {
-  const all = useMemo(() => collectFiles(sessions), [sessions]);
+  const [demo, setDemo] = useState(false);
+  const real = useMemo(() => collectFiles(sessions), [sessions]);
+  const all = demo ? DEMO : real;
   const [showRead, setShowRead] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const shown = all.filter((f) => showRead || f.kind !== "read");
@@ -60,6 +72,9 @@ export function FilesView({ sessions }: { sessions: SessionRecord[] }) {
 
   return (
     <div className="files-view">
+      <button className={`wf-demo-btn files-demo ${demo ? "on" : ""}`} onClick={() => { setDemo(!demo); setSel(null); }}>
+        {demo ? "■ Quitter démo" : "▶ Démo"}
+      </button>
       <div className="files-list">
         {shown.length === 0 && <div className="files-empty">Aucun fichier créé ou modifié pour l'instant.</div>}
         {shown.map((f) => (
