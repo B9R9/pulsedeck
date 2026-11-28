@@ -304,6 +304,9 @@ label.check input { width: auto; margin-top: 2px; }
 .gnode.current polygon.bugmark, .gnode.current rect { fill: var(--active); stroke: var(--active); filter: drop-shadow(0 0 10px var(--active)); }
 .gnode .ping { fill: none; stroke: var(--active); animation: ping 1.6s ease-out infinite; transform-origin: 0 0; }
 .gnode.file rect { stroke: rgb(var(--accent-rgb) / 0.7); stroke-width: 1; }
+.gnode.file.conflict rect { stroke: var(--fail); fill: rgb(var(--fail-rgb) / 0.35); }
+.gnode.file.conflict .glabel { fill: var(--fail); }
+.conflict-alert { position: absolute; top: 34px; left: 6px; z-index: 5; max-width: 40%; padding: 5px 9px; font-family: var(--mono); font-size: 10px; color: var(--fail); border: 1px solid var(--fail); background: rgb(var(--fail-rgb) / 0.12); }
 .gnode.file.write rect { stroke: var(--ok); fill: rgb(var(--ok-rgb) / 0.3); }
 .gnode.note polygon { stroke: var(--note); fill: rgb(var(--note-rgb) / 0.15); }
 .glabel { fill: var(--text); font-size: 12px; font-family: var(--mono); stroke: var(--bg); stroke-width: 3.5px; paint-order: stroke; }

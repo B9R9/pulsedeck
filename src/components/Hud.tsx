@@ -7,7 +7,7 @@ import type { Project, Ticket, TicketType } from "../lib/types";
 import { childrenOf, draftFromDetection, pulsesUnder, saveProject, saveSettings, slugify } from "../lib/vault";
 import { setVoiceEnabled, voiceEnabled } from "../lib/voice";
 import { NewTicketModal, ProjectModal, SettingsModal, TicketModal, TicketsMapModal } from "./Modals";
-import { Graph } from "./Graph";
+import { Graph, fileConflicts } from "./Graph";
 import { FileViewer, collectFiles, demoSession } from "./FilesView";
 import { Reactor, type ReactorState } from "./Reactor";
 import { SessionLog } from "./SessionLog";
@@ -163,6 +163,7 @@ export function Hud() {
     if (demo && feature) return (pulses.length ? pulses : [feature]).map((p) => demoSession(p.id));
     return sessions.filter((x) => ids.has(x.meta.ticketId));
   }, [sessions, tickets, feature, pulses, demo]);
+  const conflicts = useMemo(() => fileConflicts(featureSessions), [featureSessions]);
   const openEntry = useMemo(() => collectFiles(featureSessions).find((f) => f.path === openFile), [featureSessions, openFile]);
 
   const sessionTicket = session ? tickets.find((t) => t.id === session.meta.ticketId) : undefined;
@@ -396,6 +397,16 @@ export function Hud() {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+          {stageView === "files" && conflicts.length > 0 && (
+            <div className="conflict-alert" role="alert">
+              ⚠ Même fichier modifié par 2 pulses :
+              {conflicts.map((c) => (
+                <div key={c.path} title={c.path}>
+                  {c.path.split("/").pop()} ← {c.tickets.join(", ")}
+                </div>
+              ))}
             </div>
           )}
           {stageView === "files" ? (

@@ -27,6 +27,7 @@ interface GNode {
   status?: string;
   ticket?: Ticket;
   write?: boolean;
+  conflict?: boolean;
   agent?: AgentInfo;
 }
 interface GEdge {
@@ -63,6 +64,14 @@ export function filesTouched(session: SessionRecord | undefined): { path: string
     map.set(p, write || prev);
   }
   return [...map.entries()].map(([path, write]) => ({ path, write })).slice(-10);
+}
+
+/** Fichiers modifiés par au moins 2 tickets différents : risque de conflit. */
+export function fileConflicts(sessions: SessionRecord[]): { path: string; tickets: string[] }[] {
+  const by = new Map<string, Set<string>>();
+  for (const ses of sessions)
+    for (const f of filesTouched(ses)) if (f.write) by.set(f.path, (by.get(f.path) ?? new Set()).add(ses.meta.ticketId));
+  return [...by].filter(([, t]) => t.size > 1).map(([path, t]) => ({ path, tickets: [...t] }));
 }
 
 function curve(a: { x: number; y: number }, b: { x: number; y: number }, bend = 0.15) {
@@ -214,21 +223,40 @@ export function Graph({
       }
     }
 
-    // Activité des agents : fichiers touchés par chaque session, autour de sa pulse (feature = toutes ses pulses).
+    // Fichiers : un seul nœud par chemin, relié à chaque pulse qui le touche.
+    // Le lien est actif quand l'agent de cette pulse travaille dessus (dernier fichier d'une session en cours).
+    const fileMap = new Map<string, { write: boolean; links: { ticketId: string; active: boolean }[] }>();
     for (const ses of sessions) {
       const anchorId = ses.meta.ticketId;
-      const anchor = pos.get(anchorId);
-      if (!anchor) continue;
+      if (!pos.has(anchorId)) continue;
       const files = filesTouched(ses);
-      const span = Math.min(16 * Math.max(files.length - 1, 0), 120);
       files.forEach((f, k) => {
-        const a = files.length === 1 ? anchor.angle : anchor.angle - span / 2 + (span * k) / (files.length - 1);
-        const p = polar(R_FILE + (k % 2) * 30, a);
-        const id = `f-${anchorId}-${f.path}`;
-        nodes.push({ id, kind: "file", ...p, label: trunc(f.path.split("/").pop() ?? f.path, 18), title: f.path, write: f.write });
-        edges.push({ id: `e-${id}`, fromId: anchorId, toId: id, a: anchor, b: p, kind: "file", active: ses.running });
+        const e = fileMap.get(f.path) ?? { write: false, links: [] };
+        e.write ||= f.write;
+        const active = !!ses.running && k === files.length - 1;
+        const l = e.links.find((x) => x.ticketId === anchorId);
+        if (l) l.active ||= active;
+        else e.links.push({ ticketId: anchorId, active });
+        fileMap.set(f.path, e);
       });
     }
+    const conflicts = new Set(fileConflicts(sessions).map((c) => c.path));
+    // Angle d'un fichier = moyenne vectorielle des pulses qui le touchent ; on écarte ensuite les voisins.
+    const filePlaced = [...fileMap].map(([path, e]) => {
+      const v = e.links.reduce((acc, l) => {
+        const r = (pos.get(l.ticketId)!.angle * Math.PI) / 180;
+        return { x: acc.x + Math.cos(r), y: acc.y + Math.sin(r) };
+      }, { x: 0, y: 0 });
+      return { path, e, angle: (Math.atan2(v.y, v.x) * 180) / Math.PI };
+    }).sort((x, y) => x.angle - y.angle);
+    const GAP = 4.5;
+    filePlaced.forEach((f, k) => {
+      if (k > 0 && f.angle < filePlaced[k - 1].angle + GAP) f.angle = filePlaced[k - 1].angle + GAP;
+      const p = polar(R_FILE + (k % 2) * 30, f.angle);
+      const id = `f-${f.path}`;
+      nodes.push({ id, kind: "file", ...p, label: `${conflicts.has(f.path) ? "⚠ " : ""}${trunc(f.path.split("/").pop() ?? f.path, 18)}`, title: f.path, write: f.e.write, conflict: conflicts.has(f.path) });
+      for (const l of f.e.links) edges.push({ id: `e-${id}-${l.ticketId}`, fromId: l.ticketId, toId: id, a: pos.get(l.ticketId)!, b: p, kind: "file", active: l.active });
+    });
 
     // Agents du workflow en cours, en satellites de la pulse active.
     const live = currentId ? pos.get(currentId) : undefined;
@@ -347,7 +375,7 @@ export function Graph({
         return (
           <g
             key={n.id}
-            className={`gnode ${n.kind} ${n.status ?? ""} ${n.id === currentId ? "current" : ""} ${n.write ? "write" : ""} ${dim ? "dimmed" : ""}`}
+            className={`gnode ${n.kind} ${n.status ?? ""} ${n.id === currentId ? "current" : ""} ${n.write ? "write" : ""} ${n.conflict ? "conflict" : ""} ${dim ? "dimmed" : ""}`}
             transform={`translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`}
             onMouseEnter={() => n.ticket && setHoveredId(n.id)}
             onMouseLeave={() => n.ticket && setHoveredId((cur) => (cur === n.id ? null : cur))}
