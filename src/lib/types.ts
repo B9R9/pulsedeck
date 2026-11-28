@@ -80,6 +80,10 @@ export interface Settings {
   engine: AiEngine;
   claudePath: string;
   agyPath: string;
+  terminalApp: "terminal" | "iterm";
+  /** window = une fenêtre par lancement ; project = une fenêtre par projet, un onglet par ticket ; tabs = une seule fenêtre. */
+  terminalGroup: "window" | "project" | "tabs";
+  terminalFocus: boolean;
 }
 
 export interface SessionMeta {

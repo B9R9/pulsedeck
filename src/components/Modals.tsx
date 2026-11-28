@@ -500,6 +500,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const [engine, setEngine] = useState(settings.engine);
   const [claudePath, setClaudePath] = useState(settings.claudePath);
   const [agyPath, setAgyPath] = useState(settings.agyPath);
+  const [terminalApp, setTerminalApp] = useState(settings.terminalApp);
+  const [terminalGroup, setTerminalGroup] = useState(settings.terminalGroup);
+  const [terminalFocus, setTerminalFocus] = useState(settings.terminalFocus);
   const [vault, setVault] = useState(vaultRoot);
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const refresh = () => api.vaultStatus().then(setStatus).catch(() => setStatus(null));
@@ -597,6 +600,25 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               </p>
             </>
           )}
+          <label>
+            Application terminal
+            <select value={terminalApp} onChange={(e) => setTerminalApp(e.target.value as "terminal" | "iterm")}>
+              <option value="terminal">Terminal (macOS)</option>
+              <option value="iterm">iTerm2</option>
+            </select>
+          </label>
+          <label>
+            Organisation des sessions
+            <select value={terminalGroup} onChange={(e) => setTerminalGroup(e.target.value as "window" | "project" | "tabs")}>
+              <option value="project">Une fenêtre par projet, un onglet par ticket</option>
+              <option value="tabs">Une seule fenêtre, un onglet par ticket</option>
+              <option value="window">Une fenêtre par lancement</option>
+            </select>
+          </label>
+          <label>
+            <input type="checkbox" checked={terminalFocus} onChange={(e) => setTerminalFocus(e.target.checked)} /> Mettre le
+            terminal au premier plan au lancement
+          </label>
         </>
       )}
       <div className="actions">
@@ -609,6 +631,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               engine,
               claudePath: claudePath.trim() || "claude",
               agyPath: agyPath.trim() || "agy",
+              terminalApp,
+              terminalGroup,
+              terminalFocus,
             };
             await saveSettings(s);
             setSettings(s);

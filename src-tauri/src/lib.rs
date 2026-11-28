@@ -848,6 +848,9 @@ fn open_in_terminal(
     prompt: String,
     claude_path: String,
     engine: Option<String>,
+    terminal_app: Option<String>,
+    terminal_group: Option<String>,
+    terminal_focus: Option<bool>,
 ) -> Result<(), String> {
     let is_agy = engine.as_deref() == Some("agy");
     let cwd = expand_home(&cwd);
@@ -875,8 +878,11 @@ fn open_in_terminal(
     } else {
         String::new()
     };
+    // Titre d'onglet lisible : « ticket · titre ».
+    let tab_title = format!("{ticket_id} · {title}");
     let shell_cmd = format!(
-        "cd {} && {}{}{} {}",
+        "printf '\\033]0;%s\\007' {} && cd {} && {}{}{} {}",
+        shell_quote(&tab_title),
         shell_quote(&cwd),
         env,
         shell_quote(&expand_home(&bin)),
@@ -888,6 +894,11 @@ fn open_in_terminal(
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
+    let group_key = match terminal_group.as_deref() {
+        Some("window") => None,
+        Some("tabs") => Some(String::new()),
+        _ => Some(project.clone()),
+    };
     let meta = SessionMeta { session_id: session_id.clone(), ticket_id, project, title, cwd: cwd.clone(), started_at };
     state
         .records
@@ -895,9 +906,48 @@ fn open_in_terminal(
         .unwrap()
         .insert(session_id, SessionRecord { meta, lines: Vec::new(), running: true, exit_code: None });
     let _ = app.emit("sessions-changed", ());
-    let escaped = shell_cmd.replace('\\', "\\\\").replace('"', "\\\"");
-    let script = format!("tell application \"Terminal\"\n activate\n do script \"{escaped}\"\nend tell");
-    Command::new("osascript").arg("-e").arg(script).spawn().map(|_| ()).map_err(|e| e.to_string())
+    run_in_terminal(
+        &shell_cmd,
+        terminal_app.as_deref() == Some("iterm"),
+        terminal_focus.unwrap_or(true),
+        group_key,
+    )
+}
+
+/// Id de la fenêtre terminal par groupe (projet, ou "" pour la fenêtre unique).
+fn term_windows() -> &'static Mutex<HashMap<String, i64>> {
+    static M: std::sync::OnceLock<Mutex<HashMap<String, i64>>> = std::sync::OnceLock::new();
+    M.get_or_init(Default::default)
+}
+
+/// Lance `cmd` dans Terminal.app ou iTerm2. Avec un groupe : réutilise la fenêtre du groupe (nouvel onglet),
+/// sinon en crée une et retient son id. Sans groupe : toujours une nouvelle fenêtre.
+fn run_in_terminal(cmd: &str, iterm: bool, focus: bool, group: Option<String>) -> Result<(), String> {
+    let esc = cmd.replace('\\', "\\\\").replace('"', "\\\"");
+    let known = group.as_ref().and_then(|g| term_windows().lock().unwrap().get(g).copied()).unwrap_or(-1);
+    let act = if focus { "activate" } else { "" };
+    let script = if iterm {
+        format!(
+            "tell application \"iTerm\"\n {act}\n set w to missing value\n try\n set w to window id {known}\n end try\n \
+             if w is missing value then\n set w to (create window with default profile)\n set s to current session of w\n \
+             else\n tell w to set t to (create tab with default profile)\n set s to current session of t\n end if\n \
+             tell s to write text \"{esc}\"\n return id of w\nend tell"
+        )
+    } else {
+        format!(
+            "tell application \"Terminal\"\n {act}\n set done to false\n if {known} > 0 then\n try\n \
+             do script \"{esc}\" in window id {known}\n set done to true\n end try\n end if\n \
+             if not done then do script \"{esc}\"\n return id of front window\nend tell"
+        )
+    };
+    let out = Command::new("osascript").arg("-e").arg(script).output().map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    }
+    if let (Some(g), Ok(id)) = (group, String::from_utf8_lossy(&out.stdout).trim().parse::<i64>()) {
+        term_windows().lock().unwrap().insert(g, id);
+    }
+    Ok(())
 }
 
 #[tauri::command]

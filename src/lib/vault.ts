@@ -53,7 +53,12 @@ const link = (id: string) => `[[${id}]]`;
 // ---------- réglages ----------
 
 const SETTINGS_PATH = ".pulsedeck/settings.json";
-const DEFAULT_SETTINGS: Settings = { engine: "claude", claudePath: "claude", agyPath: "agy" };
+const DEFAULT_SETTINGS: Settings = {
+  engine: "claude", claudePath: "claude", agyPath: "agy",
+  terminalApp: "terminal",
+  terminalGroup: "project",
+  terminalFocus: true,
+};
 
 export const engineBin = (s: Settings): string => (s.engine === "agy" ? s.agyPath || "agy" : s.claudePath || "claude");
 

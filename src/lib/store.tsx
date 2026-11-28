@@ -117,7 +117,14 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [vaultRoot, setVaultRoot] = useState("");
-  const [settings, setSettings] = useState<Settings>({ engine: "claude", claudePath: "claude", agyPath: "agy" });
+  const [settings, setSettings] = useState<Settings>({
+    engine: "claude",
+    claudePath: "claude",
+    agyPath: "agy",
+    terminalApp: "terminal",
+    terminalGroup: "project",
+    terminalFocus: true,
+  });
   const [projects, setProjects] = useState<Project[]>([]);
   const [slug, setSlug] = useState<string | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -409,6 +416,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       prompt,
       claudePath: engineBin(settingsRef.current),
       engine: settingsRef.current.engine,
+      terminalApp: settingsRef.current.terminalApp,
+      terminalGroup: settingsRef.current.terminalGroup,
+      terminalFocus: settingsRef.current.terminalFocus,
     });
   }, []);
 

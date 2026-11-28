@@ -90,6 +90,9 @@ export const api = {
     prompt: string;
     claudePath: string;
     engine: string;
+    terminalApp: string;
+    terminalGroup: string;
+    terminalFocus: boolean;
   }) => invoke<void>("open_in_terminal", a),
   openSessionsWindow: () => invoke<void>("open_sessions_window"),
 };
