@@ -219,12 +219,13 @@ export function Graph({
     const anchor = anchorId ? pos.get(anchorId) : undefined;
     if (anchor) {
       const files = filesTouched(session);
+      if (files.length) maxR = Math.max(maxR, R_FILE + 34); // marge viewBox pour les noms
       const span = Math.min(16 * Math.max(files.length - 1, 0), 120);
       files.forEach((f, k) => {
         const a = files.length === 1 ? anchor.angle : anchor.angle - span / 2 + (span * k) / (files.length - 1);
         const p = polar(R_FILE + (k % 2) * 34, a);
         const id = `f-${f.path}`;
-        nodes.push({ id, kind: "file", ...p, label: f.path.split("/").pop() ?? f.path, title: f.path, write: f.write });
+        nodes.push({ id, kind: "file", ...p, label: trunc(f.path.split("/").pop() ?? f.path, 22), title: f.path, write: f.write });
         edges.push({ id: `e-${id}`, fromId: anchorId!, toId: id, a: anchor, b: p, kind: "file", active: session?.running });
       });
     }
