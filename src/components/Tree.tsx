@@ -12,7 +12,7 @@ const ROOT_ORDER: TicketType[] = ["feature", "cycle", "pulse", "bug"];
  * Arbre de gestion manuelle : Features › Cycles › Pulses / Fix, avec cycles, pulses et fix aussi posables seuls.
  * Créer (+), modifier (clic), réordonner (↑↓), découper avec Claude (✨), lancer (▶).
  */
-export function Tree({ focus, onEdit, onCreate }: { focus: string | null; onEdit: (t: Ticket) => void; onCreate: (parent: string | null, type: TicketType) => void }) {
+export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal }: { focus: string | null; onEdit: (t: Ticket) => void; onCreate: (parent: string | null, type: TicketType) => void; terminals: Record<string, string>; onOpenTerminal: (sessionId: string) => void }) {
   const s = useStore();
   const { project, tickets, run, planning } = s;
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -97,6 +97,11 @@ export function Tree({ focus, onEdit, onCreate }: { focus: string | null; onEdit
           <span className={`dot ${t.status}`} />
           <span className="tree-id">{t.id}</span>
           <span className="tree-title">{t.title}</span>
+          {terminals[t.id] && (
+            <button className="tree-term" title="Voir le terminal" onClick={(e) => { e.stopPropagation(); onOpenTerminal(terminals[t.id]); }}>
+              ⌨ terminal
+            </button>
+          )}
           {(() => {
             const outLinks = LINK_TYPES.flatMap((lt) => (t.links[lt] ?? []).map((id) => ({ lt, id })));
             const inBlocks = (incoming.get(t.id) ?? []).filter((x) => x.type === "blocks");

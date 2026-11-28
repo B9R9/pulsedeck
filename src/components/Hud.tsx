@@ -67,6 +67,25 @@ export function Hud() {
   const [stageView, setStageView] = useState<"map" | "workflow" | "terminals" | "github">("map");
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [termSel, setTermSel] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(() => {
+    try {
+      return localStorage.getItem("pulsesdeck.drawer") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const toggleDrawer = () => {
+    setDrawerOpen(!drawerOpen);
+    try {
+      localStorage.setItem("pulsesdeck.drawer", drawerOpen ? "0" : "1");
+    } catch {}
+  };
+  // ticketId → session terminal vivante la plus récente
+  const termByTicket: Record<string, string> = {};
+  for (const x of [...sessions].sort((a, b) => a.meta.startedAt - b.meta.startedAt)) {
+    if (x.running && x.meta.title.endsWith("(Terminal)")) termByTicket[x.meta.ticketId] = x.meta.sessionId;
+  }
 
   useEffect(() => inputRef.current?.focus(), [project?.slug]);
 
@@ -195,7 +214,7 @@ export function Hud() {
   const cycleIndex = cycle ? cycles.findIndex((c) => c.id === cycle.id) : -1;
 
   return (
-    <div className="hud">
+    <div className={`hud ${drawerOpen ? "" : "drawer-closed"}`}>
       <div className="hud-grid" />
 
       <header className="hud-top">
@@ -256,13 +275,27 @@ export function Hud() {
       </header>
 
       <aside className="hud-left">
-        <Tree focus={feature?.id ?? null} onEdit={setEditing} onCreate={(parent, type) => setCreating({ parent, type })} />
+        <Tree
+          focus={feature?.id ?? null}
+          onEdit={setEditing}
+          onCreate={(parent, type) => setCreating({ parent, type })}
+          terminals={termByTicket}
+          onOpenTerminal={(sid) => {
+            setTermSel(sid);
+            setStageView("terminals");
+          }}
+        />
         <div className="hud-title muted-title">
           {project.repo ? project.repo.split("/").slice(-2).join("/") : "aucun dossier de code"}
         </div>
       </aside>
 
       <main className="hud-center">
+        {!drawerOpen && (
+          <button className="hud-btn drawer-open" onClick={toggleDrawer} title="Afficher le flux et le carnet">
+            ◂ FLUX / CARNET
+          </button>
+        )}
         <div className="focus">
           {current ? (
             <>
@@ -358,7 +391,7 @@ export function Hud() {
               )}
             </>
           ) : stageView === "terminals" ? (
-            <TerminalsView sessions={sessions} />
+            <TerminalsView sessions={sessions} tickets={tickets} selected={termSel} onSelect={setTermSel} />
           ) : stageView === "github" ? (
             <GithubView repo={project?.repo ?? ""} />
           ) : (
@@ -373,7 +406,7 @@ export function Hud() {
         </div>
 
         <div className="command-zone">
-          {wf && wf.steps.length + wf.extras.length > 0 && (
+          {stageView !== "terminals" && wf && wf.steps.length + wf.extras.length > 0 && (
             <WorkflowTrack wf={wf} notes={lastNote} awaiting={!!run.awaiting} validated={current?.status === "done"} />
           )}
           {(run.awaiting || run.error || run.current) && (
@@ -409,6 +442,7 @@ export function Hud() {
               )}
             </div>
           )}
+          {stageView !== "terminals" && (
           <div className={`command ${planning ? "busy" : ""}`}>
             <span className="prompt-mark">›</span>
             <textarea
@@ -429,11 +463,14 @@ export function Hud() {
               EXÉCUTER
             </button>
           </div>
+          )}
         </div>
       </main>
 
+      {drawerOpen && (
       <aside className="hud-right">
         <div className="hud-title tabs">
+          <button onClick={toggleDrawer} title="Masquer le flux et le carnet">▸</button>
           <button className={panel === "flux" ? "on" : ""} onClick={() => setPanel("flux")}>
             FLUX {session ? `· ${session.meta.ticketId}` : ""}
           </button>
@@ -455,6 +492,7 @@ export function Hud() {
           </div>
         )}
       </aside>
+      )}
 
       {s.info && !s.error && (
         <div className="hud-info" onClick={() => s.setInfo(null)}>
