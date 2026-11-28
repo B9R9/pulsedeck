@@ -7,7 +7,7 @@ import type { Project, Ticket, TicketType } from "../lib/types";
 import { childrenOf, draftFromDetection, pulsesUnder, saveProject, saveSettings, slugify } from "../lib/vault";
 import { setVoiceEnabled, voiceEnabled } from "../lib/voice";
 import { NewTicketModal, ProjectModal, SettingsModal, TicketModal, TicketsMapModal } from "./Modals";
-import { Graph } from "./Graph";
+import { FilesView } from "./FilesView";
 import { Reactor, type ReactorState } from "./Reactor";
 import { SessionLog } from "./SessionLog";
 import { useSessions } from "./Sessions";
@@ -16,7 +16,7 @@ import { WorkflowMap } from "./WorkflowMap";
 import { Tree } from "./Tree";
 import { TerminalsView } from "./TerminalsView";
 import { GithubView } from "./GithubView";
-import { activeNodes, applyJournal, workflowFor, workflowState } from "../lib/workflow";
+import { applyJournal, workflowFor, workflowState } from "../lib/workflow";
 import { TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
 
@@ -143,6 +143,11 @@ export function Hud() {
     return sessions[sessions.length - 1];
   }, [sessions, run.current]);
 
+  const featureSessions = useMemo(() => {
+    const ids = new Set(feature ? [feature.id, ...childrenOf(tickets, feature.id).map((t) => t.id), ...pulses.map((t) => t.id)] : []);
+    return sessions.filter((x) => ids.has(x.meta.ticketId));
+  }, [sessions, tickets, feature, pulses]);
+
   const sessionTicket = session ? tickets.find((t) => t.id === session.meta.ticketId) : undefined;
   const wfHint = workflowFor(project, sessionTicket);
   const wfBase = useMemo(() => workflowState(session, wfHint), [session, wfHint]);
@@ -154,16 +159,6 @@ export function Hud() {
     for (const e of notebook.entries) if (e.node) m.set(e.node, e.text);
     return m;
   }, [notebook.entries]);
-  const agents = useMemo(() => {
-    let list = activeNodes(wf);
-    if (!list.length && wf && session?.running) {
-      const all = [...wf.steps.flat(), ...wf.extras].filter((n) => n.seenAt >= 0);
-      const last = all.sort((a, b) => b.seenAt - a.seenAt)[0];
-      if (last) list = [last];
-    }
-    return list.map((n) => ({ name: n.name, status: n.status, opus: n.opus, attempts: n.attempts, note: lastNote.get(n.name) }));
-  }, [wf, session?.running, lastNote]);
-
   const submit = async () => {
     const text = input.trim();
     if (!text) return;
@@ -327,9 +322,9 @@ export function Hud() {
               aria-selected={stageView === "map"}
               className={stageView === "map" ? "on" : ""}
               onClick={() => setStageView("map")}
-              title="Carte du cycle et des pulses"
+              title="Fichiers créés ou modifiés, avec leur diff"
             >
-              Carte
+              Fichiers
             </button>
             <button
               role="tab"
@@ -361,36 +356,7 @@ export function Hud() {
           </div>
 
           {stageView === "map" ? (
-            <>
-              {feature && (
-                <Graph
-                  feature={feature}
-                  tickets={tickets}
-                  session={session && tickets.some((t) => t.id === session.meta.ticketId) ? session : undefined}
-                  currentId={currentId ?? null}
-                  agents={session?.running ? agents : []}
-                  onOpen={setEditing}
-                />
-              )}
-              <div className={`core-slot ${feature ? "" : "alone"}`} onClick={() => feature && setEditing(feature)}>
-                <Reactor
-                  state={state}
-                  progress={pulses.length ? done / pulses.length : 0}
-                  label={state === "planning" ? "…" : pulses.length ? `${done}/${pulses.length}` : "◇"}
-                  sub={state === "planning" ? "planification" : pulses.length ? "pulses" : undefined}
-                />
-              </div>
-              {feature && (
-                <div className="legend">
-                  <span><i className="lg pulse" /> pulse</span>
-                  <span><i className="lg cycle" /> étape</span>
-                  <span><i className="lg file" /> fichier lu</span>
-                  <span><i className="lg file write" /> fichier modifié</span>
-                  <span><i className="lg note" /> note du cerveau</span>
-                  <span><i className="lg link" /> lien entre tickets</span>
-                </div>
-              )}
-            </>
+            <FilesView sessions={featureSessions} />
           ) : stageView === "terminals" ? (
             <TerminalsView sessions={sessions} tickets={tickets} selected={termSel} onSelect={setTermSel} onOpen={s.openBlankTerminal} />
           ) : stageView === "github" ? (

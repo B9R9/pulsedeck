@@ -1052,3 +1052,20 @@ label.check input { width: auto; margin-top: 2px; }
 .gh-detail { margin-top: 6px; cursor: default; }
 .gh-body { white-space: pre-wrap; word-break: break-word; margin: 4px 0; font-family: var(--mono); font-size: 11px; max-height: 180px; overflow: auto; }
 .gh-comment { border-top: 1px solid var(--line); padding-top: 4px; }
+
+/* ---------- vue Fichiers ---------- */
+.files-view { position: absolute; inset: 34px 0 0 0; display: flex; gap: 12px; min-height: 0; }
+.files-list { width: 280px; flex: none; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.files-row { display: grid; grid-template-columns: 56px 1fr; text-align: left; gap: 0 8px; padding: 5px 8px; border: 1px solid transparent; font-family: var(--mono); font-size: 11px; color: var(--text); }
+.files-row.on { border-color: var(--accent); background: rgb(var(--ok-rgb) / 0.06); }
+.files-tag { grid-row: span 2; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); align-self: center; }
+.files-row.created .files-tag, .files-row.edited .files-tag { color: var(--ok); }
+.files-dir { font-size: 9px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-toggle, .files-empty { font-family: var(--mono); font-size: 10px; color: var(--muted); padding: 8px; }
+.files-detail { flex: 1; min-width: 0; overflow: auto; display: flex; flex-direction: column; }
+.files-path { font-family: var(--mono); font-size: 10px; color: var(--muted); padding: 0 0 6px; }
+.files-diff { margin: 0; font-family: var(--mono); font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-all; }
+.files-hunk { border-top: 1px dashed var(--line); padding: 4px 0; }
+.d-add { color: var(--ok); background: rgb(var(--ok-rgb) / 0.08); }
+.d-del { color: var(--fail, #ff7438); background: rgb(255 116 56 / 0.08); }
