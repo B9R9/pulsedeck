@@ -70,12 +70,14 @@ function TermPane({ sid, active }: { sid: string; active: boolean }) {
   return <div ref={host} className="term-host" style={{ display: active ? "block" : "none" }} />;
 }
 
-const isTerminal = (s: SessionRecord) => s.meta.title.endsWith("(Terminal)");
+/** Hors composant : survit au démontage de la vue quand on change d'onglet. */
+const closedIds = new Set<string>();
+const isTerminal =(s: SessionRecord) => s.meta.title.endsWith("(Terminal)");
 
 /** Vue « Terminaux » : terminal intégré en plein espace + description de la pulse liée. La sélection vient de l'arbre (tag ⌨). */
 export function TerminalsView({ sessions, tickets, selected, onSelect, onOpen }: { sessions: SessionRecord[]; tickets: Ticket[]; selected: string | null; onSelect: (id: string) => void; onOpen: (launch: "shell" | "claude") => void }) {
   const [ptyIds, setPtyIds] = useState<string[]>([]);
-  const [closed, setClosed] = useState<string[]>([]);
+  const [, bump] = useState(0);
   const [briefOpen, setBriefOpen] = useState(true);
 
   useEffect(() => {
@@ -94,7 +96,7 @@ export function TerminalsView({ sessions, tickets, selected, onSelect, onOpen }:
     return () => un.forEach((p) => p.then((f) => f()));
   }, [sessions, onSelect]);
 
-  const list = sessions.filter((s) => isTerminal(s) && !closed.includes(s.meta.sessionId)).sort((a, b) => b.meta.startedAt - a.meta.startedAt);
+  const list = sessions.filter((s) => isTerminal(s) && !closedIds.has(s.meta.sessionId)).sort((a, b) => b.meta.startedAt - a.meta.startedAt);
   const sel = list.find((s) => s.meta.sessionId === selected) ?? list[0];
   const selId = sel?.meta.sessionId;
   const embedded = !!selId && ptyIds.includes(selId);
@@ -103,7 +105,8 @@ export function TerminalsView({ sessions, tickets, selected, onSelect, onOpen }:
 
   const close = async (s: SessionRecord) => {
     await api.closeTerminal(s.meta.sessionId).catch(() => {});
-    setClosed((c) => [...c, s.meta.sessionId]);
+    closedIds.add(s.meta.sessionId);
+    bump((n) => n + 1);
     setPtyIds(await api.ptyList());
   };
 
