@@ -302,6 +302,11 @@ label.check input { width: auto; margin-top: 2px; }
 .gnode.cycle, .gnode.pulse, .gnode.external { cursor: pointer; }
 .gnode .pop { animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 .gnode circle, .gnode rect, .gnode polygon { fill: var(--node-fill); stroke: var(--accent); stroke-width: 1.5; }
+.gnode.cycle circle { stroke: var(--agent); stroke-width: 3; }
+.gnode.cycle circle.halo { stroke-width: 1.5; }
+.gnode.cycle circle.inner { stroke-width: 1.5; fill: rgb(var(--agent-rgb) / 0.25); }
+.gnode.pulse rect { stroke: var(--accent); stroke-width: 2.5; }
+.gnode.cycle .glabel { fill: var(--agent); font-size: 14px; font-weight: 700; }
 .gnode.external rect.ext-box { stroke: var(--agent); stroke-dasharray: 3 2; fill: rgb(var(--agent-rgb) / 0.12); }
 .gnode .halo { fill: none; stroke-opacity: 0.25; stroke-dasharray: 3 4; }
 .gnode.done circle, .gnode.done rect { stroke: var(--ok); fill: rgb(var(--ok-rgb) / 0.25); }
@@ -325,7 +330,8 @@ label.check input { width: auto; margin-top: 2px; }
 .edge.tier-cycle.active path, .edge.tier-pulse.active path, .edge.tier-file.active path { stroke: var(--active); opacity: 1; stroke-dasharray: 7 5; stroke-width: 2.6; }
 .edge.tier-cycle .particle { r: 4.5; }
 .edge.tier-file .particle { r: 2.4; fill: var(--active); }
-.edge.tier-file.conflict path { stroke: var(--fail); stroke-width: 2.2; stroke-dasharray: 5 3; opacity: 1; animation: flow 0.5s linear infinite; filter: drop-shadow(0 0 4px var(--fail)); }
+.edge.tier-file.conflict path { stroke: var(--fail); stroke-width: 3.5; stroke-dasharray: none; opacity: 1; animation: none; filter: drop-shadow(0 0 5px var(--fail)); }
+.edge.tier-file.conflict.active .particle { fill: var(--fail); }
 .gnode.file.conflict rect { animation: blink 0.9s infinite; }
 .gnode.file.write rect { stroke: var(--ok); fill: rgb(var(--ok-rgb) / 0.3); }
 .gnode.note polygon { stroke: var(--note); fill: rgb(var(--note-rgb) / 0.15); }
@@ -347,7 +353,7 @@ label.check input { width: auto; margin-top: 2px; }
 .lg.flow.tier-pulse { border-top: 2px solid var(--accent); }
 .lg.flow.tier-file { border-top: 1px dotted var(--muted); }
 .lg.flow.tier-active { border-top: 2px dashed var(--active); }
-.lg.flow.tier-conflict { border-top: 2px dashed var(--fail); }
+.lg.flow.tier-conflict { border-top: 3px solid var(--fail); }
 .lg.note { border-color: var(--note); }
 .lg.link { width: 14px; height: 0; border: none; border-top: 1px dashed var(--agent); }
 @keyframes flow { to { stroke-dashoffset: -12; } }

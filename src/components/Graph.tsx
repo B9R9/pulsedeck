@@ -446,12 +446,13 @@ export function Graph({
           >
             <title>{n.status ? `${n.title} — ${STATUS_LABELS[n.status as keyof typeof STATUS_LABELS] ?? n.status}` : n.title}</title>
             <g className="pop">
-              {n.kind === "cycle" && <circle r="15" />}
-              {n.kind === "cycle" && <circle r="21" className="halo" />}
-              {n.kind === "pulse" && n.ticket?.type !== "bug" && <rect x="-8" y="-8" width="16" height="16" transform="rotate(45)" />}
-              {n.kind === "pulse" && n.ticket?.type === "bug" && <polygon className="bugmark" points="0,-11 10,7 -10,7" />}
+              {n.kind === "cycle" && <circle r="22" />}
+              {n.kind === "cycle" && <circle r="31" className="halo" />}
+              {n.kind === "cycle" && <circle r="12" className="inner" />}
+              {n.kind === "pulse" && n.ticket?.type !== "bug" && <rect x="-12" y="-12" width="24" height="24" transform="rotate(45)" />}
+              {n.kind === "pulse" && n.ticket?.type === "bug" && <polygon className="bugmark" points="0,-17 16,11 -16,11" />}
               {n.kind === "external" && <rect x="-7" y="-7" width="14" height="14" rx="3" className="ext-box" />}
-              {n.kind === "pulse" && n.id === currentId && <circle r="24" className="ping" />}
+              {n.kind === "pulse" && n.id === currentId && <circle r="30" className="ping" />}
               {n.kind === "file" && <rect x="-5" y="-6" width="10" height="12" rx="1.5" />}
               {n.kind === "note" && <polygon points="0,-8 7,-4 7,4 0,8 -7,4 -7,-4" />}
               {n.kind === "agent" && (
@@ -473,8 +474,8 @@ export function Graph({
               )}
               <text
                 className="glabel"
-                x={n.kind === "cycle" ? 0 : n.kind === "agent" ? (n.x >= 0 ? 26 : -26) : n.x >= 0 ? 16 : -16}
-                y={n.kind === "cycle" ? -24 : n.kind === "agent" ? 4 : 4}
+                x={n.kind === "cycle" ? 0 : n.kind === "agent" ? (n.x >= 0 ? 26 : -26) : n.x >= 0 ? 24 : -24}
+                y={n.kind === "cycle" ? -38 : n.kind === "agent" ? 4 : 4}
                 textAnchor={n.kind === "cycle" ? "middle" : n.x >= 0 ? "start" : "end"}
               >
                 {n.kind === "pulse" ? `${n.id}  ${n.label}` : n.label}
