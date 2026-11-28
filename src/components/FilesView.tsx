@@ -39,17 +39,19 @@ const DEMO_FULL: Record<string, string> = {
   "src/styles.css": ".stage-area { position: relative; }\n.files-view { position: absolute; inset: 34px 0 0 0; }\n.legend { bottom: 4px; }\n",
 };
 
-export function demoSession(ticketId: string): SessionRecord {
+/** Session factice par pulse (index i) : fichier propre, fichiers partagés (Hud.tsx écrit par 2 pulses = conflit, types.ts lu par tous). */
+export function demoSession(ticketId: string, i = 0): SessionRecord {
   const use = (id: string, name: string, input: object) => JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id, name, input }] } });
+  const own = `src/components/Part${i + 1}.tsx`;
   const lines = [
     JSON.stringify({ type: "system", subtype: "init" }),
     use("d0", "Read", { file_path: "src/lib/types.ts" }),
-    use("d1", "Edit", { file_path: "src/components/Hud.tsx", old_string: 'import { Graph } from "./Graph";', new_string: 'import { FilesView } from "./FilesView";' }),
-    use("d2", "Edit", { file_path: "src/components/Hud.tsx", old_string: "<Graph feature={feature} />", new_string: "<FilesView sessions={featureSessions} />" }),
-    use("d3", "Write", { file_path: "src/components/FilesView.tsx", content: DEMO_FULL["src/components/FilesView.tsx"] }),
-    use("d4", "Edit", { file_path: "src/styles.css", old_string: ".graph { position: absolute; }", new_string: ".files-view { position: absolute; inset: 34px 0 0 0; }" }),
+    ...(i % 3 === 0 ? [use("d1", "Edit", { file_path: "src/components/Hud.tsx", old_string: 'import { Graph } from "./Graph";', new_string: 'import { FilesView } from "./FilesView";' })] : []),
+    ...(i % 3 === 1 ? [use("d1", "Edit", { file_path: "src/components/Hud.tsx", old_string: "<Graph feature={feature} />", new_string: "<FilesView sessions={featureSessions} />" })] : []),
+    ...(i % 3 === 2 ? [use("d1", "Edit", { file_path: "src/styles.css", old_string: ".graph { position: absolute; }", new_string: ".files-view { position: absolute; inset: 34px 0 0 0; }" })] : []),
+    use("d2", "Write", { file_path: own, content: `export function Part${i + 1}() {\n  return null;\n}\n` }),
   ];
-  return { meta: { sessionId: "demo", ticketId, project: "", title: "Démo", cwd: "", startedAt: 0 }, lines, running: true, exitCode: null };
+  return { meta: { sessionId: `demo-${i}`, ticketId, project: "", title: "Démo", cwd: "", startedAt: 0 }, lines, running: true, exitCode: null };
 }
 
 // ---------- panneau fichier : diff / fichier complet ----------

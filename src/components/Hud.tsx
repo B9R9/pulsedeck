@@ -160,7 +160,7 @@ export function Hud() {
 
   const featureSessions = useMemo(() => {
     const ids = new Set(feature ? [feature.id, ...childrenOf(tickets, feature.id).map((t) => t.id), ...pulses.map((t) => t.id)] : []);
-    if (demo && feature) return (pulses.length ? pulses : [feature]).map((p) => demoSession(p.id));
+    if (demo && feature) return (pulses.length ? pulses : [feature]).map((p, i) => demoSession(p.id, i));
     return sessions.filter((x) => ids.has(x.meta.ticketId));
   }, [sessions, tickets, feature, pulses, demo]);
   const conflicts = useMemo(() => fileConflicts(featureSessions), [featureSessions]);

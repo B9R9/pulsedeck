@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LinkType, SessionRecord, Ticket } from "../lib/types";
 import { isLeaf } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS } from "../lib/types";
@@ -121,6 +121,31 @@ export function Graph({
   onOpenFile?: (path: string) => void;
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // Zoom (molette, vers le curseur) et déplacement (glisser) : transform appliqué au contenu du svg.
+  const [view, setView] = useState({ k: 1, x: 0, y: 0 });
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ px: number; py: number; moved: boolean } | null>(null);
+  const toSvg = (cx: number, cy: number) => {
+    const svg = svgRef.current!;
+    const pt = svg.createSVGPoint();
+    pt.x = cx;
+    pt.y = cy;
+    return pt.matrixTransform(svg.getScreenCTM()!.inverse());
+  };
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (ev: WheelEvent) => {
+      ev.preventDefault();
+      const p = toSvg(ev.clientX, ev.clientY);
+      setView((v) => {
+        const k = Math.min(4, Math.max(0.4, v.k * Math.exp(-ev.deltaY * 0.0015)));
+        return { k, x: p.x - ((p.x - v.x) * k) / v.k, y: p.y - ((p.y - v.y) * k) / v.k };
+      });
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, []);
 
   const { nodes, edges, maxR } = useMemo(() => {
     const nodes: GNode[] = [];
@@ -314,7 +339,33 @@ export function Graph({
   const vy = 470 + pad * 0.85;
 
   return (
-    <svg className="graph" viewBox={`${-vx} ${-vy} ${vx * 2} ${vy * 2}`} preserveAspectRatio="xMidYMid meet">
+    <>
+    <svg
+      ref={svgRef}
+      className="graph"
+      viewBox={`${-vx} ${-vy} ${vx * 2} ${vy * 2}`}
+      preserveAspectRatio="xMidYMid meet"
+      onPointerDown={(e) => {
+        drag.current = { px: e.clientX, py: e.clientY, moved: false };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d || !(e.buttons & 1)) return;
+        const dx = e.clientX - d.px;
+        const dy = e.clientY - d.py;
+        if (!d.moved && Math.hypot(dx, dy) < 4) return;
+        d.moved = true;
+        const a = toSvg(d.px, d.py);
+        const b = toSvg(e.clientX, e.clientY);
+        d.px = e.clientX;
+        d.py = e.clientY;
+        setView((v) => ({ ...v, x: v.x + b.x - a.x, y: v.y + b.y - a.y }));
+      }}
+      onPointerUp={() => requestAnimationFrame(() => (drag.current = null))}
+      onClickCapture={(e) => {
+        if (drag.current?.moved) e.stopPropagation(); // fin d'un glisser : pas de clic sur un nœud
+      }}
+    >
       <defs>
         {(["blocks", "depends_on", "related", "duplicate"] as LinkType[]).map((lt) => (
           <marker key={lt} id={`arrow-${lt}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -322,6 +373,7 @@ export function Graph({
           </marker>
         ))}
       </defs>
+      <g transform={`translate(${view.x.toFixed(1)},${view.y.toFixed(1)}) scale(${view.k.toFixed(3)})`}>
 
       <g className="web">
         {/* Toile : anneaux polygonaux reliés par des rayons. */}
@@ -420,6 +472,13 @@ export function Graph({
           </g>
         );
       })}
+      </g>
     </svg>
+    {(view.k !== 1 || view.x !== 0 || view.y !== 0) && (
+      <button className="graph-reset" onClick={() => setView({ k: 1, x: 0, y: 0 })}>
+        ⌖ Recentrer
+      </button>
+    )}
+    </>
   );
 }
