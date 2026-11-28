@@ -99,6 +99,12 @@ export function SessionsPane({ sessions }: { sessions: SessionRecord[] }) {
             </strong>
             <span className="muted">{sel.meta.cwd}</span>
             <span className="spacer" />
+            {/* ponytail: détecte une session terminal par son titre ; un champ dédié si ça gêne */}
+            {sel.meta.title.endsWith("(Terminal)") && (
+              <button className="small" onClick={() => api.focusTerminal(sel.meta.sessionId).catch(() => {})}>
+                Voir le terminal
+              </button>
+            )}
             {sel.running && (
               <button className="danger small" onClick={() => api.stopSession(sel.meta.sessionId)}>
                 Stop

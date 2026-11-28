@@ -503,6 +503,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const [terminalApp, setTerminalApp] = useState(settings.terminalApp);
   const [terminalGroup, setTerminalGroup] = useState(settings.terminalGroup);
   const [terminalFocus, setTerminalFocus] = useState(settings.terminalFocus);
+  const [terminalAutoClose, setTerminalAutoClose] = useState(settings.terminalAutoClose);
   const [vault, setVault] = useState(vaultRoot);
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const refresh = () => api.vaultStatus().then(setStatus).catch(() => setStatus(null));
@@ -619,6 +620,10 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             <input type="checkbox" checked={terminalFocus} onChange={(e) => setTerminalFocus(e.target.checked)} /> Mettre le
             terminal au premier plan au lancement
           </label>
+          <label>
+            <input type="checkbox" checked={terminalAutoClose} onChange={(e) => setTerminalAutoClose(e.target.checked)} /> Fermer
+            l'onglet quand la session se termine
+          </label>
         </>
       )}
       <div className="actions">
@@ -634,6 +639,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               terminalApp,
               terminalGroup,
               terminalFocus,
+              terminalAutoClose,
             };
             await saveSettings(s);
             setSettings(s);

@@ -58,6 +58,7 @@ const DEFAULT_SETTINGS: Settings = {
   terminalApp: "terminal",
   terminalGroup: "project",
   terminalFocus: true,
+  terminalAutoClose: false,
 };
 
 export const engineBin = (s: Settings): string => (s.engine === "agy" ? s.agyPath || "agy" : s.claudePath || "claude");

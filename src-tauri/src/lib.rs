@@ -904,9 +904,10 @@ fn open_in_terminal(
         .records
         .lock()
         .unwrap()
-        .insert(session_id, SessionRecord { meta, lines: Vec::new(), running: true, exit_code: None });
+        .insert(session_id.clone(), SessionRecord { meta, lines: Vec::new(), running: true, exit_code: None });
     let _ = app.emit("sessions-changed", ());
     run_in_terminal(
+        &session_id,
         &shell_cmd,
         terminal_app.as_deref() == Some("iterm"),
         terminal_focus.unwrap_or(true),
@@ -920,9 +921,23 @@ fn term_windows() -> &'static Mutex<HashMap<String, i64>> {
     M.get_or_init(Default::default)
 }
 
+/// Onglet terminal par session : (iterm, tty), pour le ramener au premier plan ou le fermer.
+fn term_tabs() -> &'static Mutex<HashMap<String, (bool, String)>> {
+    static M: std::sync::OnceLock<Mutex<HashMap<String, (bool, String)>>> = std::sync::OnceLock::new();
+    M.get_or_init(Default::default)
+}
+
+fn osascript(script: String) -> Result<String, String> {
+    let out = Command::new("osascript").arg("-e").arg(script).output().map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
 /// Lance `cmd` dans Terminal.app ou iTerm2. Avec un groupe : réutilise la fenêtre du groupe (nouvel onglet),
 /// sinon en crée une et retient son id. Sans groupe : toujours une nouvelle fenêtre.
-fn run_in_terminal(cmd: &str, iterm: bool, focus: bool, group: Option<String>) -> Result<(), String> {
+fn run_in_terminal(session_id: &str, cmd: &str, iterm: bool, focus: bool, group: Option<String>) -> Result<(), String> {
     let esc = cmd.replace('\\', "\\\\").replace('"', "\\\"");
     let known = group.as_ref().and_then(|g| term_windows().lock().unwrap().get(g).copied()).unwrap_or(-1);
     let act = if focus { "activate" } else { "" };
@@ -931,23 +946,67 @@ fn run_in_terminal(cmd: &str, iterm: bool, focus: bool, group: Option<String>) -
             "tell application \"iTerm\"\n {act}\n set w to missing value\n try\n set w to window id {known}\n end try\n \
              if w is missing value then\n set w to (create window with default profile)\n set s to current session of w\n \
              else\n tell w to set t to (create tab with default profile)\n set s to current session of t\n end if\n \
-             tell s to write text \"{esc}\"\n return id of w\nend tell"
+             tell s to write text \"{esc}\"\n return (id of w as text) & \"|\" & (tty of s)\nend tell"
         )
     } else {
         format!(
             "tell application \"Terminal\"\n {act}\n set done to false\n if {known} > 0 then\n try\n \
-             do script \"{esc}\" in window id {known}\n set done to true\n end try\n end if\n \
-             if not done then do script \"{esc}\"\n return id of front window\nend tell"
+             set t to do script \"{esc}\" in window id {known}\n set done to true\n end try\n end if\n \
+             if not done then set t to do script \"{esc}\"\n return (id of front window as text) & \"|\" & (tty of t)\nend tell"
         )
     };
-    let out = Command::new("osascript").arg("-e").arg(script).output().map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
-    }
-    if let (Some(g), Ok(id)) = (group, String::from_utf8_lossy(&out.stdout).trim().parse::<i64>()) {
-        term_windows().lock().unwrap().insert(g, id);
+    let out = osascript(script)?;
+    if let Some((id, tty)) = out.split_once('|') {
+        if let (Some(g), Ok(id)) = (group, id.parse::<i64>()) {
+            term_windows().lock().unwrap().insert(g, id);
+        }
+        term_tabs().lock().unwrap().insert(session_id.to_string(), (iterm, tty.to_string()));
     }
     Ok(())
+}
+
+/// Parcourt les onglets pour trouver celui de la session, puis applique `action` ("front" ou "close").
+fn terminal_tab_action(session_id: &str, action: &str) -> Result<(), String> {
+    let (iterm, tty) = term_tabs()
+        .lock()
+        .unwrap()
+        .get(session_id)
+        .cloned()
+        .ok_or("Pas de terminal pour cette session")?;
+    let script = if iterm {
+        let act = if action == "close" { "close t" } else { "activate\n select t\n select w" };
+        format!(
+            "tell application \"iTerm\"\n repeat with w in windows\n repeat with t in tabs of w\n repeat with s in sessions of t\n \
+             if tty of s is \"{tty}\" then\n {act}\n return\n end if\n end repeat\n end repeat\n end repeat\nend tell"
+        )
+    } else {
+        let act = if action == "close" { "close w" } else { "activate\n set selected of t to true\n set index of w to 1" };
+        // Fermer l'onglet seul : on ferme la fenêtre uniquement si elle n'a que lui.
+        let act = if action == "close" { "if (count of tabs of w) is 1 then\n close w\n else\n close t\n end if" } else { act };
+        format!(
+            "tell application \"Terminal\"\n repeat with w in windows\n repeat with t in tabs of w\n \
+             if tty of t is \"{tty}\" then\n {act}\n return\n end if\n end repeat\n end repeat\nend tell"
+        )
+    };
+    osascript(script)?;
+    if action == "close" {
+        term_tabs().lock().unwrap().remove(session_id);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn focus_terminal(session_id: String) -> Result<(), String> {
+    terminal_tab_action(&session_id, "front")
+}
+
+/// Ferme l'onglet d'une session terminée. Sans effet si la session n'a pas de terminal.
+#[tauri::command]
+fn close_terminal(session_id: String) -> Result<(), String> {
+    if !term_tabs().lock().unwrap().contains_key(&session_id) {
+        return Ok(());
+    }
+    terminal_tab_action(&session_id, "close")
 }
 
 #[tauri::command]
@@ -1065,6 +1124,8 @@ pub fn run() {
             list_sessions,
             ai_ask,
             open_in_terminal,
+            focus_terminal,
+            close_terminal,
             open_sessions_window
         ])
         .run(tauri::generate_context!())

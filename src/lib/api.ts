@@ -94,5 +94,7 @@ export const api = {
     terminalGroup: string;
     terminalFocus: boolean;
   }) => invoke<void>("open_in_terminal", a),
+  focusTerminal: (sessionId: string) => invoke<void>("focus_terminal", { sessionId }),
+  closeTerminal: (sessionId: string) => invoke<void>("close_terminal", { sessionId }),
   openSessionsWindow: () => invoke<void>("open_sessions_window"),
 };

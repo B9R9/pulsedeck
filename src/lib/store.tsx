@@ -124,6 +124,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     terminalApp: "terminal",
     terminalGroup: "project",
     terminalFocus: true,
+    terminalAutoClose: false,
   });
   const [projects, setProjects] = useState<Project[]>([]);
   const [slug, setSlug] = useState<string | null>(null);
@@ -309,6 +310,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const finishTerminal = useCallback(async (sessionId: string, code: number | null) => {
     const rec = (await api.listSessions()).find((x) => x.meta.sessionId === sessionId);
     if (!rec) return;
+    if (settingsRef.current.terminalAutoClose) api.closeTerminal(sessionId).catch(() => {});
     const lastResult = [...rec.lines].reverse().map((l) => { try { return JSON.parse(l); } catch { return null; } }).find((j) => j?.type === "result");
     const success = code === 0 && !lastResult?.is_error;
     const all = await loadTickets(rec.meta.project);
