@@ -73,8 +73,9 @@ function TermPane({ sid, active }: { sid: string; active: boolean }) {
 const isTerminal = (s: SessionRecord) => s.meta.title.endsWith("(Terminal)");
 
 /** Vue « Terminaux » : terminal intégré en plein espace + description de la pulse liée. La sélection vient de l'arbre (tag ⌨). */
-export function TerminalsView({ sessions, tickets, selected, onSelect }: { sessions: SessionRecord[]; tickets: Ticket[]; selected: string | null; onSelect: (id: string) => void }) {
+export function TerminalsView({ sessions, tickets, selected, onSelect, onOpen }: { sessions: SessionRecord[]; tickets: Ticket[]; selected: string | null; onSelect: (id: string) => void; onOpen?: () => void }) {
   const [ptyIds, setPtyIds] = useState<string[]>([]);
+  const [closed, setClosed] = useState<string[]>([]);
   const [briefOpen, setBriefOpen] = useState(true);
 
   useEffect(() => {
@@ -93,7 +94,7 @@ export function TerminalsView({ sessions, tickets, selected, onSelect }: { sessi
     return () => un.forEach((p) => p.then((f) => f()));
   }, [sessions, onSelect]);
 
-  const list = sessions.filter(isTerminal).sort((a, b) => b.meta.startedAt - a.meta.startedAt);
+  const list = sessions.filter((s) => isTerminal(s) && !closed.includes(s.meta.sessionId)).sort((a, b) => b.meta.startedAt - a.meta.startedAt);
   const sel = list.find((s) => s.meta.sessionId === selected) ?? list[0];
   const selId = sel?.meta.sessionId;
   const embedded = !!selId && ptyIds.includes(selId);
@@ -102,6 +103,7 @@ export function TerminalsView({ sessions, tickets, selected, onSelect }: { sessi
 
   const close = async (s: SessionRecord) => {
     await api.closeTerminal(s.meta.sessionId).catch(() => {});
+    setClosed((c) => [...c, s.meta.sessionId]);
     setPtyIds(await api.ptyList());
   };
 
@@ -125,7 +127,12 @@ export function TerminalsView({ sessions, tickets, selected, onSelect }: { sessi
       )}
 
       <div className="terms-main">
-        {list.length === 0 && <p className="muted">Aucun terminal. ⌨ sur un ticket en ouvre un ici.</p>}
+        {list.length === 0 && (
+          <div className="term-external">
+            <p>Aucun terminal ouvert.</p>
+            {onOpen && <button onClick={onOpen}>⌨ Ouvrir un terminal</button>}
+          </div>
+        )}
         {ptyIds.map((id) => (
           <TermPane key={id} sid={id} active={id === selId} />
         ))}
