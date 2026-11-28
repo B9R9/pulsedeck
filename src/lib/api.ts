@@ -47,7 +47,59 @@ export interface CliCheck {
   resolvedPath: string | null;
 }
 
+export type GhCi = "none" | "pending" | "passing" | "failing";
+export type GhPrGroup = "draft" | "changesRequested" | "ciFailed" | "approved" | "ready";
+export type GhBranchGroup = "protected" | "merged" | "stale" | "active" | "archived";
+
+export interface GhPrRow {
+  number: number;
+  title: string;
+  author: string;
+  headRef: string;
+  baseRef: string;
+  url: string;
+  group: GhPrGroup;
+  ci: GhCi;
+  reviewDecision: string | null;
+  additions: number;
+  deletions: number;
+  changedFiles: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GhBranchRow {
+  name: string;
+  group: GhBranchGroup;
+  lastCommit: number;
+  author: string;
+  hasOpenPr: boolean;
+}
+
+export interface GhOverview {
+  defaultBranch: string;
+  currentBranch: string;
+  prs: GhPrRow[];
+  branches: GhBranchRow[];
+  prsTruncated: boolean;
+}
+
+export interface GhPrDetail {
+  body: string;
+  checks: { name: string; state: string }[];
+  comments: { author: string; body: string; createdAt: string }[];
+}
+
+export type GhPrAction = "ready" | "merge" | "squash" | "rebase" | "close";
+
 export const api = {
+  ghOverview: (repo: string) => invoke<GhOverview>("gh_overview", { repo }),
+  ghPrDetail: (repo: string, number: number) => invoke<GhPrDetail>("gh_pr_detail", { repo, number }),
+  ghPrAction: (repo: string, number: number, action: GhPrAction) =>
+    invoke<void>("gh_pr_action", { repo, number, action }),
+  ghDeleteBranch: (repo: string, name: string) => invoke<void>("gh_delete_branch", { repo, name }),
+  ghArchiveBranch: (repo: string, name: string, archived: boolean) =>
+    invoke<void>("gh_archive_branch", { repo, name, archived }),
   vaultInit: () => invoke<{ root: string }>("vault_init"),
   listMd: (dir: string, recursive = false) => invoke<MdFile[]>("list_md", { dir, recursive }),
   listDirs: (dir: string) => invoke<string[]>("list_dirs", { dir }),

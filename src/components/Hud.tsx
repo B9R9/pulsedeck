@@ -15,6 +15,7 @@ import { WorkflowTrack } from "./WorkflowTrack";
 import { WorkflowMap } from "./WorkflowMap";
 import { Tree } from "./Tree";
 import { TerminalsView } from "./TerminalsView";
+import { GithubView } from "./GithubView";
 import { activeNodes, applyJournal, workflowFor, workflowState } from "../lib/workflow";
 import { TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
@@ -63,7 +64,7 @@ export function Hud() {
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
   const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "map" | null>(null);
   const [voice, setVoice] = useState(voiceEnabled());
-  const [stageView, setStageView] = useState<"map" | "workflow" | "terminals">("map");
+  const [stageView, setStageView] = useState<"map" | "workflow" | "terminals" | "github">("map");
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -314,6 +315,15 @@ export function Hud() {
             >
               Terminaux
             </button>
+            <button
+              role="tab"
+              aria-selected={stageView === "github"}
+              className={stageView === "github" ? "on" : ""}
+              onClick={() => setStageView("github")}
+              title="PRs et branches du dépôt"
+            >
+              GitHub
+            </button>
           </div>
 
           {stageView === "map" ? (
@@ -349,6 +359,8 @@ export function Hud() {
             </>
           ) : stageView === "terminals" ? (
             <TerminalsView sessions={sessions} />
+          ) : stageView === "github" ? (
+            <GithubView repo={project?.repo ?? ""} />
           ) : (
             <WorkflowMap
               wf={wf}
