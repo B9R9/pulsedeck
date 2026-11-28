@@ -308,7 +308,7 @@ label.check input { width: auto; margin-top: 2px; }
 .gnode.note polygon { stroke: var(--note); fill: rgb(var(--note-rgb) / 0.15); }
 .glabel { fill: var(--text); font-size: 12px; font-family: var(--mono); stroke: var(--bg); stroke-width: 3.5px; paint-order: stroke; }
 .gnode.cycle .glabel { fill: var(--accent); font-size: 12px; letter-spacing: 0.06em; }
-.gnode.file .glabel { fill: var(--muted); font-size: 11px; }
+.gnode.file .glabel { fill: var(--text); font-size: 15px; font-weight: 600; }
 .gnode.file.write .glabel { fill: var(--ok); }
 .gnode.note .glabel { fill: var(--note); font-size: 11px; }
 .gnode.done .glabel { fill: var(--muted); }
