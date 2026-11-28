@@ -14,6 +14,7 @@ import { useSessions } from "./Sessions";
 import { WorkflowTrack } from "./WorkflowTrack";
 import { WorkflowMap } from "./WorkflowMap";
 import { Tree } from "./Tree";
+import { TerminalsView } from "./TerminalsView";
 import { activeNodes, applyJournal, workflowFor, workflowState } from "../lib/workflow";
 import { TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
@@ -62,11 +63,19 @@ export function Hud() {
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
   const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "map" | null>(null);
   const [voice, setVoice] = useState(voiceEnabled());
-  const [stageView, setStageView] = useState<"map" | "workflow">("map");
+  const [stageView, setStageView] = useState<"map" | "workflow" | "terminals">("map");
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => inputRef.current?.focus(), [project?.slug]);
+
+  // Un terminal intégré vient de s'ouvrir : on affiche la vue Terminaux.
+  useEffect(() => {
+    const un = listen("pty-opened", () => setStageView("terminals"));
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
 
   // Les messages d'information disparaissent seuls.
   useEffect(() => {
@@ -296,6 +305,15 @@ export function Hud() {
             >
               Workflow
             </button>
+            <button
+              role="tab"
+              aria-selected={stageView === "terminals"}
+              className={stageView === "terminals" ? "on" : ""}
+              onClick={() => setStageView("terminals")}
+              title="Terminaux ouverts et leur activité"
+            >
+              Terminaux
+            </button>
           </div>
 
           {stageView === "map" ? (
@@ -329,6 +347,8 @@ export function Hud() {
                 </div>
               )}
             </>
+          ) : stageView === "terminals" ? (
+            <TerminalsView sessions={sessions} />
           ) : (
             <WorkflowMap
               wf={wf}

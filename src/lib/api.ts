@@ -96,5 +96,10 @@ export const api = {
   }) => invoke<void>("open_in_terminal", a),
   focusTerminal: (sessionId: string) => invoke<void>("focus_terminal", { sessionId }),
   closeTerminal: (sessionId: string) => invoke<void>("close_terminal", { sessionId }),
+  ptyList: () => invoke<string[]>("pty_list"),
+  ptyRead: (sessionId: string) => invoke<string>("pty_read", { sessionId }),
+  ptyWrite: (sessionId: string, data: string) => invoke<void>("pty_write", { sessionId, data }),
+  ptyResize: (sessionId: string, cols: number, rows: number) => invoke<void>("pty_resize", { sessionId, cols, rows }),
+  ptyClose: (sessionId: string) => invoke<void>("pty_close", { sessionId }),
   openSessionsWindow: () => invoke<void>("open_sessions_window"),
 };

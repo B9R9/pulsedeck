@@ -121,7 +121,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     engine: "claude",
     claudePath: "claude",
     agyPath: "agy",
-    terminalApp: "terminal",
+    terminalApp: "integrated",
     terminalGroup: "project",
     terminalFocus: true,
     terminalAutoClose: false,

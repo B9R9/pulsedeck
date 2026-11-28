@@ -603,7 +603,8 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           )}
           <label>
             Application terminal
-            <select value={terminalApp} onChange={(e) => setTerminalApp(e.target.value as "terminal" | "iterm")}>
+            <select value={terminalApp} onChange={(e) => setTerminalApp(e.target.value as "integrated" | "terminal" | "iterm")}>
+              <option value="integrated">Intégré à PulseDeck (vue Terminaux)</option>
               <option value="terminal">Terminal (macOS)</option>
               <option value="iterm">iTerm2</option>
             </select>

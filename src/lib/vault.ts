@@ -55,7 +55,7 @@ const link = (id: string) => `[[${id}]]`;
 const SETTINGS_PATH = ".pulsedeck/settings.json";
 const DEFAULT_SETTINGS: Settings = {
   engine: "claude", claudePath: "claude", agyPath: "agy",
-  terminalApp: "terminal",
+  terminalApp: "integrated",
   terminalGroup: "project",
   terminalFocus: true,
   terminalAutoClose: false,

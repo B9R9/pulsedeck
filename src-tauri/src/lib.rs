@@ -7,6 +7,7 @@
 
 mod detect;
 mod obsidian;
+mod pty;
 
 use serde::Serialize;
 use std::collections::HashMap;
@@ -906,6 +907,9 @@ fn open_in_terminal(
         .unwrap()
         .insert(session_id.clone(), SessionRecord { meta, lines: Vec::new(), running: true, exit_code: None });
     let _ = app.emit("sessions-changed", ());
+    if terminal_app.as_deref() == Some("integrated") {
+        return pty::spawn(&app, &session_id, &cwd, &shell_cmd);
+    }
     run_in_terminal(
         &session_id,
         &shell_cmd,
@@ -1003,6 +1007,7 @@ fn focus_terminal(session_id: String) -> Result<(), String> {
 /// Ferme l'onglet d'une session terminée. Sans effet si la session n'a pas de terminal.
 #[tauri::command]
 fn close_terminal(session_id: String) -> Result<(), String> {
+    pty::pty_close(session_id.clone());
     if !term_tabs().lock().unwrap().contains_key(&session_id) {
         return Ok(());
     }
@@ -1125,6 +1130,11 @@ pub fn run() {
             ai_ask,
             open_in_terminal,
             focus_terminal,
+            pty::pty_list,
+            pty::pty_read,
+            pty::pty_write,
+            pty::pty_resize,
+            pty::pty_close,
             close_terminal,
             open_sessions_window
         ])
