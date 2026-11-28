@@ -412,8 +412,19 @@ export function Hud() {
                   agents={session?.running ? agents : []}
                   onOpen={(t) => !demo && setEditing(t)}
                   onOpenFile={setOpenFile}
+                  core={
+              <div className={`core-slot ${""}`} onClick={() => feature && !demo && setEditing(feature)}>
+                <Reactor
+                  state={state}
+                  progress={pulses.length ? done / pulses.length : 0}
+                  label={state === "planning" ? "…" : pulses.length ? `${done}/${pulses.length}` : "◇"}
+                  sub={state === "planning" ? "planification" : pulses.length ? "pulses" : undefined}
+                />
+              </div>
+                  }
                 />
               )}
+              {!feature && (
               <div className={`core-slot ${feature ? "" : "alone"}`} onClick={() => feature && !demo && setEditing(feature)}>
                 <Reactor
                   state={state}
@@ -422,6 +433,7 @@ export function Hud() {
                   sub={state === "planning" ? "planification" : pulses.length ? "pulses" : undefined}
                 />
               </div>
+              )}
               {feature && (
                 <div className="legend">
                   <span><i className="lg pulse" /> pulse</span>

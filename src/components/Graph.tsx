@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { LinkType, SessionRecord, Ticket } from "../lib/types";
 import { isLeaf } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS } from "../lib/types";
@@ -111,6 +111,7 @@ export function Graph({
   agents = [],
   onOpen,
   onOpenFile,
+  core,
 }: {
   feature: Ticket;
   tickets: Ticket[];
@@ -118,6 +119,8 @@ export function Graph({
   currentId: string | null;
   agents?: AgentInfo[];
   onOpen: (t: Ticket) => void;
+  /** Cœur (Reactor) : suit le zoom et le déplacement de la carte. */
+  core?: ReactNode;
   onOpenFile?: (path: string) => void;
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -279,10 +282,10 @@ export function Graph({
       }, { x: 0, y: 0 });
       return { path, e, angle: (Math.atan2(v.y, v.x) * 180) / Math.PI };
     }).sort((x, y) => x.angle - y.angle);
-    const GAP = 4.5;
+    const GAP = 7;
     filePlaced.forEach((f, k) => {
       if (k > 0 && f.angle < filePlaced[k - 1].angle + GAP) f.angle = filePlaced[k - 1].angle + GAP;
-      const p = polar(R_FILE + (k % 2) * 30, f.angle);
+      const p = polar(R_FILE + (k % 3) * 36, f.angle);
       const id = `f-${f.path}`;
       nodes.push({ id, kind: "file", ...p, label: `${conflicts.has(f.path) ? "⚠ " : ""}${trunc(f.path.split("/").pop() ?? f.path, 18)}`, title: f.path, write: f.e.write, conflict: conflicts.has(f.path) });
       for (const l of f.e.links) edges.push({ id: `e-${id}-${l.ticketId}`, fromId: l.ticketId, toId: id, a: pos.get(l.ticketId)!, b: p, kind: "file", active: l.active });
@@ -479,6 +482,14 @@ export function Graph({
       })}
       </g>
     </svg>
+    {core && (
+      <div
+        className="graph-core"
+        style={{ transform: `translate(${view.x * (svgRef.current?.getScreenCTM()?.a ?? 1)}px,${view.y * (svgRef.current?.getScreenCTM()?.a ?? 1)}px) scale(${view.k})` }}
+      >
+        {core}
+      </div>
+    )}
     <div className="graph-zoom">
       <button title="Zoom +" onClick={() => setView((v) => zoomBy(v, 1.3))}>+</button>
       <button title="Zoom −" onClick={() => setView((v) => zoomBy(v, 1 / 1.3))}>−</button>
