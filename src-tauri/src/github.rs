@@ -394,6 +394,67 @@ pub fn gh_pr_detail(repo: String, number: u32) -> Result<PrDetail, String> {
     })
 }
 
+/// Ajoute ou retire `name` ; résultat trié, sans doublon.
+pub fn toggle_archived(mut list: Vec<String>, name: &str, archived: bool) -> Vec<String> {
+    list.retain(|b| b != name);
+    if archived {
+        list.push(name.to_string());
+    }
+    list.sort();
+    list.dedup();
+    list
+}
+
+#[tauri::command(async)]
+pub fn gh_pr_action(repo: String, number: u32, action: String) -> Result<(), String> {
+    let n = number.to_string();
+    let args: Vec<&str> = match action.as_str() {
+        "ready" => vec!["pr", "ready", &n],
+        "merge" => vec!["pr", "merge", &n, "--merge"],
+        "squash" => vec!["pr", "merge", &n, "--squash"],
+        "rebase" => vec!["pr", "merge", &n, "--rebase"],
+        "close" => vec!["pr", "close", &n],
+        _ => return Err("action inconnue".into()),
+    };
+    run(&repo, "gh", &args).map(|_| ())
+}
+
+/// Garde commune suppression/archivage : recalcule le groupe côté Rust.
+fn guard(repo: &str, name: &str) -> Result<(), String> {
+    removable(name, BranchGroup::Active, false)?; // nom valide avant tout appel
+    let ov = build_overview(repo)?;
+    let b = ov
+        .branches
+        .iter()
+        .find(|b| b.name == name)
+        .ok_or_else(|| format!("Branche introuvable : « {name} »"))?;
+    removable(name, b.group, b.has_open_pr)
+}
+
+#[tauri::command(async)]
+pub fn gh_delete_branch(repo: String, name: String) -> Result<(), String> {
+    guard(&repo, &name)?;
+    let endpoint = format!("repos/{{owner}}/{{repo}}/git/refs/heads/{name}");
+    run(&repo, "gh", &["api", "-X", "DELETE", &endpoint]).map(|_| ())
+}
+
+#[tauri::command(async)]
+pub fn gh_archive_branch(repo: String, name: String, archived: bool) -> Result<(), String> {
+    if archived {
+        guard(&repo, &name)?;
+    } else {
+        removable(&name, BranchGroup::Active, false)?;
+    }
+    let path = archived_path(&repo);
+    let list = toggle_archived(read_archived(&repo), &name, archived);
+    let dir = path.parent().ok_or("Chemin invalide")?;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let tmp = dir.join("archived-branches.json.tmp");
+    let json = serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -464,6 +525,15 @@ mod tests {
             .contains("pas de dépôt GitHub"));
         assert!(translate_error("no git remotes found", false).contains("pas de dépôt GitHub"));
         assert_eq!(translate_error("boom", false), "boom");
+    }
+
+    #[test]
+    fn toggle_archived_adds_removes_and_dedups() {
+        let l = toggle_archived(vec!["b".into()], "a", true);
+        assert_eq!(l, vec!["a", "b"]);
+        assert_eq!(toggle_archived(l.clone(), "a", true), vec!["a", "b"]);
+        assert_eq!(toggle_archived(l.clone(), "zz", false), vec!["a", "b"]);
+        assert_eq!(toggle_archived(l, "a", false), vec!["b"]);
     }
 
     #[test]
