@@ -265,7 +265,7 @@ label.check input { width: auto; margin-top: 2px; }
 .graph { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }
 .graph:active { cursor: grabbing; }
 .graph-zoom { position: absolute; right: 10px; bottom: 10px; z-index: 5; display: flex; flex-direction: column; border: 1px solid rgb(var(--accent-rgb) / 0.35); border-radius: 8px; overflow: hidden; background: rgb(var(--accent-rgb) / 0.08); backdrop-filter: blur(6px); }
-.graph-zoom button { width: 30px; height: 30px; font-size: 16px; line-height: 1; color: var(--muted); background: transparent; border: none; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.graph-zoom button { display: grid; place-items: center; padding: 0; width: 30px; height: 30px; color: var(--muted); background: transparent; border: none; cursor: pointer; transition: background 0.15s, color 0.15s; }
 .graph-zoom button + button { border-top: 1px solid rgb(var(--accent-rgb) / 0.2); }
 .graph-zoom button:hover { background: rgb(var(--accent-rgb) / 0.22); color: var(--text); }
 .graph-core { position: absolute; inset: 0; pointer-events: none; }

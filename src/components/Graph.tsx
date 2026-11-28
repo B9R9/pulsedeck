@@ -495,9 +495,9 @@ export function Graph({
       </div>
     )}
     <div className="graph-zoom">
-      <button title="Zoom +" onClick={() => setView((v) => zoomBy(v, 1.3))}>+</button>
-      <button title="Zoom −" onClick={() => setView((v) => zoomBy(v, 1 / 1.3))}>−</button>
-      <button title="Recentrer" onClick={() => setView({ k: 1, x: 0, y: 0 })}>⌖</button>
+      <button title="Zoom +" onClick={() => setView((v) => zoomBy(v, 1.3))}><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg></button>
+      <button title="Zoom −" onClick={() => setView((v) => zoomBy(v, 1 / 1.3))}><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3 8h10" /></svg></button>
+      <button title="Recentrer" onClick={() => setView({ k: 1, x: 0, y: 0 })}><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="8" cy="8" r="2" /><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3" /></svg></button>
     </div>
     </>
   );
