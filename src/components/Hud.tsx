@@ -396,7 +396,7 @@ export function Hud() {
                 <Graph
                   feature={feature}
                   tickets={tickets}
-                  session={demo ? featureSessions[0] : session && tickets.some((t) => t.id === session.meta.ticketId) ? session : undefined}
+                  sessions={featureSessions}
                   currentId={currentId ?? null}
                   agents={session?.running ? agents : []}
                   onOpen={setEditing}

@@ -97,7 +97,7 @@ function linkCurve(a: { x: number; y: number }, b: { x: number; y: number }, off
 export function Graph({
   feature,
   tickets,
-  session,
+  sessions,
   currentId,
   agents = [],
   onOpen,
@@ -105,7 +105,7 @@ export function Graph({
 }: {
   feature: Ticket;
   tickets: Ticket[];
-  session?: SessionRecord;
+  sessions: SessionRecord[];
   currentId: string | null;
   agents?: AgentInfo[];
   onOpen: (t: Ticket) => void;
@@ -214,18 +214,19 @@ export function Graph({
       }
     }
 
-    // Activité de l'agent : fichiers touchés par la session, autour de la pulse active.
-    const anchorId = session?.meta.ticketId;
-    const anchor = anchorId ? pos.get(anchorId) : undefined;
-    if (anchor) {
-      const files = filesTouched(session);
+    // Activité des agents : fichiers touchés par chaque session, autour de sa pulse (feature = toutes ses pulses).
+    for (const ses of sessions) {
+      const anchorId = ses.meta.ticketId;
+      const anchor = pos.get(anchorId);
+      if (!anchor) continue;
+      const files = filesTouched(ses);
       const span = Math.min(16 * Math.max(files.length - 1, 0), 120);
       files.forEach((f, k) => {
         const a = files.length === 1 ? anchor.angle : anchor.angle - span / 2 + (span * k) / (files.length - 1);
         const p = polar(R_FILE + (k % 2) * 30, a);
-        const id = `f-${f.path}`;
+        const id = `f-${anchorId}-${f.path}`;
         nodes.push({ id, kind: "file", ...p, label: trunc(f.path.split("/").pop() ?? f.path, 18), title: f.path, write: f.write });
-        edges.push({ id: `e-${id}`, fromId: anchorId!, toId: id, a: anchor, b: p, kind: "file", active: session?.running });
+        edges.push({ id: `e-${id}`, fromId: anchorId, toId: id, a: anchor, b: p, kind: "file", active: ses.running });
       });
     }
 
@@ -265,7 +266,7 @@ export function Graph({
       }
     }
     return { nodes, edges, maxR };
-  }, [feature, tickets, session, currentId, agents]);
+  }, [feature, tickets, sessions, currentId, agents]);
 
   // Nœuds connectés par un lien au nœud survolé (pour mise en valeur interactive).
   const connected = useMemo(() => {
