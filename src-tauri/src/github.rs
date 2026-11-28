@@ -419,6 +419,12 @@ pub fn gh_pr_action(repo: String, number: u32, action: String) -> Result<(), Str
     run(&repo, "gh", &args).map(|_| ())
 }
 
+/// Ouvre la PR dans le navigateur (`window.open` ne sort pas du webview Tauri).
+#[tauri::command(async)]
+pub fn gh_open_pr(repo: String, number: u32) -> Result<(), String> {
+    run(&repo, "gh", &["pr", "view", &number.to_string(), "--web"]).map(|_| ())
+}
+
 /// Garde commune suppression/archivage : recalcule le groupe côté Rust.
 fn guard(repo: &str, name: &str) -> Result<(), String> {
     removable(name, BranchGroup::Active, false)?; // nom valide avant tout appel

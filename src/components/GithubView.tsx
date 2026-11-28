@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
-import type { GhBranchGroup, GhCi, GhOverview, GhPrGroup, GhPrRow } from "../lib/api";
+import type { GhBranchGroup, GhCi, GhOverview, GhPrDetail, GhPrGroup, GhPrRow } from "../lib/api";
 
 const PR_SECTIONS: { group: GhPrGroup; label: string }[] = [
   { group: "ready", label: "Prêtes à relire" },
@@ -33,10 +33,43 @@ function ago(from: string | number): string {
   return `il y a ${Math.floor(m / 1440)} j`;
 }
 
+/** Premier clic : « Confirmer ? » pendant 4 s ; second clic : exécute. */
+function Confirm({ label, onConfirm, danger }: { label: string; onConfirm: () => void; danger?: boolean }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return (
+    <button
+      className={armed ? "gh-armed" : danger ? "gh-danger" : ""}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (armed) {
+          setArmed(false);
+          onConfirm();
+        } else setArmed(true);
+      }}
+    >
+      {armed ? "Confirmer ?" : label}
+    </button>
+  );
+}
+
 export function GithubView({ repo }: { repo: string }) {
   const [ov, setOv] = useState<GhOverview | null>(null);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [openPr, setOpenPr] = useState<number | null>(null);
+  const [detail, setDetail] = useState<GhPrDetail | null>(null);
+
+  useEffect(() => {
+    setDetail(null);
+    if (openPr === null) return;
+    api.ghPrDetail(repo, openPr).then(setDetail, (e) => setActionError(String(e)));
+  }, [repo, openPr]);
 
   const load = useCallback(async () => {
     if (!repo.trim()) return;
@@ -70,8 +103,20 @@ export function GithubView({ repo }: { repo: string }) {
   if (!ov) return <div className="gh gh-msg">{loading ? "Chargement…" : ""}</div>;
 
   const count = `${ov.prs.length}${ov.prsTruncated ? "+" : ""}`;
+
+  /** Exécute une action, recharge l'overview ; l'erreur s'affiche dans la vue. */
+  const act = async (fn: () => Promise<void>) => {
+    try {
+      await fn();
+      setActionError("");
+    } catch (e) {
+      setActionError(String(e));
+    }
+    await load();
+  };
+
   const row = (p: GhPrRow) => (
-    <li key={p.number} className="gh-row">
+    <li key={p.number} className="gh-row click" onClick={() => setOpenPr(openPr === p.number ? null : p.number)}>
       <div className="gh-title">
         <b>#{p.number}</b> {p.title}
       </div>
@@ -79,11 +124,59 @@ export function GithubView({ repo }: { repo: string }) {
         {p.author} · <code>{p.headRef}</code> · +{p.additions} −{p.deletions} · {p.changedFiles} fichiers ·{" "}
         <span className={`gh-ci ${p.ci}`}>{CI_LABEL[p.ci]}</span> · {ago(p.updatedAt)}
       </div>
+      {openPr === p.number && (
+        <div className="gh-detail" onClick={(e) => e.stopPropagation()}>
+          <div className="gh-actions">
+            <button onClick={() => void act(() => api.ghOpenPr(repo, p.number))}>Ouvrir dans le navigateur</button>
+            {p.group === "draft" ? (
+              <Confirm label="Marquer prête" onConfirm={() => void act(() => api.ghPrAction(repo, p.number, "ready"))} />
+            ) : (
+              (["merge", "squash", "rebase"] as const).map((a) => (
+                <Confirm
+                  key={a}
+                  label={{ merge: "Merger", squash: "Squash", rebase: "Rebase" }[a]}
+                  danger
+                  onConfirm={() => void act(() => api.ghPrAction(repo, p.number, a))}
+                />
+              ))
+            )}
+            <Confirm label="Fermer" danger onConfirm={() => void act(() => api.ghPrAction(repo, p.number, "close"))} />
+          </div>
+          {!detail ? (
+            <div className="gh-empty">Chargement…</div>
+          ) : (
+            <>
+              <pre className="gh-body">{detail.body.trim() || "(pas de description)"}</pre>
+              <h4>Checks ({detail.checks.length})</h4>
+              {detail.checks.length === 0 && <div className="gh-empty">Aucune CI</div>}
+              {detail.checks.map((c, i) => (
+                <div key={i} className="gh-meta">
+                  {c.name} — {c.state || "?"}
+                </div>
+              ))}
+              <h4>Commentaires ({detail.comments.length})</h4>
+              {detail.comments.map((c, i) => (
+                <div key={i} className="gh-comment">
+                  <div className="gh-meta">
+                    {c.author} · {ago(c.createdAt)}
+                  </div>
+                  <pre className="gh-body">{c.body}</pre>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
     </li>
   );
 
   return (
     <div className="gh">
+      {actionError && (
+        <div className="gh-error" onClick={() => setActionError("")} title="Cliquer pour fermer">
+          {actionError}
+        </div>
+      )}
       <section className="gh-col">
         <h3>
           PRs ({count}) <button onClick={() => void load()}>{loading ? "…" : "Rafraîchir"}</button>
@@ -114,6 +207,18 @@ export function GithubView({ repo }: { repo: string }) {
                   <div className="gh-meta">
                     {b.author} · {ago(b.lastCommit)}
                   </div>
+                  {!b.hasOpenPr && (
+                    <div className="gh-actions">
+                      {group === "archived" ? (
+                        <button onClick={() => void act(() => api.ghArchiveBranch(repo, b.name, false))}>Désarchiver</button>
+                      ) : group !== "merged" ? (
+                        <button onClick={() => void act(() => api.ghArchiveBranch(repo, b.name, true))}>Archiver</button>
+                      ) : null}
+                      {group !== "active" && (
+                        <Confirm label="Supprimer" danger onConfirm={() => void act(() => api.ghDeleteBranch(repo, b.name))} />
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

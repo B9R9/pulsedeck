@@ -1122,6 +1122,7 @@ pub fn run() {
             github::gh_overview,
             github::gh_pr_detail,
             github::gh_pr_action,
+            github::gh_open_pr,
             github::gh_delete_branch,
             github::gh_archive_branch,
             obsidian::open_in_obsidian,

@@ -46,6 +46,16 @@ Pour un projet qui a un dossier de code, les tickets vivent dans **`<dossier>/.p
 - **Carnet de suivi** : onglet CARNET à droite. Par défaut `docs/runs/run-AAAAMMJJ-HHMMSS.md` dans le dossier du code :
   PulseDeck suit le fichier de run le plus récent créé pendant la session. Motif réglable par projet (⚙).
 
+## Onglet GitHub
+
+PRs ouvertes (prêtes à relire, changements demandés, CI en échec, approuvées, brouillons) et branches du dépôt (mergées, inactives, actives, archivées).
+
+- Prérequis : GitHub CLI (`brew install gh`) puis `gh auth login`. Aucun token n'est stocké par PulseDeck.
+- Clic sur une PR : description, checks, commentaires. Actions : marquer prête, merger / squash / rebase, fermer, ouvrir dans le navigateur.
+- Branches : « Archiver » ajoute la branche à `.pulsesdeck/archived-branches.json` dans le dossier du code (rien ne change dans git ni sur GitHub). Inactive = plus de 30 jours sans commit.
+- Garde-fous : la branche par défaut, la branche courante et toute branche avec une PR ouverte ne peuvent être ni supprimées ni archivées (vérifié côté Rust). Supprimer, merger et fermer demandent un second clic « Confirmer ? ».
+- Rafraîchissement manuel et toutes les 60 s.
+
 ## Couleurs
 
 Toute la palette est dans `src/theme.css` (bleu nuit, toile blanc bleuté, bleu électrique, rouge pour l'agent actif).

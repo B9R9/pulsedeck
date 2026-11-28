@@ -97,6 +97,7 @@ export const api = {
   ghPrDetail: (repo: string, number: number) => invoke<GhPrDetail>("gh_pr_detail", { repo, number }),
   ghPrAction: (repo: string, number: number, action: GhPrAction) =>
     invoke<void>("gh_pr_action", { repo, number, action }),
+  ghOpenPr: (repo: string, number: number) => invoke<void>("gh_open_pr", { repo, number }),
   ghDeleteBranch: (repo: string, name: string) => invoke<void>("gh_delete_branch", { repo, name }),
   ghArchiveBranch: (repo: string, name: string, archived: boolean) =>
     invoke<void>("gh_archive_branch", { repo, name, archived }),
