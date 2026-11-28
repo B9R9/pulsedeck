@@ -65,9 +65,9 @@ export function Hud() {
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
   const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "map" | null>(null);
   const [voice, setVoice] = useState(voiceEnabled());
-  const [stageView, setStageView] = useState<"map" | "workflow" | "terminals" | "github">("map");
+  const [stageView, setStageView] = useState<"map" | "files" | "workflow" | "terminals" | "github">("map");
   const [demo, setDemo] = useState(false);
-  const [filesMode, setFilesMode] = useState(false);
+  const [filesGraph, setFilesGraph] = useState(false);
   const [openFile, setOpenFile] = useState<string | null>(null);
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -344,6 +344,15 @@ export function Hud() {
             </button>
             <button
               role="tab"
+              aria-selected={stageView === "files"}
+              className={stageView === "files" ? "on" : ""}
+              onClick={() => setStageView("files")}
+              title="Fichiers créés ou modifiés, avec diff et fichier complet"
+            >
+              Fichiers
+            </button>
+            <button
+              role="tab"
               aria-selected={stageView === "workflow"}
               className={stageView === "workflow" ? "on" : ""}
               onClick={() => setStageView("workflow")}
@@ -371,19 +380,17 @@ export function Hud() {
             </button>
           </div>
 
-          {stageView === "map" && feature && (
-            <button className={`wf-demo-btn files-demo ${filesMode ? "on" : ""}`} style={{ left: 120 }} onClick={() => setFilesMode(!filesMode)} title="Basculer liste de fichiers / graphe">
-              {filesMode ? "◎ Graphe" : "☰ Fichiers"}
-            </button>
-          )}
-          {stageView === "map" && feature && (
+          {(stageView === "map" || stageView === "files") && feature && (
             <button className={`wf-demo-btn files-demo ${demo ? "on" : ""}`} onClick={() => { setDemo(!demo); setOpenFile(null); }}>
               {demo ? "■ Quitter démo" : "▶ Démo"}
             </button>
           )}
-          {stageView === "map" && filesMode ? (
-            <FilesView sessions={featureSessions} />
-          ) : stageView === "map" ? (
+          {stageView === "files" && feature && (
+            <button className="wf-demo-btn files-demo on" style={{ left: 120 }} onClick={() => setFilesGraph(!filesGraph)} title="Basculer liste de fichiers / graphe">
+              {filesGraph ? "☰ Liste" : "◎ Graphe"}
+            </button>
+          )}
+          {stageView === "map" || (stageView === "files" && filesGraph) ? (
             <>
               {feature && (
                 <Graph
@@ -420,6 +427,8 @@ export function Hud() {
                 </div>
               )}
             </>
+          ) : stageView === "files" ? (
+            <FilesView sessions={featureSessions} />
           ) : stageView === "terminals" ? (
             <TerminalsView sessions={sessions} tickets={tickets} selected={termSel} onSelect={setTermSel} onOpen={s.openBlankTerminal} />
           ) : stageView === "github" ? (
