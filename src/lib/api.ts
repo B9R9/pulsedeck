@@ -146,6 +146,8 @@ export const api = {
     terminalApp: string;
     terminalGroup: string;
     terminalFocus: boolean;
+    /** "shell" = terminal nu, "claude" = moteur sans prompt, absent = moteur + prompt du ticket. */
+    launch?: "shell" | "claude";
   }) => invoke<void>("open_in_terminal", a),
   focusTerminal: (sessionId: string) => invoke<void>("focus_terminal", { sessionId }),
   closeTerminal: (sessionId: string) => invoke<void>("close_terminal", { sessionId }),

@@ -52,6 +52,8 @@ interface Store {
   launch: (ticket: Ticket, mode: RunMode) => Promise<void>;
   command: (c: RunnerCommand) => Promise<void>;
   openInTerminal: (ticket: Ticket) => Promise<void>;
+  /** Terminal sans prompt : shell nu ou moteur (claude / agy) vide. */
+  openBlankTerminal: (launch: "shell" | "claude") => Promise<void>;
   /** Ordre en langage naturel : crée la feature, la planifie avec Claude et la lance. */
   build: (request: string) => Promise<void>;
   /** Découpe une feature ou un cycle avec Claude, sans lancer l'exécution. */
@@ -424,6 +426,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const openBlankTerminal = useCallback(async (launch: "shell" | "claude") => {
+    const p = projectsRef.current.find((x) => x.slug === slugRef.current);
+    if (!p) return;
+    await api.openInTerminal({
+      sessionId: crypto.randomUUID(),
+      ticketId: "terminal",
+      project: p.slug,
+      title: `${launch === "shell" ? "Shell" : "Claude"} (Terminal)`,
+      cwd: projectCwd(p),
+      prompt: "",
+      claudePath: engineBin(settingsRef.current),
+      engine: settingsRef.current.engine,
+      terminalApp: settingsRef.current.terminalApp,
+      terminalGroup: settingsRef.current.terminalGroup,
+      terminalFocus: settingsRef.current.terminalFocus,
+      launch,
+    });
+  }, []);
+
   // Événements du backend et de la fenêtre Sessions.
   useEffect(() => {
     const un = [
@@ -466,6 +487,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     launch: (t, m) => launch(t, m).catch((e) => setError(errMsg(e))),
     command,
     openInTerminal: (t) => openInTerminal(t).catch((e) => setError(errMsg(e))),
+    openBlankTerminal: (l) => openBlankTerminal(l).catch((e) => setError(errMsg(e))),
     build: (r) => build(r).catch((e) => setError(errMsg(e))),
     plan: (t) => plan(t).catch((e) => setError(errMsg(e))),
     planning,

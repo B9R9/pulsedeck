@@ -853,6 +853,7 @@ fn open_in_terminal(
     terminal_app: Option<String>,
     terminal_group: Option<String>,
     terminal_focus: Option<bool>,
+    launch: Option<String>,
 ) -> Result<(), String> {
     let is_agy = engine.as_deref() == Some("agy");
     let cwd = expand_home(&cwd);
@@ -882,15 +883,14 @@ fn open_in_terminal(
     };
     // Titre d'onglet lisible : « ticket · titre ».
     let tab_title = format!("{ticket_id} · {title}");
-    let shell_cmd = format!(
-        "printf '\\033]0;%s\\007' {} && cd {} && {}{}{} {}",
-        shell_quote(&tab_title),
-        shell_quote(&cwd),
-        env,
-        shell_quote(&expand_home(&bin)),
-        settings,
-        prompt_arg
-    );
+    let head = format!("printf '\\033]0;%s\\007' {} && cd {}", shell_quote(&tab_title), shell_quote(&cwd));
+    let shell_cmd = match launch.as_deref() {
+        // Terminal nu : l'utilisateur lance ce qu'il veut.
+        Some("shell") => format!("{head} && exec \"${{SHELL:-/bin/zsh}}\" -l"),
+        // Claude / agy sans prompt initial.
+        Some("claude") => format!("{head} && {}{}{}", env, shell_quote(&expand_home(&bin)), settings),
+        _ => format!("{head} && {}{}{} {}", env, shell_quote(&expand_home(&bin)), settings, prompt_arg),
+    };
     // La session interactive apparaît dans PulseDeck, alimentée par les hooks.
     let started_at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

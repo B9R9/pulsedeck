@@ -73,7 +73,7 @@ function TermPane({ sid, active }: { sid: string; active: boolean }) {
 const isTerminal = (s: SessionRecord) => s.meta.title.endsWith("(Terminal)");
 
 /** Vue « Terminaux » : terminal intégré en plein espace + description de la pulse liée. La sélection vient de l'arbre (tag ⌨). */
-export function TerminalsView({ sessions, tickets, selected, onSelect, onOpen }: { sessions: SessionRecord[]; tickets: Ticket[]; selected: string | null; onSelect: (id: string) => void; onOpen?: () => void }) {
+export function TerminalsView({ sessions, tickets, selected, onSelect, onOpen }: { sessions: SessionRecord[]; tickets: Ticket[]; selected: string | null; onSelect: (id: string) => void; onOpen: (launch: "shell" | "claude") => void }) {
   const [ptyIds, setPtyIds] = useState<string[]>([]);
   const [closed, setClosed] = useState<string[]>([]);
   const [briefOpen, setBriefOpen] = useState(true);
@@ -130,7 +130,8 @@ export function TerminalsView({ sessions, tickets, selected, onSelect, onOpen }:
         {list.length === 0 && (
           <div className="term-external">
             <p>Aucun terminal ouvert.</p>
-            {onOpen && <button onClick={onOpen}>⌨ Ouvrir un terminal</button>}
+            <button onClick={() => onOpen("shell")}>⌨ Terminal vide</button>{" "}
+            <button onClick={() => onOpen("claude")}>✦ Lancer Claude</button>
           </div>
         )}
         {ptyIds.map((id) => (
