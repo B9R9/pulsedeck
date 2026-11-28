@@ -1119,6 +1119,8 @@ pub fn run() {
             latest_file,
             check_path,
             check_cli,
+            github::gh_overview,
+            github::gh_pr_detail,
             obsidian::open_in_obsidian,
             obsidian::vault_status,
             detect::pick_folder,
