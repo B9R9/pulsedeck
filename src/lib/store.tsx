@@ -433,7 +433,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       sessionId: crypto.randomUUID(),
       ticketId: "terminal",
       project: p.slug,
-      title: `${launch === "shell" ? "Shell" : "Claude"} (Terminal)`,
+      title: `${launch === "shell" ? "Shell" : settingsRef.current.engine === "agy" ? "Antigravity" : "Claude"} (Terminal)`,
       cwd: projectCwd(p),
       prompt: "",
       claudePath: engineBin(settingsRef.current),

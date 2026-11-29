@@ -4,7 +4,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { api } from "../lib/api";
-import type { SessionRecord, Ticket } from "../lib/types";
+import type { AiEngine, SessionRecord, Ticket } from "../lib/types";
 
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
@@ -75,7 +75,7 @@ const closedIds = new Set<string>();
 const isTerminal =(s: SessionRecord) => s.meta.title.endsWith("(Terminal)");
 
 /** Vue « Terminaux » : terminal intégré en plein espace + description de la pulse liée. La sélection vient de l'arbre (tag ⌨). */
-export function TerminalsView({ sessions, tickets, selected, onSelect, onOpen }: { sessions: SessionRecord[]; tickets: Ticket[]; selected: string | null; onSelect: (id: string) => void; onOpen: (launch: "shell" | "claude") => void }) {
+export function TerminalsView({ sessions, tickets, selected, engine, onSelect, onOpen }: { sessions: SessionRecord[]; tickets: Ticket[]; selected: string | null; engine: AiEngine; onSelect: (id: string) => void; onOpen: (launch: "shell" | "claude") => void }) {
   const [ptyIds, setPtyIds] = useState<string[]>([]);
   const [, bump] = useState(0);
   const [briefOpen, setBriefOpen] = useState(true);
@@ -134,7 +134,9 @@ export function TerminalsView({ sessions, tickets, selected, onSelect, onOpen }:
           <div className="term-external">
             <p>Aucun terminal ouvert.</p>
             <button onClick={() => onOpen("shell")}>⌨ Terminal vide</button>{" "}
-            <button onClick={() => onOpen("claude")}>✦ Lancer Claude</button>
+            <button onClick={() => onOpen("claude")}>
+              ✦ Lancer {engine === "agy" ? "Antigravity" : "Claude"}
+            </button>
           </div>
         )}
         {ptyIds.map((id) => (
