@@ -12,11 +12,10 @@ const ROOT_ORDER: TicketType[] = ["feature", "cycle", "pulse", "bug"];
  * Arbre de gestion manuelle : Features › Cycles › Pulses / Fix, avec cycles, pulses et fix aussi posables seuls.
  * Créer (+), modifier (clic), réordonner (↑↓), découper avec Claude (✨), lancer (▶).
  */
-export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLaunched, onSelect }: { onSelect: (t: Ticket) => void; focus: string | null; onEdit: (t: Ticket) => void; onCreate: (parent: string | null, type: TicketType) => void; terminals: Record<string, string>; onOpenTerminal: (sessionId: string) => void; onLaunched: () => void }) {
+export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLaunched, onSelect, selected }: { selected: string | null; onSelect: (t: Ticket) => void; focus: string | null; onEdit: (t: Ticket) => void; onCreate: (parent: string | null, type: TicketType) => void; terminals: Record<string, string>; onOpenTerminal: (sessionId: string) => void; onLaunched: () => void }) {
   const s = useStore();
   const { project, tickets, run, planning } = s;
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [picked, setPicked] = useState<string | null>(null);
   const [kinds, setKinds] = useState<TicketType[]>([]);
   const [q, setQ] = useState("");
   const filtering = kinds.length > 0 || q.trim() !== "";
@@ -77,11 +76,10 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
     return (
       <>
         <div
-          className={`tree-row ${t.type} ${t.status} ${t.id === focus || t.id === picked ? "focus" : ""} ${t.id === run.current?.ticketId ? "live" : ""}`}
+          className={`tree-row ${t.type} ${t.status} ${t.id === selected ? "focus" : ""} ${t.id === run.current?.ticketId ? "live" : ""}`}
           style={{ paddingLeft: 6 + depth * 14 }}
           onClick={() => {
             if (!t.parent) s.setFocus(t.id);
-            setPicked(t.id);
             onSelect(t);
             if (canHaveKids) toggle(t.id);
           }}

@@ -296,6 +296,7 @@ export function Hud() {
         <Tree
           focus={feature?.id ?? null}
           onEdit={setEditing}
+          selected={stageView === "tickets" ? ticketSel : null}
           onSelect={(t) => {
             setTicketSel(t.id);
             setStageView("tickets");
