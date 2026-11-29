@@ -17,7 +17,7 @@ import { WorkflowMap } from "./WorkflowMap";
 import { Tree } from "./Tree";
 import { TerminalsView } from "./TerminalsView";
 import { GithubView } from "./GithubView";
-import { activeNodes, applyJournal, workflowFor, workflowState } from "../lib/workflow";
+import { activeNodes, applyJournal, inferActive, workflowFor, workflowState } from "../lib/workflow";
 import { TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
 
@@ -162,7 +162,8 @@ export function Hud() {
   const wfHint = workflowFor(project, sessionTicket);
   const wfBase = useMemo(() => workflowState(session, wfHint), [session, wfHint]);
   const notebook = useNotebook(project, session, wfBase);
-  const wf = useMemo(() => applyJournal(wfBase, notebook.entries.flatMap((e) => (e.cells ? [e.cells] : []))), [wfBase, notebook.entries]);
+  const live = !!(run.current || session?.running);
+  const wf = useMemo(() => inferActive(applyJournal(wfBase, notebook.entries.flatMap((e) => (e.cells ? [e.cells] : []))), live), [wfBase, notebook.entries, live]);
   const [panel, setPanel] = useState<"flux" | "carnet">("flux");
   const lastNote = useMemo(() => {
     const m = new Map<string, string>();

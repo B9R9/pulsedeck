@@ -427,3 +427,18 @@ export function applyJournal(wf: WorkflowState | null, rows: string[][]): Workfl
   }
   return { ...wf, steps, extras };
 }
+
+/**
+ * Le carnet n'écrit qu'à la fin d'une étape : tant qu'une session tourne et qu'aucun nœud n'est « en cours »,
+ * l'étape qui suit la dernière terminée est celle qui travaille (les agents d'une étape parallèle s'allument ensemble).
+ */
+export function inferActive(wf: WorkflowState | null, live: boolean): WorkflowState | null {
+  if (!wf || !live) return wf;
+  const all = [...wf.steps.flat(), ...wf.extras];
+  if (all.some((n) => n.status === "running" || n.status === "waiting")) return wf;
+  const lastDone = wf.steps.reduce((m, st, i) => (st.some((n) => n.status === "done" || n.status === "failed") ? i : m), -1);
+  const i = wf.steps.findIndex((st, k) => k > lastDone && st.some((n) => n.status === "pending" && n.kind !== "human"));
+  if (i < 0) return wf;
+  const steps = wf.steps.map((st, k) => (k === i ? st.map((n) => (n.status === "pending" && !n.optional ? { ...n, status: "running" as const, attempts: Math.max(n.attempts, 1) } : n)) : st));
+  return { ...wf, steps };
+}
