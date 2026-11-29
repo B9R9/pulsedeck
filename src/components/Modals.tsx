@@ -300,50 +300,83 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
     onClose();
   };
 
+  const { project, settings } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [before, setBefore] = useState<{ title: string; body: string } | null>(null);
+  const improve = async () => {
+    if (!project) return;
+    setBusy(true);
+    try {
+      const r = await suggestTicket(project, tickets, t.type, t.title, t.body, tickets.find((x) => x.id === t.parent), settings);
+      setBefore({ title: t.title, body: t.body });
+      set({ title: r.title, body: r.description, ...(r.cause && t.type === "bug" ? { cause: r.cause } : {}) });
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const nLinks = LINK_TYPES.reduce((n, lt) => n + (t.links[lt] ?? []).length, 0);
+
   return (
     <Modal title={`${TYPE_LABELS[t.type]} ${t.id}`} onClose={onClose} wide>
-      <div className="row">
-        <label className="grow">
-          Titre
-          <input value={t.title} onChange={(e) => set({ title: e.target.value })} />
-        </label>
-        <label>
-          Statut
-          <select value={t.status} onChange={(e) => set({ status: e.target.value as Status })}>
-            {(Object.keys(STATUS_LABELS) as Status[]).map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="nt">
+        <input className="nt-title" value={t.title} onChange={(e) => set({ title: e.target.value })} placeholder="Titre" />
+        <textarea
+          className="nt-body"
+          rows={12}
+          value={t.body}
+          onChange={(e) => set({ body: e.target.value })}
+          placeholder="Description (Markdown — un [[lien]] vers une note du cerveau l'ajoute au contexte de la session)"
+        />
+        <div className="row end">
+          {before && (
+            <button className="ghost" disabled={busy} onClick={() => { set(before); setBefore(null); }}>
+              ↶ Revenir à mon texte
+            </button>
+          )}
+          <button disabled={busy || !(t.title.trim() || t.body.trim())} onClick={improve} title="L'IA relit le ticket, explore le code, reformule et complète">
+            {busy ? "…" : "✨ Améliorer avec l'IA"}
+          </button>
+        </div>
+        <details className="nt-opts">
+          <summary>Options · {STATUS_LABELS[t.status]}</summary>
+          <div className="row">
+            <label>
+              Statut
+              <select value={t.status} onChange={(e) => set({ status: e.target.value as Status })}>
+                {(Object.keys(STATUS_LABELS) as Status[]).map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Workflow
+              <select value={t.workflow ?? ""} onChange={(e) => set({ workflow: e.target.value || undefined })}>
+                <option value="">Automatique (projet{t.type === "bug" ? " / bug" : ""})</option>
+                {Object.entries(WORKFLOW_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {t.type === "bug" && (
+            <label>
+              Cause du {TYPE_LABELS.bug.toLowerCase()}
+              <select value={t.cause ?? "known"} onChange={(e) => set({ cause: e.target.value as "known" | "unknown" })}>
+                <option value="known">Connue ou plausible → /wf-fix</option>
+                <option value="unknown">Inconnue → /wf-debug (lecture seule)</option>
+              </select>
+            </label>
+          )}
+        </details>
       </div>
-      {t.type === "bug" && (
-        <label>
-          Cause du {TYPE_LABELS.bug.toLowerCase()}
-          <select value={t.cause ?? "known"} onChange={(e) => set({ cause: e.target.value as "known" | "unknown" })}>
-            <option value="known">Connue ou plausible → workflow /wf-fix (corrige, avec test qui échoue d'abord)</option>
-            <option value="unknown">Inconnue → workflow /wf-debug (lecture seule, cherche la cause)</option>
-          </select>
-        </label>
-      )}
-      <label>
-        Workflow de ce ticket
-        <select value={t.workflow ?? ""} onChange={(e) => set({ workflow: e.target.value || undefined })}>
-          <option value="">Automatique (projet{t.type === "bug" ? " / bug" : ""})</option>
-          {Object.entries(WORKFLOW_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Description (Markdown — un [[lien]] vers une note du cerveau l'ajoute au contexte de la session)
-        <textarea rows={12} value={t.body} onChange={(e) => set({ body: e.target.value })} />
-      </label>
-      <div className="links">
-        <div className="label">Liens</div>
+      <details className="links nt-opts" open={nLinks > 0}>
+        <summary>Liens{nLinks ? ` · ${nLinks}` : ""}</summary>
         {LINK_TYPES.flatMap((lt) =>
           (t.links[lt] ?? []).map((id) => (
             <span key={lt + id} className="chip">
@@ -385,7 +418,7 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
             Ajouter
           </button>
         </div>
-      </div>
+      </details>
       <div className="actions">
         <button className="danger" onClick={remove}>
           {confirmDel ? (kids.length ? `Confirmer (${kids.length} enfant(s) orphelin(s))` : "Confirmer la suppression") : "Supprimer"}
