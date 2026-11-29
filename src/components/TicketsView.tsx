@@ -8,7 +8,6 @@ import { useNotebook } from "../lib/notebook";
 import { childrenOf, pulsesUnder, saveTicket } from "../lib/vault";
 import { generateSessionPrompt, getPromptOverride, setPromptOverride } from "../lib/prompt";
 import { WORKFLOW_LABELS, workflowFor } from "../lib/workflow";
-import { isLeaf } from "../lib/types";
 import { CarnetView } from "./CarnetView";
 import { SessionLog } from "./SessionLog";
 
@@ -35,12 +34,12 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
   };
   return (
     <div className="tv-sec">
-      <div className="tv-h"><span>Prompt envoyé{custom ? " · modifié" : ""}</span><span>{wf ?? "aucun workflow"}</span></div>
-      <select value={ticket.workflow ?? ""} onChange={(e) => setWorkflow(e.target.value)}>
+      <div className="tv-h"><span>Prompt injecté{custom ? " · modifié" : ""}</span><span>{wf ?? "aucun workflow"}</span></div>
+      <select value={ticket.workflow ?? ""} onChange={(e) => setWorkflow(e.target.value)} style={{ width: "100%", marginBottom: 8 }}>
         <option value="">Automatique ({wf ?? "aucun"})</option>
         {Object.entries(WORKFLOW_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
-      <textarea className="tv-body" rows={14} value={text} spellCheck={false} onChange={(e) => { setText(e.target.value); setCustom(true); setPromptOverride(ticket, e.target.value); }} />
+      <textarea className="tv-body tv-prompt" rows={14} value={text} spellCheck={false} onChange={(e) => { setText(e.target.value); setCustom(true); setPromptOverride(ticket, e.target.value); }} />
       {custom && <button className="tv-chip" onClick={() => { setPromptOverride(ticket, null); setCustom(false); generateSessionPrompt(project, tickets, ticket).then(setText); }}>Réinitialiser le prompt généré</button>}
     </div>
   );
@@ -151,8 +150,13 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
           </button>
         </div>
       </div>
-      {ticket.body.trim() && <pre className="tv-body">{ticket.body.trim()}</pre>}
-      {project && isLeaf(ticket) && <PromptEditor ticket={ticket} tickets={tickets} project={project} />}
+      <div className="tv-split">
+        <div className="tv-sec">
+          <div className="tv-h"><span>Description</span></div>
+          {ticket.body.trim() ? <pre className="tv-body">{ticket.body.trim()}</pre> : <div className="tv-none">Aucune description</div>}
+        </div>
+        {project && <PromptEditor ticket={ticket} tickets={tickets} project={project} />}
+      </div>
       <div className="tv-sec">
         <div className="tv-h"><span>Sessions</span><span>{mine.length || ""}</span></div>
         {mine.length ? mine.map((x) => (

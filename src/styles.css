@@ -1138,6 +1138,8 @@ label.check input { width: auto; margin-top: 2px; }
 .tv-body { border: 1px solid var(--line); background: rgb(var(--panel-rgb) / 0.4); padding: 10px 12px; white-space: pre-wrap; font-size: 12px; color: var(--text); max-width: 80ch; margin: 0; }
 .tv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .tv-sec { border: 1px solid var(--line); background: rgb(var(--panel-rgb) / 0.4); padding: 10px 12px; min-width: 0; }
+.tv-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; align-items: start; }
+.tv-prompt { width: 100%; max-width: none; box-sizing: border-box; font-family: var(--mono); resize: vertical; }
 .tv-h { font-family: var(--mono); font-size: 10px; letter-spacing: 0.3em; color: var(--muted); text-transform: uppercase; padding-bottom: 8px; display: flex; justify-content: space-between; }
 .tv-none { color: var(--muted); font-size: 11px; font-style: italic; }
 .tv-chip { display: flex; width: 100%; gap: 8px; align-items: center; text-align: left; padding: 5px 6px; margin-bottom: 2px; border: none; border-left: 2px solid transparent; background: transparent; font-size: 12px; letter-spacing: 0; }
