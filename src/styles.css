@@ -262,7 +262,14 @@ label.check input { width: auto; margin-top: 2px; }
 .hud-center { padding-top: 14px; }
 .focus { margin-top: 0; }
 .stage-area { position: relative; flex: 1; width: 100%; min-height: 0; container-type: size; }
-.graph { position: absolute; inset: 0; width: 100%; height: 100%; }
+.graph { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }
+.graph:active { cursor: grabbing; }
+.graph-zoom { position: absolute; right: 10px; bottom: 10px; z-index: 5; display: flex; flex-direction: column; border: 1px solid rgb(var(--accent-rgb) / 0.35); border-radius: 8px; overflow: hidden; background: rgb(var(--accent-rgb) / 0.08); backdrop-filter: blur(6px); }
+.graph-zoom button { display: grid; place-items: center; padding: 0; width: 30px; height: 30px; color: var(--muted); background: transparent; border: none; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.graph-zoom button + button { border-top: 1px solid rgb(var(--accent-rgb) / 0.2); }
+.graph-zoom button:hover { background: rgb(var(--accent-rgb) / 0.22); color: var(--text); }
+.graph-core { position: absolute; inset: 0; pointer-events: none; }
+.graph-core .core-slot { pointer-events: auto; }
 .core-slot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(20cqh, 17cqw); cursor: pointer; }
 .core-slot.alone { width: min(60cqh, 50cqw); }
 .core-slot .reactor { width: 100%; margin: 0; }
@@ -295,6 +302,11 @@ label.check input { width: auto; margin-top: 2px; }
 .gnode.cycle, .gnode.pulse, .gnode.external { cursor: pointer; }
 .gnode .pop { animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 .gnode circle, .gnode rect, .gnode polygon { fill: var(--node-fill); stroke: var(--accent); stroke-width: 1.5; }
+.gnode.cycle circle { stroke: var(--agent); stroke-width: 3; }
+.gnode.cycle circle.halo { stroke-width: 1.5; }
+.gnode.cycle circle.inner { stroke-width: 1.5; fill: rgb(var(--agent-rgb) / 0.25); }
+.gnode.pulse rect { stroke: var(--accent); stroke-width: 2.5; }
+.gnode.cycle .glabel { fill: var(--agent); font-size: 14px; font-weight: 700; }
 .gnode.external rect.ext-box { stroke: var(--agent); stroke-dasharray: 3 2; fill: rgb(var(--agent-rgb) / 0.12); }
 .gnode .halo { fill: none; stroke-opacity: 0.25; stroke-dasharray: 3 4; }
 .gnode.done circle, .gnode.done rect { stroke: var(--ok); fill: rgb(var(--ok-rgb) / 0.25); }
@@ -304,11 +316,28 @@ label.check input { width: auto; margin-top: 2px; }
 .gnode.current polygon.bugmark, .gnode.current rect { fill: var(--active); stroke: var(--active); filter: drop-shadow(0 0 10px var(--active)); }
 .gnode .ping { fill: none; stroke: var(--active); animation: ping 1.6s ease-out infinite; transform-origin: 0 0; }
 .gnode.file rect { stroke: rgb(var(--accent-rgb) / 0.7); stroke-width: 1; }
+.gnode.file.conflict rect { stroke: var(--fail); fill: rgb(var(--fail-rgb) / 0.35); }
+.gnode.file.conflict .glabel { fill: var(--fail); }
+.conflict-alert { position: absolute; top: 40px; left: 8px; z-index: 5; max-width: 42%; padding: 8px 12px; font-family: var(--mono); font-size: 11px; color: var(--text); border: 1px solid var(--fail); border-left: 4px solid var(--fail); border-radius: 4px; background: rgb(var(--fail-rgb) / 0.18); box-shadow: 0 0 14px rgb(var(--fail-rgb) / 0.35); animation: alert-pulse 1.8s ease-in-out infinite; }
+.conflict-alert .ca-head { color: var(--fail); font-weight: 700; letter-spacing: 0.05em; margin-bottom: 4px; }
+.conflict-alert .ca-row { display: flex; gap: 8px; align-items: baseline; }
+.conflict-alert .ca-row span { color: var(--muted); }
+@keyframes alert-pulse { 0%, 100% { box-shadow: 0 0 6px rgb(var(--fail-rgb) / 0.25); } 50% { box-shadow: 0 0 20px rgb(var(--fail-rgb) / 0.6); } }
+/* flux par niveau : feature→cycle (large, violet), cycle→pulse (moyen, cyan), pulse→fichier (fin, pointillé) */
+.edge.tier-cycle path { stroke: var(--agent); stroke-width: 3; opacity: 0.75; }
+.edge.tier-pulse path { stroke: var(--accent); stroke-width: 2; opacity: 0.8; }
+.edge.tier-file path { stroke: rgb(var(--muted-rgb, var(--accent-rgb)) / 0.45); stroke-width: 1.1; stroke-dasharray: 2 4; }
+.edge.tier-cycle.active path, .edge.tier-pulse.active path, .edge.tier-file.active path { stroke: var(--active); opacity: 1; stroke-dasharray: 7 5; stroke-width: 2.6; }
+.edge.tier-cycle .particle { r: 4.5; }
+.edge.tier-file .particle { r: 2.4; fill: var(--active); }
+.edge.tier-file.conflict path { stroke: var(--fail); stroke-width: 3.5; stroke-dasharray: none; opacity: 1; animation: none; filter: drop-shadow(0 0 5px var(--fail)); }
+.edge.tier-file.conflict.active .particle { fill: var(--fail); }
+.gnode.file.conflict rect { animation: blink 0.9s infinite; }
 .gnode.file.write rect { stroke: var(--ok); fill: rgb(var(--ok-rgb) / 0.3); }
 .gnode.note polygon { stroke: var(--note); fill: rgb(var(--note-rgb) / 0.15); }
 .glabel { fill: var(--text); font-size: 12px; font-family: var(--mono); stroke: var(--bg); stroke-width: 3.5px; paint-order: stroke; }
 .gnode.cycle .glabel { fill: var(--accent); font-size: 12px; letter-spacing: 0.06em; }
-.gnode.file .glabel { fill: var(--muted); font-size: 11px; }
+.gnode.file .glabel { fill: var(--text); font-size: 15px; font-weight: 600; }
 .gnode.file.write .glabel { fill: var(--ok); }
 .gnode.note .glabel { fill: var(--note); font-size: 11px; }
 .gnode.done .glabel { fill: var(--muted); }
@@ -320,6 +349,11 @@ label.check input { width: auto; margin-top: 2px; }
 .lg.pulse { transform: rotate(45deg); }
 .lg.cycle { border-radius: 50%; }
 .lg.file.write { border-color: var(--ok); background: rgb(var(--ok-rgb) / 0.3); }
+.lg.flow { width: 18px; height: 0; border: none; border-top: 3px solid var(--agent); }
+.lg.flow.tier-pulse { border-top: 2px solid var(--accent); }
+.lg.flow.tier-file { border-top: 1px dotted var(--muted); }
+.lg.flow.tier-active { border-top: 2px dashed var(--active); }
+.lg.flow.tier-conflict { border-top: 3px solid var(--fail); }
 .lg.note { border-color: var(--note); }
 .lg.link { width: 14px; height: 0; border: none; border-top: 1px dashed var(--agent); }
 @keyframes flow { to { stroke-dashoffset: -12; } }
@@ -1052,3 +1086,30 @@ label.check input { width: auto; margin-top: 2px; }
 .gh-detail { margin-top: 6px; cursor: default; }
 .gh-body { white-space: pre-wrap; word-break: break-word; margin: 4px 0; font-family: var(--mono); font-size: 11px; max-height: 180px; overflow: auto; }
 .gh-comment { border-top: 1px solid var(--line); padding-top: 4px; }
+
+/* ---------- vue Fichiers ---------- */
+.files-view { position: absolute; inset: 34px 0 0 0; display: flex; gap: 12px; min-height: 0; }
+.files-list { width: 280px; flex: none; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.files-row { display: grid; grid-template-columns: 56px 1fr; text-align: left; gap: 0 8px; padding: 5px 8px; border: 1px solid transparent; font-family: var(--mono); font-size: 11px; color: var(--text); }
+.files-row.on { border-color: var(--accent); background: rgb(var(--ok-rgb) / 0.06); }
+.files-tag { grid-row: span 2; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); align-self: center; }
+.files-row.created .files-tag, .files-row.edited .files-tag { color: var(--ok); }
+.files-dir { font-size: 9px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-toggle, .files-empty { font-family: var(--mono); font-size: 10px; color: var(--muted); padding: 8px; }
+.files-detail { flex: 1; min-width: 0; overflow: auto; display: flex; flex-direction: column; }
+.files-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.files-path { font-family: var(--mono); font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-path .files-tag { color: var(--ok); margin-right: 4px; }
+.files-tabs { display: inline-flex; flex: none; }
+.files-tabs button { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; padding: 3px 8px; border: 1px solid var(--line); color: var(--muted); }
+.files-tabs button.on { color: var(--accent); border-color: var(--accent); }
+.files-full .ln { display: inline-block; width: 36px; margin-right: 8px; text-align: right; color: var(--muted); opacity: 0.5; user-select: none; }
+.file-drawer { position: absolute; top: 34px; right: 0; bottom: 30px; width: min(560px, 55%); z-index: 4; display: flex; padding: 10px 12px; background: rgb(var(--bg-rgb, 8 15 30) / 0.86); backdrop-filter: blur(10px); border: 1px solid var(--accent); box-shadow: 0 0 24px rgb(var(--accent-rgb) / 0.25); }
+.files-diff { margin: 0; font-family: var(--mono); font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-all; }
+.files-hunk { border-top: 1px dashed var(--line); padding: 4px 0; }
+.d-add { color: var(--ok); background: rgb(var(--ok-rgb) / 0.08); }
+.d-del { color: var(--fail, #ff7438); background: rgb(255 116 56 / 0.08); }
+.files-demo-wrap { position: absolute; top: 6px; left: 6px; z-index: 5; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.files-demo-wrap .files-demo { position: static; }
+.demo-menu { display: flex; flex-direction: column; gap: 3px; }

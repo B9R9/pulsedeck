@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { LinkType, SessionRecord, Ticket } from "../lib/types";
 import { isLeaf } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS } from "../lib/types";
@@ -27,6 +27,7 @@ interface GNode {
   status?: string;
   ticket?: Ticket;
   write?: boolean;
+  conflict?: boolean;
   agent?: AgentInfo;
 }
 interface GEdge {
@@ -39,11 +40,14 @@ interface GEdge {
   linkType?: LinkType;
   active?: boolean;
   status?: string;
+  /** Niveau du flux : feature→cycle, cycle→pulse, pulse→fichier. */
+  tier?: "cycle" | "pulse" | "file";
+  conflict?: boolean;
 }
 
 const R_CYCLE = 165;
 const R_PULSE = 285;
-const R_FILE = 405;
+const R_FILE = 340;
 const R_NOTE = 410;
 const R_AGENT = 205;
 const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -63,6 +67,14 @@ export function filesTouched(session: SessionRecord | undefined): { path: string
     map.set(p, write || prev);
   }
   return [...map.entries()].map(([path, write]) => ({ path, write })).slice(-10);
+}
+
+/** Fichiers modifiés par au moins 2 tickets différents : risque de conflit. */
+export function fileConflicts(sessions: SessionRecord[]): { path: string; tickets: string[] }[] {
+  const by = new Map<string, Set<string>>();
+  for (const ses of sessions)
+    for (const f of filesTouched(ses)) if (f.write) by.set(f.path, (by.get(f.path) ?? new Set()).add(ses.meta.ticketId));
+  return [...by].filter(([, t]) => t.size > 1).map(([path, t]) => ({ path, tickets: [...t] }));
 }
 
 function curve(a: { x: number; y: number }, b: { x: number; y: number }, bend = 0.15) {
@@ -97,19 +109,54 @@ function linkCurve(a: { x: number; y: number }, b: { x: number; y: number }, off
 export function Graph({
   feature,
   tickets,
-  session,
+  sessions,
   currentId,
   agents = [],
   onOpen,
+  onOpenFile,
+  core,
 }: {
   feature: Ticket;
   tickets: Ticket[];
-  session?: SessionRecord;
+  sessions: SessionRecord[];
   currentId: string | null;
   agents?: AgentInfo[];
   onOpen: (t: Ticket) => void;
+  /** Cœur (Reactor) : suit le zoom et le déplacement de la carte. */
+  core?: ReactNode;
+  onOpenFile?: (path: string) => void;
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // Zoom (molette, vers le curseur) et déplacement (glisser) : transform appliqué au contenu du svg.
+  const [view, setView] = useState({ k: 1, x: 0, y: 0 });
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ px: number; py: number; moved: boolean } | null>(null);
+  // Zoom centré sur l'origine du graphe (le centre).
+  const zoomBy = (v: { k: number; x: number; y: number }, f: number) => {
+    const k = Math.min(4, Math.max(0.4, v.k * f));
+    return { k, x: (v.x * k) / v.k, y: (v.y * k) / v.k };
+  };
+  const toSvg = (cx: number, cy: number) => {
+    const svg = svgRef.current!;
+    const pt = svg.createSVGPoint();
+    pt.x = cx;
+    pt.y = cy;
+    return pt.matrixTransform(svg.getScreenCTM()!.inverse());
+  };
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (ev: WheelEvent) => {
+      ev.preventDefault();
+      const p = toSvg(ev.clientX, ev.clientY);
+      setView((v) => {
+        const k = Math.min(4, Math.max(0.4, v.k * Math.exp(-ev.deltaY * 0.0015)));
+        return { k, x: p.x - ((p.x - v.x) * k) / v.k, y: p.y - ((p.y - v.y) * k) / v.k };
+      });
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, []);
 
   const { nodes, edges, maxR } = useMemo(() => {
     const nodes: GNode[] = [];
@@ -125,7 +172,7 @@ export function Graph({
       const pp = polar(r, a);
       pos.set(pl.id, { ...pp, angle: a });
       nodes.push({ id: pl.id, kind: "pulse", ...pp, label: trunc(pl.title, 22), title: `${pl.id} · ${pl.title}`, status: pl.status, ticket: pl });
-      edges.push({ id: `t-${pl.id}`, fromId, toId: pl.id, a: from, b: pp, kind: "tree", active: pl.id === currentId, status: pl.status });
+      edges.push({ id: `t-${pl.id}`, fromId, toId: pl.id, a: from, b: pp, kind: "tree", tier: "pulse", active: pl.id === currentId, status: pl.status });
     };
 
     const cycles = feature.type === "feature" ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle") : [];
@@ -152,7 +199,7 @@ export function Graph({
       nodes.push({ id: c.id, kind: "cycle", ...p, label: `${String(i + 1).padStart(2, "0")} ${trunc(c.title, 24)}`, title: `${c.id} · ${c.title}`, status: c.status, ticket: c });
       const pulses = childrenOf(tickets, c.id).filter(isLeaf);
       const live = pulses.some((x) => x.id === currentId);
-      edges.push({ id: `t-${c.id}`, fromId: feature.id, toId: c.id, a: center, b: p, kind: "tree", active: live, status: c.status });
+      edges.push({ id: `t-${c.id}`, fromId: feature.id, toId: c.id, a: center, b: p, kind: "tree", tier: "cycle", active: live, status: c.status });
       const span = Math.min(sector * 0.84, 24 * Math.max(pulses.length - 1, 1));
       const dense = pulses.length > 5 || (pulses.length > 1 && span / (pulses.length - 1) < 16);
       pulses.forEach((pl, k) => {
@@ -212,20 +259,40 @@ export function Graph({
       }
     }
 
-    // Activité de l'agent : fichiers touchés par la session, autour de la pulse active.
-    const anchorId = session?.meta.ticketId;
-    const anchor = anchorId ? pos.get(anchorId) : undefined;
-    if (anchor) {
-      const files = filesTouched(session);
-      const span = Math.min(16 * Math.max(files.length - 1, 0), 120);
+    // Fichiers : un seul nœud par chemin, relié à chaque pulse qui le touche.
+    // Le lien est actif quand l'agent de cette pulse travaille dessus (dernier fichier d'une session en cours).
+    const fileMap = new Map<string, { write: boolean; links: { ticketId: string; active: boolean }[] }>();
+    for (const ses of sessions) {
+      const anchorId = ses.meta.ticketId;
+      if (!pos.has(anchorId)) continue;
+      const files = filesTouched(ses);
       files.forEach((f, k) => {
-        const a = files.length === 1 ? anchor.angle : anchor.angle - span / 2 + (span * k) / (files.length - 1);
-        const p = polar(R_FILE + (k % 2) * 34, a);
-        const id = `f-${f.path}`;
-        nodes.push({ id, kind: "file", ...p, label: f.path.split("/").pop() ?? f.path, title: f.path, write: f.write });
-        edges.push({ id: `e-${id}`, fromId: anchorId!, toId: id, a: anchor, b: p, kind: "file", active: session?.running });
+        const e = fileMap.get(f.path) ?? { write: false, links: [] };
+        e.write ||= f.write;
+        const active = !!ses.running && k === files.length - 1;
+        const l = e.links.find((x) => x.ticketId === anchorId);
+        if (l) l.active ||= active;
+        else e.links.push({ ticketId: anchorId, active });
+        fileMap.set(f.path, e);
       });
     }
+    const conflicts = new Set(fileConflicts(sessions).map((c) => c.path));
+    // Angle d'un fichier = moyenne vectorielle des pulses qui le touchent ; on écarte ensuite les voisins.
+    const filePlaced = [...fileMap].map(([path, e]) => {
+      const v = e.links.reduce((acc, l) => {
+        const r = (pos.get(l.ticketId)!.angle * Math.PI) / 180;
+        return { x: acc.x + Math.cos(r), y: acc.y + Math.sin(r) };
+      }, { x: 0, y: 0 });
+      return { path, e, angle: (Math.atan2(v.y, v.x) * 180) / Math.PI };
+    }).sort((x, y) => x.angle - y.angle);
+    const GAP = 7;
+    filePlaced.forEach((f, k) => {
+      if (k > 0 && f.angle < filePlaced[k - 1].angle + GAP) f.angle = filePlaced[k - 1].angle + GAP;
+      const p = polar(R_FILE + (k % 3) * 36, f.angle);
+      const id = `f-${f.path}`;
+      nodes.push({ id, kind: "file", ...p, label: `${conflicts.has(f.path) ? "⚠ " : ""}${trunc(f.path.split("/").pop() ?? f.path, 18)}`, title: f.path, write: f.e.write, conflict: conflicts.has(f.path) });
+      for (const l of f.e.links) edges.push({ id: `e-${id}-${l.ticketId}`, fromId: l.ticketId, toId: id, a: pos.get(l.ticketId)!, b: p, kind: "file", tier: "file", conflict: conflicts.has(f.path) && f.e.write, active: l.active });
+    });
 
     // Agents du workflow en cours, en satellites de la pulse active.
     const live = currentId ? pos.get(currentId) : undefined;
@@ -263,7 +330,7 @@ export function Graph({
       }
     }
     return { nodes, edges, maxR };
-  }, [feature, tickets, session, currentId, agents]);
+  }, [feature, tickets, sessions, currentId, agents]);
 
   // Nœuds connectés par un lien au nœud survolé (pour mise en valeur interactive).
   const connected = useMemo(() => {
@@ -283,7 +350,33 @@ export function Graph({
   const vy = 470 + pad * 0.85;
 
   return (
-    <svg className="graph" viewBox={`${-vx} ${-vy} ${vx * 2} ${vy * 2}`} preserveAspectRatio="xMidYMid meet">
+    <>
+    <svg
+      ref={svgRef}
+      className="graph"
+      viewBox={`${-vx} ${-vy} ${vx * 2} ${vy * 2}`}
+      preserveAspectRatio="xMidYMid meet"
+      onPointerDown={(e) => {
+        drag.current = { px: e.clientX, py: e.clientY, moved: false };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d || !(e.buttons & 1)) return;
+        const dx = e.clientX - d.px;
+        const dy = e.clientY - d.py;
+        if (!d.moved && Math.hypot(dx, dy) < 4) return;
+        d.moved = true;
+        const a = toSvg(d.px, d.py);
+        const b = toSvg(e.clientX, e.clientY);
+        d.px = e.clientX;
+        d.py = e.clientY;
+        setView((v) => ({ ...v, x: v.x + b.x - a.x, y: v.y + b.y - a.y }));
+      }}
+      onPointerUp={() => requestAnimationFrame(() => (drag.current = null))}
+      onClickCapture={(e) => {
+        if (drag.current?.moved) e.stopPropagation(); // fin d'un glisser : pas de clic sur un nœud
+      }}
+    >
       <defs>
         {(["blocks", "depends_on", "related", "duplicate"] as LinkType[]).map((lt) => (
           <marker key={lt} id={`arrow-${lt}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -291,6 +384,7 @@ export function Graph({
           </marker>
         ))}
       </defs>
+      <g transform={`translate(${view.x.toFixed(1)},${view.y.toFixed(1)}) scale(${view.k.toFixed(3)})`}>
 
       <g className="web">
         {/* Toile : anneaux polygonaux reliés par des rayons. */}
@@ -318,7 +412,7 @@ export function Graph({
         return (
           <g
             key={e.id}
-            className={`edge ${e.kind} ${e.linkType ? `lt-${e.linkType}` : ""} ${e.active ? "active" : ""} ${touchHovered ? "highlighted" : ""} ${dim ? "dimmed" : ""} s-${e.status ?? ""}`}
+            className={`edge ${e.kind} ${e.linkType ? `lt-${e.linkType}` : ""} ${e.active ? "active" : ""} ${e.tier ? `tier-${e.tier}` : ""} ${e.conflict ? "conflict" : ""} ${touchHovered ? "highlighted" : ""} ${dim ? "dimmed" : ""} s-${e.status ?? ""}`}
           >
             <path d={d} markerEnd={isLink && e.linkType ? `url(#arrow-${e.linkType})` : undefined}>
               {isLink && <title>{`${e.fromId} ${e.status} ${e.toId}`}</title>}
@@ -344,20 +438,21 @@ export function Graph({
         return (
           <g
             key={n.id}
-            className={`gnode ${n.kind} ${n.status ?? ""} ${n.id === currentId ? "current" : ""} ${n.write ? "write" : ""} ${dim ? "dimmed" : ""}`}
+            className={`gnode ${n.kind} ${n.status ?? ""} ${n.id === currentId ? "current" : ""} ${n.write ? "write" : ""} ${n.conflict ? "conflict" : ""} ${dim ? "dimmed" : ""}`}
             transform={`translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`}
             onMouseEnter={() => n.ticket && setHoveredId(n.id)}
             onMouseLeave={() => n.ticket && setHoveredId((cur) => (cur === n.id ? null : cur))}
-            onClick={() => n.ticket && onOpen(n.ticket)}
+            onClick={() => (n.ticket ? onOpen(n.ticket) : n.kind === "file" && onOpenFile?.(n.title))}
           >
             <title>{n.status ? `${n.title} — ${STATUS_LABELS[n.status as keyof typeof STATUS_LABELS] ?? n.status}` : n.title}</title>
             <g className="pop">
-              {n.kind === "cycle" && <circle r="15" />}
-              {n.kind === "cycle" && <circle r="21" className="halo" />}
-              {n.kind === "pulse" && n.ticket?.type !== "bug" && <rect x="-8" y="-8" width="16" height="16" transform="rotate(45)" />}
-              {n.kind === "pulse" && n.ticket?.type === "bug" && <polygon className="bugmark" points="0,-11 10,7 -10,7" />}
+              {n.kind === "cycle" && <circle r="22" />}
+              {n.kind === "cycle" && <circle r="31" className="halo" />}
+              {n.kind === "cycle" && <circle r="12" className="inner" />}
+              {n.kind === "pulse" && n.ticket?.type !== "bug" && <rect x="-12" y="-12" width="24" height="24" transform="rotate(45)" />}
+              {n.kind === "pulse" && n.ticket?.type === "bug" && <polygon className="bugmark" points="0,-17 16,11 -16,11" />}
               {n.kind === "external" && <rect x="-7" y="-7" width="14" height="14" rx="3" className="ext-box" />}
-              {n.kind === "pulse" && n.id === currentId && <circle r="24" className="ping" />}
+              {n.kind === "pulse" && n.id === currentId && <circle r="30" className="ping" />}
               {n.kind === "file" && <rect x="-5" y="-6" width="10" height="12" rx="1.5" />}
               {n.kind === "note" && <polygon points="0,-8 7,-4 7,4 0,8 -7,4 -7,-4" />}
               {n.kind === "agent" && (
@@ -379,8 +474,8 @@ export function Graph({
               )}
               <text
                 className="glabel"
-                x={n.kind === "cycle" ? 0 : n.kind === "agent" ? (n.x >= 0 ? 26 : -26) : n.x >= 0 ? 16 : -16}
-                y={n.kind === "cycle" ? -24 : n.kind === "agent" ? 4 : 4}
+                x={n.kind === "cycle" ? 0 : n.kind === "agent" ? (n.x >= 0 ? 26 : -26) : n.x >= 0 ? 24 : -24}
+                y={n.kind === "cycle" ? -38 : n.kind === "agent" ? 4 : 4}
                 textAnchor={n.kind === "cycle" ? "middle" : n.x >= 0 ? "start" : "end"}
               >
                 {n.kind === "pulse" ? `${n.id}  ${n.label}` : n.label}
@@ -389,6 +484,21 @@ export function Graph({
           </g>
         );
       })}
+      </g>
     </svg>
+    {core && (
+      <div
+        className="graph-core"
+        style={{ transform: `translate(${view.x * (svgRef.current?.getScreenCTM()?.a ?? 1)}px,${view.y * (svgRef.current?.getScreenCTM()?.a ?? 1)}px) scale(${view.k})` }}
+      >
+        {core}
+      </div>
+    )}
+    <div className="graph-zoom">
+      <button title="Zoom +" onClick={() => setView((v) => zoomBy(v, 1.3))}><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg></button>
+      <button title="Zoom −" onClick={() => setView((v) => zoomBy(v, 1 / 1.3))}><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3 8h10" /></svg></button>
+      <button title="Recentrer" onClick={() => setView({ k: 1, x: 0, y: 0 })}><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="8" cy="8" r="2" /><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3" /></svg></button>
+    </div>
+    </>
   );
 }

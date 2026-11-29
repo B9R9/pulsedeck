@@ -7,7 +7,8 @@ import type { Project, Ticket, TicketType } from "../lib/types";
 import { childrenOf, draftFromDetection, pulsesUnder, saveProject, saveSettings, slugify } from "../lib/vault";
 import { setVoiceEnabled, voiceEnabled } from "../lib/voice";
 import { NewTicketModal, ProjectModal, SettingsModal, TicketModal, TicketsMapModal } from "./Modals";
-import { Graph } from "./Graph";
+import { Graph, fileConflicts } from "./Graph";
+import { DEMO_TICKETS, FileViewer, collectFiles, demoSession } from "./FilesView";
 import { Reactor, type ReactorState } from "./Reactor";
 import { SessionLog } from "./SessionLog";
 import { useSessions } from "./Sessions";
@@ -16,7 +17,7 @@ import { WorkflowMap } from "./WorkflowMap";
 import { Tree } from "./Tree";
 import { TerminalsView } from "./TerminalsView";
 import { GithubView } from "./GithubView";
-import { activeNodes, applyJournal, workflowFor, workflowState } from "../lib/workflow";
+import { activeNodes, applyJournal, inferActive, workflowFor, workflowState } from "../lib/workflow";
 import { TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
 
@@ -64,7 +65,10 @@ export function Hud() {
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
   const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "map" | null>(null);
   const [voice, setVoice] = useState(voiceEnabled());
-  const [stageView, setStageView] = useState<"map" | "workflow" | "terminals" | "github">("map");
+  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "github">("files");
+  const [demo, setDemo] = useState<TicketType | null>(null);
+  const [demoMenu, setDemoMenu] = useState(false);
+  const [openFile, setOpenFile] = useState<string | null>(null);
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [termSel, setTermSel] = useState<string | null>(null);
@@ -108,14 +112,17 @@ export function Hud() {
   const ids = new Set(tickets.map((t) => t.id));
   const roots = tickets.filter((t) => !t.parent || !ids.has(t.parent));
   const focused = tickets.find((t) => t.id === focus);
-  const focusRoot = focused ? roots.find((r) => r.id === focused.id) ?? roots.find((r) => pulsesUnder(tickets, r).some((x) => x.id === focused.id) || childrenOf(tickets, r.id).some((x) => x.id === focused.id)) : undefined;
-  const feature = focusRoot ?? roots.find((f) => f.status !== "done") ?? roots[roots.length - 1];
-  const pulses = feature ? pulsesUnder(tickets, feature) : [];
+  const fallbackRoot = roots.find((f) => f.status !== "done") ?? roots[roots.length - 1];
+  // Démo : arbre factice, centre = premier ticket du type choisi.
+  const gt = demo ? DEMO_TICKETS : tickets;
+  const demoCenter = demo ? DEMO_TICKETS.find((t) => t.type === demo) : undefined;
+  const feature = demoCenter ?? focused ?? fallbackRoot;
+  const pulses = feature ? pulsesUnder(gt, feature) : [];
   const done = pulses.filter((p) => p.status === "done").length;
   const currentId = run.current?.ticketId ?? run.awaiting;
   const current = tickets.find((t) => t.id === currentId) ?? null;
   const cycle = current?.parent ? tickets.find((t) => t.id === current.parent) : undefined;
-  const cycles = feature?.type === "feature" ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle") : [];
+  const cycles = feature?.type === "feature" ? childrenOf(gt, feature.id).filter((t) => t.type === "cycle") : [];
 
   const state: ReactorState = planning
     ? "planning"
@@ -143,11 +150,20 @@ export function Hud() {
     return sessions[sessions.length - 1];
   }, [sessions, run.current]);
 
+  const featureSessions = useMemo(() => {
+    const ids = new Set(feature ? [feature.id, ...childrenOf(gt, feature.id).map((t) => t.id), ...pulses.map((t) => t.id)] : []);
+    if (demo && feature) return (pulses.length ? pulses : [feature]).map((p, i) => demoSession(p.id, i));
+    return sessions.filter((x) => ids.has(x.meta.ticketId));
+  }, [sessions, gt, feature, pulses, demo]);
+  const conflicts = useMemo(() => fileConflicts(featureSessions), [featureSessions]);
+  const openEntry = useMemo(() => collectFiles(featureSessions).find((f) => f.path === openFile), [featureSessions, openFile]);
+
   const sessionTicket = session ? tickets.find((t) => t.id === session.meta.ticketId) : undefined;
   const wfHint = workflowFor(project, sessionTicket);
   const wfBase = useMemo(() => workflowState(session, wfHint), [session, wfHint]);
   const notebook = useNotebook(project, session, wfBase);
-  const wf = useMemo(() => applyJournal(wfBase, notebook.entries.flatMap((e) => (e.cells ? [e.cells] : []))), [wfBase, notebook.entries]);
+  const live = !!(run.current || session?.running);
+  const wf = useMemo(() => inferActive(applyJournal(wfBase, notebook.entries.flatMap((e) => (e.cells ? [e.cells] : []))), live), [wfBase, notebook.entries, live]);
   const [panel, setPanel] = useState<"flux" | "carnet">("flux");
   const lastNote = useMemo(() => {
     const m = new Map<string, string>();
@@ -324,12 +340,12 @@ export function Hud() {
           <div className="stage-switch" role="tablist" aria-label="Vue de la toile">
             <button
               role="tab"
-              aria-selected={stageView === "map"}
-              className={stageView === "map" ? "on" : ""}
-              onClick={() => setStageView("map")}
-              title="Carte du cycle et des pulses"
+              aria-selected={stageView === "files"}
+              className={stageView === "files" ? "on" : ""}
+              onClick={() => setStageView("files")}
+              title="Arbre du ticket au centre, fichiers touchés, diff et fichier complet"
             >
-              Carte
+              Fichiers
             </button>
             <button
               role="tab"
@@ -360,19 +376,46 @@ export function Hud() {
             </button>
           </div>
 
-          {stageView === "map" ? (
+          {stageView === "files" && feature && (
+            <div className="files-demo-wrap">
+              <button className={`wf-demo-btn files-demo ${demo ? "on" : ""}`} onClick={() => { if (demo) { setDemo(null); setOpenFile(null); } else setDemoMenu(!demoMenu); }}>
+                {demo ? "■ Quitter démo" : "▶ Démo"}
+              </button>
+              {demoMenu && !demo && (
+                <div className="demo-menu">
+                  {(["feature", "cycle", "pulse"] as TicketType[]).map((k) => (
+                    <button key={k} className="wf-demo-btn" onClick={() => { setDemo(k); setDemoMenu(false); setOpenFile(null); }}>
+                      {TYPE_LABELS[k]}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {stageView === "files" && conflicts.length > 0 && (
+            <div className="conflict-alert" role="alert">
+              <div className="ca-head">⚠ CONFLIT · même fichier modifié par plusieurs pulses</div>
+              {conflicts.map((c) => (
+                <div key={c.path} className="ca-row" title={c.path}>
+                  <b>{c.path.split("/").pop()}</b>
+                  <span>{c.tickets.join(" · ")}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {stageView === "files" ? (
             <>
               {feature && (
                 <Graph
                   feature={feature}
-                  tickets={tickets}
-                  session={session && tickets.some((t) => t.id === session.meta.ticketId) ? session : undefined}
+                  tickets={gt}
+                  sessions={featureSessions}
                   currentId={currentId ?? null}
                   agents={session?.running ? agents : []}
-                  onOpen={setEditing}
-                />
-              )}
-              <div className={`core-slot ${feature ? "" : "alone"}`} onClick={() => feature && setEditing(feature)}>
+                  onOpen={(t) => !demo && setEditing(t)}
+                  onOpenFile={setOpenFile}
+                  core={
+              <div className={`core-slot ${""}`} onClick={() => feature && !demo && setEditing(feature)}>
                 <Reactor
                   state={state}
                   progress={pulses.length ? done / pulses.length : 0}
@@ -380,14 +423,35 @@ export function Hud() {
                   sub={state === "planning" ? "planification" : pulses.length ? "pulses" : undefined}
                 />
               </div>
+                  }
+                />
+              )}
+              {!feature && (
+              <div className={`core-slot ${feature ? "" : "alone"}`} onClick={() => feature && !demo && setEditing(feature)}>
+                <Reactor
+                  state={state}
+                  progress={pulses.length ? done / pulses.length : 0}
+                  label={state === "planning" ? "…" : pulses.length ? `${done}/${pulses.length}` : "◇"}
+                  sub={state === "planning" ? "planification" : pulses.length ? "pulses" : undefined}
+                />
+              </div>
+              )}
               {feature && (
                 <div className="legend">
-                  <span><i className="lg pulse" /> pulse</span>
-                  <span><i className="lg cycle" /> étape</span>
+                  <span><i className="lg flow tier-cycle" /> feature → cycle</span>
+                  <span><i className="lg flow tier-pulse" /> cycle → pulse</span>
+                  <span><i className="lg flow tier-file" /> pulse → fichier</span>
+                  <span><i className="lg flow tier-active" /> agent au travail</span>
+                  <span><i className="lg flow tier-conflict" /> conflit</span>
                   <span><i className="lg file" /> fichier lu</span>
-                  <span><i className="lg file write" /> fichier modifié</span>
+                  <span><i className="lg file write" /> fichier modifié (clic = diff)</span>
                   <span><i className="lg note" /> note du cerveau</span>
                   <span><i className="lg link" /> lien entre tickets</span>
+                </div>
+              )}
+              {openEntry && (
+                <div className="file-drawer">
+                  <FileViewer file={openEntry} onClose={() => setOpenFile(null)} />
                 </div>
               )}
             </>

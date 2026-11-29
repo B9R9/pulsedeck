@@ -394,7 +394,7 @@ const JOURNAL_KEYS: Record<string, string> = {
   neon_reviewer: "reviewer", code_auditor: "auditor", hydrogen_doc_sync: "doc-sync", metrics: "metriques",
   validation_finale: "hitl",
 };
-const JOURNAL_STATUS: Record<string, NodeStatus> = { "✅": "done", "❌": "failed", "⏭": "skipped", "⛔": "failed" };
+const JOURNAL_STATUS: Record<string, NodeStatus> = { "▶": "running", "✅": "done", "❌": "failed", "⏭": "skipped", "⛔": "failed" };
 
 /**
  * Le carnet fait foi : le dernier résultat journalisé d'une étape fixe l'état de son nœud (et le nombre d'essais),
@@ -415,7 +415,10 @@ export function applyJournal(wf: WorkflowState | null, rows: string[][]): Workfl
     const node = byKey.get(JOURNAL_KEYS[id] ?? normalize(id.replace(/_/g, "-")));
     if (!node) continue;
     node.status = JOURNAL_STATUS[c[2].split(" ")[0]] ?? node.status;
-    node.attempts = timed.filter((r) => r.length === 4 && r[1] === c[1]).length;
+    // Un START précède chaque essai ; sans START (anciens carnets) on compte les résultats.
+    const mine = timed.filter((r) => r.length === 4 && r[1] === c[1]);
+    const starts = mine.filter((r) => r[2].startsWith("▶")).length;
+    node.attempts = starts || mine.length;
     node.seenAt = Math.max(node.seenAt, ++seen);
   }
   const hitl = byKey.get("hitl");
@@ -426,4 +429,19 @@ export function applyJournal(wf: WorkflowState | null, rows: string[][]): Workfl
     else if (last) hitl.status = "waiting";
   }
   return { ...wf, steps, extras };
+}
+
+/**
+ * Le carnet n'écrit qu'à la fin d'une étape : tant qu'une session tourne et qu'aucun nœud n'est « en cours »,
+ * l'étape qui suit la dernière terminée est celle qui travaille (les agents d'une étape parallèle s'allument ensemble).
+ */
+export function inferActive(wf: WorkflowState | null, live: boolean): WorkflowState | null {
+  if (!wf || !live) return wf;
+  const all = [...wf.steps.flat(), ...wf.extras];
+  if (all.some((n) => n.status === "running" || n.status === "waiting")) return wf;
+  const lastDone = wf.steps.reduce((m, st, i) => (st.some((n) => n.status === "done" || n.status === "failed") ? i : m), -1);
+  const i = wf.steps.findIndex((st, k) => k > lastDone && st.some((n) => n.status === "pending" && n.kind !== "human"));
+  if (i < 0) return wf;
+  const steps = wf.steps.map((st, k) => (k === i ? st.map((n) => (n.status === "pending" && !n.optional ? { ...n, status: "running" as const, attempts: Math.max(n.attempts, 1) } : n)) : st));
+  return { ...wf, steps };
 }
