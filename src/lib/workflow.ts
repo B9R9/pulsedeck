@@ -394,7 +394,7 @@ const JOURNAL_KEYS: Record<string, string> = {
   neon_reviewer: "reviewer", code_auditor: "auditor", hydrogen_doc_sync: "doc-sync", metrics: "metriques",
   validation_finale: "hitl",
 };
-const JOURNAL_STATUS: Record<string, NodeStatus> = { "✅": "done", "❌": "failed", "⏭": "skipped", "⛔": "failed" };
+const JOURNAL_STATUS: Record<string, NodeStatus> = { "▶": "running", "✅": "done", "❌": "failed", "⏭": "skipped", "⛔": "failed" };
 
 /**
  * Le carnet fait foi : le dernier résultat journalisé d'une étape fixe l'état de son nœud (et le nombre d'essais),
@@ -415,7 +415,10 @@ export function applyJournal(wf: WorkflowState | null, rows: string[][]): Workfl
     const node = byKey.get(JOURNAL_KEYS[id] ?? normalize(id.replace(/_/g, "-")));
     if (!node) continue;
     node.status = JOURNAL_STATUS[c[2].split(" ")[0]] ?? node.status;
-    node.attempts = timed.filter((r) => r.length === 4 && r[1] === c[1]).length;
+    // Un START précède chaque essai ; sans START (anciens carnets) on compte les résultats.
+    const mine = timed.filter((r) => r.length === 4 && r[1] === c[1]);
+    const starts = mine.filter((r) => r[2].startsWith("▶")).length;
+    node.attempts = starts || mine.length;
     node.seenAt = Math.max(node.seenAt, ++seen);
   }
   const hitl = byKey.get("hitl");
