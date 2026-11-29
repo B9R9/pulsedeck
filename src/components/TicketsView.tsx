@@ -7,7 +7,7 @@ import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/type
 import { useNotebook } from "../lib/notebook";
 import { childrenOf, pulsesUnder, saveTicket } from "../lib/vault";
 import { generateSessionPrompt, getPromptOverride, setPromptOverride } from "../lib/prompt";
-import { WORKFLOW_LABELS, workflowFor } from "../lib/workflow";
+import { WORKFLOW_LABELS, WORKFLOWS_NOT_FOR_PULSE, workflowFor } from "../lib/workflow";
 import { CarnetView } from "./CarnetView";
 import { SessionLog } from "./SessionLog";
 
@@ -37,7 +37,7 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
       <div className="tv-h"><span>Prompt injecté{custom ? " · modifié" : ""}</span><span>{wf ?? "aucun workflow"}</span></div>
       <select value={ticket.workflow ?? ""} onChange={(e) => setWorkflow(e.target.value)} style={{ width: "100%", marginBottom: 8 }}>
         <option value="">Automatique ({wf ?? "aucun"})</option>
-        {Object.entries(WORKFLOW_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        {Object.entries(WORKFLOW_LABELS).filter(([k]) => !(ticket.type === "pulse" && WORKFLOWS_NOT_FOR_PULSE.includes(k))).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
       {ticket.type === "cycle" && wf === "wf-pulse" && (
         <div className="tv-chip" style={{ display: "block", marginBottom: 8, whiteSpace: "normal" }}>
