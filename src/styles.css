@@ -1139,3 +1139,5 @@ label.check input { width: auto; margin-top: 2px; }
 .tv-chip span:not(.dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-chip i { margin-left: auto; font-style: normal; font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; flex: none; }
 .tv-chip.cycle span:not(.dot) { color: var(--accent); }
+.tv-chip.on { background: rgb(var(--accent-rgb) / 0.08); border-left-color: var(--accent); }
+.tv-flux { max-height: 360px; display: flex; flex-direction: column; margin-top: 8px; }

@@ -474,7 +474,7 @@ export function Hud() {
           ) : stageView === "terminals" ? (
             <TerminalsView sessions={sessions} tickets={tickets} selected={termSel} engine={s.settings.engine} onSelect={setTermSel} onOpen={s.openBlankTerminal} />
           ) : stageView === "tickets" ? (
-            <TicketsView ticket={tickets.find((t) => t.id === ticketSel) ?? null} tickets={tickets} onSelect={setTicketSel} onEdit={setEditing} />
+            <TicketsView ticket={tickets.find((t) => t.id === ticketSel) ?? null} tickets={tickets} sessions={sessions} project={project} onSelect={setTicketSel} onEdit={setEditing} />
           ) : stageView === "github" ? (
             <GithubView repo={project?.repo ?? ""} />
           ) : (

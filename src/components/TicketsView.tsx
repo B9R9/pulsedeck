@@ -1,9 +1,24 @@
-import type { LinkType, Ticket } from "../lib/types";
+import { useMemo, useState } from "react";
+import type { LinkType, Project, SessionRecord, Ticket } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
-import { childrenOf } from "../lib/vault";
+import { useNotebook } from "../lib/notebook";
+import { childrenOf, pulsesUnder } from "../lib/vault";
+import { CarnetView } from "./CarnetView";
+import { SessionLog } from "./SessionLog";
 
 /** Onglet Tickets : fiche du ticket choisi + parents, enfants, même parent et liens (cliquables). */
-export function TicketsView({ ticket, tickets, onSelect, onEdit }: { ticket: Ticket | null; tickets: Ticket[]; onSelect: (id: string) => void; onEdit: (t: Ticket) => void }) {
+export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEdit }: { ticket: Ticket | null; tickets: Ticket[]; sessions: SessionRecord[]; project: Project | null; onSelect: (id: string) => void; onEdit: (t: Ticket) => void }) {
+  // Sessions du ticket (et, pour un cycle ou une feature, de ses pulses), la plus récente d'abord.
+  const mine = useMemo(() => {
+    if (!ticket) return [];
+    const ids = new Set([ticket.id, ...pulsesUnder(tickets, ticket).map((t) => t.id)]);
+    return sessions.filter((x) => ids.has(x.meta.ticketId)).sort((a, b) => b.meta.startedAt - a.meta.startedAt);
+  }, [sessions, tickets, ticket]);
+  const [pick, setPick] = useState<string | null>(null);
+  const [flux, setFlux] = useState(false);
+  const cur = mine.find((x) => x.meta.sessionId === pick) ?? mine[0];
+  const notebook = useNotebook(project, cur, null);
+
   if (!ticket) return <div className="faint tv-empty">Choisis un ticket dans la colonne de gauche.</div>;
 
   const byId = new Map(tickets.map((t) => [t.id, t]));
@@ -47,6 +62,25 @@ export function TicketsView({ ticket, tickets, onSelect, onEdit }: { ticket: Tic
         </div>
       </div>
       {ticket.body.trim() && <pre className="tv-body">{ticket.body.trim()}</pre>}
+      <div className="tv-sec">
+        <div className="tv-h"><span>Sessions</span><span>{mine.length || ""}</span></div>
+        {mine.length ? mine.map((x) => (
+          <button key={x.meta.sessionId} className={`tv-chip ${x === cur ? "on" : ""}`} onClick={() => setPick(x.meta.sessionId)} title={x.meta.sessionId}>
+            <span className={`dot ${x.running ? "running" : x.exitCode ? "failed" : "done"}`} />
+            <b>{x.meta.ticketId}</b>
+            <span>{x.meta.title}</span>
+            <i>{x.running ? "en cours" : `code ${x.exitCode ?? "—"}`} · {new Date(x.meta.startedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · {x.meta.sessionId.slice(0, 8)}</i>
+          </button>
+        )) : <div className="tv-none">Aucune session lancée sur ce ticket</div>}
+      </div>
+      {cur && (
+        <div className="tv-sec">
+          <div className="tv-h"><span>Carnet de suivi</span><span>{notebook.entries.length || ""}</span></div>
+          {notebook.entries.length ? <CarnetView entries={notebook.entries} /> : <div className="tv-none">Carnet vide ou introuvable pour cette session</div>}
+          <button className="tv-chip" onClick={() => setFlux(!flux)}>{flux ? "Masquer le flux" : "Voir le flux en détail"}</button>
+          {flux && <div className="tv-flux"><SessionLog lines={cur.lines} /></div>}
+        </div>
+      )}
       <div className="tv-grid">
         {section("Parents", parents.map((t) => chip(t)), "Aucun parent : ticket posé seul")}
         {section("Enfants", kids.map((t) => chip(t)), "Aucun enfant")}
