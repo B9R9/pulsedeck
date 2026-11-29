@@ -1,2 +1,2 @@
 id,type,parent,title,description,status,order,links,cause,workflow,created,updated
-PUL-1,bug,,Affichager pills,"Dans la colone de gauche, les pills. +feat, +cycles+ fix et +pulse sont trop serre est se marche dessu ",failed,1,,known,wf-pulse,2026-11-27,2026-11-27T18:03:29.772Z
+bug-1,bug,,Affichager pills,"Dans la colone de gauche, les pills. +feat, +cycles+ fix et +pulse sont trop serre est se marche dessu ",failed,1,,known,wf-pulse,2026-11-27,2026-11-27T18:03:29.772Z

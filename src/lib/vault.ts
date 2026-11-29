@@ -214,6 +214,12 @@ async function loadTicketsMd(slug: string): Promise<Ticket[]> {
 }
 
 const idNum = (id: string) => Number(id.split("-").pop()) || 0;
+/** Code d'id par type : feat-1, cycl-1, puls-1, bug-1 (numérotation propre à chaque type). */
+const ID_CODE: Record<TicketType, string> = { feature: "feat", cycle: "cycl", pulse: "puls", bug: "bug" };
+const nextId = (type: TicketType, ids: string[]) => {
+  const code = ID_CODE[type];
+  return `${code}-${ids.reduce((m, id) => (id.startsWith(`${code}-`) ? Math.max(m, idNum(id)) : m), 0) + 1}`;
+};
 
 async function saveTicketMd(t: Ticket): Promise<void> {
   const data: Record<string, unknown> = {
@@ -243,8 +249,7 @@ export function newTicket(
   type: TicketType,
   fields: { title: string; body?: string; parent?: string | null },
 ): Ticket {
-  const max = all.reduce((m, t) => Math.max(m, idNum(t.id)), 0);
-  const id = `${project.prefix}-${max + 1}`;
+  const id = nextId(type, all.map((t) => t.id));
   const siblings = all.filter((t) => sameKind(t.type, type) && (t.parent ?? null) === (fields.parent ?? null));
   return {
     id,
@@ -506,12 +511,12 @@ export async function loadTickets(slug: string): Promise<Ticket[]> {
       f.rows = tickets.map((t) => ({ ...ticketToRow(t), updated: now }));
       await writeCsv(path, f);
     } else {
-      const maxNum = f.rows.reduce((m, r) => Math.max(m, idNum(r.id ?? "")), 0);
-      let next = maxNum;
+      const ids = f.rows.map((r) => r.id ?? "");
       let fixed = false;
       tickets = f.rows.map((r) => {
         if (!r.id?.trim()) {
-          r.id = `${p.prefix}-${++next}`;
+          r.id = nextId((r.type as TicketType) || "pulse", ids);
+          ids.push(r.id);
           fixed = true;
         }
         return rowToTicket(p, r, r.id.trim());
