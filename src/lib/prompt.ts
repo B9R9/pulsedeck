@@ -60,7 +60,7 @@ export async function generateSessionPrompt(project: Project, all: Ticket[], tic
 
   const wf = workflowFor(project, ticket);
   const children = all.filter((t) => t.parent === ticket.id).sort((x, y) => x.order - y.order);
-  p += section(wf ? "Consignes PulseDeck" : "Consignes", consignes(ticket, wf, children).join("\n"));
+  p += section(wf ? "Consignes PulseDeck" : "Consignes", consignes(ticket, wf, children, project.maxParallel).join("\n"));
   // Le prompt commence par la commande du workflow pour que Claude Code la déclenche.
   return wf ? `/${wf} ${p}` : p;
 }

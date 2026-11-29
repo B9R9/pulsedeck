@@ -3,7 +3,7 @@ import { STATUS_LABELS } from "./types";
 import { MAX_PARALLEL_PULSES } from "./workflow";
 
 /** Lignes du bloc de consignes injecté selon le type du ticket et son workflow. children = enfants directs triés. */
-export function consignes(ticket: Ticket, wf: string | null, children: Ticket[]): string[] {
+export function consignes(ticket: Ticket, wf: string | null, children: Ticket[], max = MAX_PARALLEL_PULSES): string[] {
   const out: string[] = [];
   if (ticket.type === "feature") {
     out.push(
@@ -21,7 +21,7 @@ export function consignes(ticket: Ticket, wf: string | null, children: Ticket[])
       out.push(
         wf === "wf-pulse"
           ? "Exécute les pulses non terminées une par une, sans parallélisme."
-          : `Exécute les pulses non terminées, ${MAX_PARALLEL_PULSES} pulses maximum en parallèle à la fois.`,
+          : `Exécute les pulses non terminées, ${max} pulse${max > 1 ? "s" : ""} maximum en parallèle à la fois (limite stricte du projet : coupe les vagues plus grandes).`,
       );
     }
     out.push("Respecte les « Points critiques » de la description du cycle.");

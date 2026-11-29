@@ -16,7 +16,7 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
   const [text, setText] = useState("");
   const [custom, setCustom] = useState(false);
   const wf = workflowFor(project, ticket);
-  const notice = workflowNotice(ticket, wf, childrenOf(tickets, ticket.id).length);
+  const notice = workflowNotice(ticket, wf, childrenOf(tickets, ticket.id).length, project.maxParallel);
   useEffect(() => {
     let off = false;
     const o = getPromptOverride(ticket);

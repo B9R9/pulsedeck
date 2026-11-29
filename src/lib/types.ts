@@ -48,6 +48,8 @@ export interface Project {
   permissionMode: PermissionMode;
   /** Workflow Claude Code utilisé pour chaque pulse (ex. « wf-pulse »), ou « none ». */
   workflow: string;
+  /** Pulses lancées en parallèle par wf-cycle (défaut 2). */
+  maxParallel?: number;
   /** Carnet de suivi rempli par les agents (chemin absolu ou relatif au dossier du code). Vide = détection automatique. */
   notebook: string;
   /** Fichier CSV de synchronisation des tickets (chemin absolu ou relatif au dossier du code). Vide = détection automatique. */

@@ -234,6 +234,10 @@ export function ProjectModal({
               ))}
             </select>
           </label>
+          <label>
+            Pulses en parallèle (wf-cycle)
+            <input type="number" min={1} max={8} value={p.maxParallel ?? 2} onChange={(e) => set({ maxParallel: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} />
+          </label>
         </>
       )}
 

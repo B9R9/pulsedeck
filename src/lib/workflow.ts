@@ -140,14 +140,14 @@ export const workflowAllowed = (type: string, wf: string): boolean => !WORKFLOWS
 export const MAX_PARALLEL_PULSES = 2;
 
 /** Message affiché sous le sélecteur : block = lancement impossible, warn = recommandation. children = pulses du ticket. */
-export function workflowNotice(ticket: { type: string }, wf: string | null, children: number): { level: "block" | "warn"; text: string } | null {
+export function workflowNotice(ticket: { type: string }, wf: string | null, children: number, max = MAX_PARALLEL_PULSES):{ level: "block" | "warn"; text: string } | null {
   if (ticket.type !== "cycle") return null;
   if (wf === "wf-pulse")
     return children
       ? { level: "warn", text: "wf-pulse sur un cycle : lance toutes les pulses une par une, ou une pulse précise via son propre ticket. Pour paralléliser, choisis wf-cycle." }
       : { level: "block", text: "Aucune pulse : wf-pulse ne peut pas se lancer. Crée d'abord les pulses, via ce ticket (wf-cycle découpe) ou à la main." };
   if (wf === "wf-cycle" && children)
-    return { level: "warn", text: `wf-cycle lance les pulses indépendantes en parallèle. Nous recommandons ${MAX_PARALLEL_PULSES} pulses à la fois : le prompt le demande à l'agent.` };
+    return { level: "warn", text: `wf-cycle lance les pulses indépendantes en parallèle. Limite du projet : ${max} pulse${max > 1 ? "s" : ""} à la fois (réglable dans le projet), demandée à l'agent dans le prompt.` };
   return null;
 }
 
