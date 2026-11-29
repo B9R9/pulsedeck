@@ -1,6 +1,7 @@
 import type { Project, Ticket } from "./types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS } from "./types";
 import { linkedBrainNotes, projectCwd } from "./vault";
+import { consignes } from "./consignes";
 import { workflowFor } from "./workflow";
 
 const section = (title: string, body: string) => (body.trim() ? `## ${title}\n\n${body.trim()}\n\n` : "");
@@ -58,26 +59,8 @@ export async function generateSessionPrompt(project: Project, all: Ticket[], tic
   for (const n of notes) p += section(`Note du cerveau : ${n.name}`, n.content);
 
   const wf = workflowFor(project, ticket);
-  if (wf) {
-    p += section(
-      "Consignes PulseDeck",
-      [
-        `Exécute ce ticket avec le workflow /${wf}, en suivant ses étapes.`,
-        ...(wf === "wf-debug" ? ["Cause inconnue : diagnostique sans rien modifier, et termine par la cause racine et le correctif proposé."] : []),
-        "La validation humaine finale (HITL) se fait dans PulseDeck après la session : termine par ton rapport HITL, sans attendre de réponse.",
-        "Ne commit pas et ne push pas.",
-      ].join("\n"),
-    );
-    // Le prompt commence par la commande du workflow pour que Claude Code la déclenche.
-    return `/${wf} ${p}`;
-  }
-  p += section(
-    "Consignes",
-    [
-      "Réalise uniquement cette tâche, sans déborder sur les suivantes du plan.",
-      "Appuie-toi sur le code existant du dépôt et ses conventions.",
-      "Termine par un résumé court : ce qui a été fait, fichiers modifiés, points à vérifier, ce qui reste.",
-    ].join("\n"),
-  );
-  return p;
+  const children = all.filter((t) => t.parent === ticket.id).sort((x, y) => x.order - y.order);
+  p += section(wf ? "Consignes PulseDeck" : "Consignes", consignes(ticket, wf, children).join("\n"));
+  // Le prompt commence par la commande du workflow pour que Claude Code la déclenche.
+  return wf ? `/${wf} ${p}` : p;
 }
