@@ -8,7 +8,7 @@ import { analyzeTickets, exportTicketMapHtml } from "../lib/ticketMap";
 import { TicketsMapCanvas } from "./TicketsMapCanvas";
 import type { LinkType, PermissionMode, Project, RunMode, Status, Ticket, TicketType } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
-import { WORKFLOW_LABELS } from "../lib/workflow";
+import { WORKFLOW_LABELS, workflowAllowed } from "../lib/workflow";
 import { addLink, deleteTicket, newTicket, draftFromDetection, saveProject, saveSettings, saveTicket, slugify } from "../lib/vault";
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -356,9 +356,9 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
             </label>
             <label>
               Workflow
-              <select value={t.workflow ?? ""} onChange={(e) => set({ workflow: e.target.value || undefined })}>
-                <option value="">Automatique (projet{t.type === "bug" ? " / bug" : ""})</option>
-                {Object.entries(WORKFLOW_LABELS).map(([k, v]) => (
+              <select value={t.workflow && workflowAllowed(t.type, t.workflow) ? t.workflow : ""} onChange={(e) => set({ workflow: e.target.value || undefined })}>
+                <option value="">Automatique (selon le type)</option>
+                {Object.entries(WORKFLOW_LABELS).filter(([k]) => workflowAllowed(t.type, k)).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
                   </option>

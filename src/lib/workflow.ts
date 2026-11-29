@@ -126,11 +126,14 @@ export const WORKFLOWS: Record<string, string[][]> = {
 const WORKFLOW_BY_TYPE: Record<string, string> = { feature: "wf-feat", cycle: "wf-cycle", pulse: "wf-pulse" };
 
 /** Une pulse ne peut pas lancer wf-cycle ni wf-feat (ils découpent et parallélisent des enfants) : l'override est ignoré. */
-export const WORKFLOWS_NOT_FOR_PULSE = ["wf-cycle", "wf-feat"];
+const WORKFLOWS_NOT_FOR_PULSE = ["wf-cycle", "wf-feat"];
+
+/** Ce workflow est-il permis pour ce type de ticket ? (sert au sélecteur et à workflowFor) */
+export const workflowAllowed = (type: string, wf: string): boolean => !(type === "pulse" && WORKFLOWS_NOT_FOR_PULSE.includes(wf));
 
 /** Workflow d'un ticket : override, puis bug (/wf-fix cause connue, /wf-debug inconnue), puis son type (feature, cycle, pulse), puis le workflow du projet. */
 export function workflowFor(project: { workflow: string } | null, ticket: { type: string; cause?: string; workflow?: string } | undefined): string | null {
-  if (ticket?.workflow && !(ticket.type === "pulse" && WORKFLOWS_NOT_FOR_PULSE.includes(ticket.workflow))) return ticket.workflow === "none" ? null : ticket.workflow;
+  if (ticket?.workflow && workflowAllowed(ticket.type, ticket.workflow)) return ticket.workflow === "none" ? null : ticket.workflow;
   if (ticket?.type === "bug") return ticket.cause === "unknown" ? "wf-debug" : "wf-fix";
   if (ticket && WORKFLOW_BY_TYPE[ticket.type]) return WORKFLOW_BY_TYPE[ticket.type];
   return project && project.workflow !== "none" ? project.workflow : null;
