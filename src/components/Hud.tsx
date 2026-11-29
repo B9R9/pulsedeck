@@ -415,10 +415,21 @@ export function Hud() {
                   sessions={featureSessions}
                   currentId={currentId ?? null}
                   agents={session?.running ? agents : []}
-                  onOpen={(t) => !demo && setEditing(t)}
+                  onOpen={(t) => {
+                    if (demo) return;
+                    setTicketSel(t.id);
+                    setStageView("tickets");
+                  }}
                   onOpenFile={setOpenFile}
                   core={
-              <div className={`core-slot ${""}`} onClick={() => feature && !demo && setEditing(feature)}>
+              <div
+                className={`core-slot ${""}`}
+                onClick={() => {
+                  if (!feature || demo) return;
+                  setTicketSel(feature.id);
+                  setStageView("tickets");
+                }}
+              >
                 <Reactor
                   state={state}
                   progress={pulses.length ? done / pulses.length : 0}
