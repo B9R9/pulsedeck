@@ -1,2 +1,53 @@
 id,type,parent,title,description,status,order,links,cause,workflow,created,updated
-PUL-1,bug,,Affichager pills,"Dans la colone de gauche, les pills. +feat, +cycles+ fix et +pulse sont trop serre est se marche dessu ",failed,1,,known,wf-pulse,2026-11-27,2026-11-27T18:03:29.772Z
+bug-1,bug,,Affichager pills,"Dans la colone de gauche, les pills. +feat, +cycles+ fix et +pulse sont trop serre est se marche dessu ",review,1,,known,wf-pulse,2026-11-27,2026-11-28T18:54:12.413Z
+feat-1,feature,,Feature: onglet Release / Hotfix,"Feature: onglet Release / Hotfix
+
+Pourquoi
+Les workflows wf-release et wf-hotfix agissent sur la production. Ils ne conviennent pas à un ticket feature, cycle, pulse ou bug: ils sont donc interdits dans le sélecteur de workflow des tickets. Ils ont besoin d'un endroit à eux, qui montre où en est une mise en production et qui impose les validations humaines.
+
+Ce que ça apporte
+Un onglet dédié où l'utilisateur prépare, suit et lance une release ou un hotfix, avec une vue claire de l'état et un historique.
+
+Contenu de l'onglet
+1. Liste des releases et hotfix du projet, chacun avec un type (release ou hotfix), une version cible, un statut (préparé, en cours, en attente de validation, en production, annulé, retour arrière) et des dates.
+2. Tickets embarqués: l'utilisateur ajoute à une release les tickets (features, cycles, pulses, bugs) terminés qu'elle contient. Un hotfix porte un seul bug, ou une description libre.
+3. Timeline d'une release ou d'un hotfix, étape par étape.
+   - Release: préparation (release-readiness), vérification complète, changelog, checklist, montée de version, puis deux validations humaines, vérification en production (smoke-prod).
+   - Hotfix: triage, test qui reproduit le bug, correctif, vérifications, revue, deux validations humaines, vérification en production, validation finale.
+   - Chaque étape montre son état (en attente, en cours, réussie, échec, validation attendue), comme la carte des workflows de la vue session.
+4. Validations humaines (CONFIRM 1/2/3) comme boutons dans l'onglet. Rien ne part en production sans clic de l'utilisateur.
+5. Lancement: un bouton lance la session /wf-release ou /wf-hotfix avec un prompt généré (version, tickets embarqués, changelog). Il appelle aussi un script de mise en production défini par projet.
+
+Script de mise en production
+- Un champ par projet dans le formulaire projet: commande de déploiement (et, si possible, de retour arrière).
+- L'app ne l'exécute qu'après les validations humaines. Elle affiche la sortie en direct et enregistre le résultat dans la timeline.
+- Si smoke-prod échoue, l'onglet propose le retour arrière et le marque dans l'historique.
+
+Hors périmètre (première version)
+- Plusieurs environnements (staging, production) et déploiements progressifs.
+- Déclenchement automatique, sans clic humain.
+- Notes de release publiées sur GitHub ou envoyées à l'équipe.
+
+À décider avant de coder
+- Où stocker les releases: nouveau fichier CSV, ou tickets d'un type release dans le CSV existant.
+- Le script de mise en production: sa forme, les secrets, le retour arrière.
+- Les droits: qui peut valider (un seul utilisateur aujourd'hui).
+- Comment les skills wf-release et wf-hotfix reçoivent la version et la liste des tickets.
+- Les workflows doivent rester interdits dans les tickets: seul cet onglet les lance.
+
+Critères d'acceptation
+- Une release peut être créée avec une version et des tickets, puis suivie étape par étape.
+- Aucune commande de production ne s'exécute sans les validations humaines.
+- Un échec de vérification en production est visible et propose le retour arrière.
+- Les sessions release et hotfix sont lancées uniquement depuis l'onglet.",todo,1,,,,2026-11-29,2026-11-29T10:16:15.165Z
+feat-2,feature,,"Prompt personnlaiser, luser peut personnlaiser tous els poronts qui sont injecte","Prompt personnlaiser, luser peut personnlaiser tous els poronts qui sont injecter",todo,2,,,,2026-11-29,2026-11-29T10:17:01.192Z
+feat-3,feature,,Agents manquants : split spécialisé et agents par type de ticket,"Créer les agents manquants pour compléter le système d'actions et d'analyse IA dans PulseDeck :
+1. Un agent spécialisé dans l'analyse du travail et la découpe (cycles, pulses, contrats partagés, dépendances) utilisé par ✨ Découper.
+2. Les panneaux d'agents spécialisés pour les types cycle, pulse et bug (dans la continuité de FeatureAgentsPanel).",todo,3,,,,2026-11-29,2026-11-29T20:18:00.000Z
+cycl-1,cycle,feat-3,Agent spécialisé de découpe (Split),"Créer et brancher un agent dédié à l'analyse du dépôt et au découpage structuré des features et cycles (contrats partagés, dépendances, critères d'acceptation).",todo,1,,,,2026-11-29,2026-11-29T20:18:00.000Z
+cycl-2,cycle,feat-3,"Agents d'analyse pour Cycle, Pulse et Bug","Étendre l'approche FeatureAgentsPanel aux autres types de tickets (cycle, pulse, bug) pour remplacer/compléter le PromptEditor par des actions ciblées.",todo,2,"{""depends_on"":[""cycl-1""]}",,,2026-11-29,2026-11-29T20:18:00.000Z
+puls-1,pulse,cycl-1,Définir l'agent work-splitter,"Créer la définition de l'agent spécialisé en analyse et découpe (exploration lecture seule, identification des contrats partagés, dépendances entre cycles/pulses, calibration 1-2h, sortie JSON stricte).",todo,1,,,,2026-11-29,2026-11-29T20:18:00.000Z
+puls-2,pulse,cycl-1,Brancher ai.ts sur l'agent de découpe,Mettre à jour proposeCycles et proposePulses dans src/lib/ai.ts (et ai_ask si besoin d'un --agent / system prompt) pour utiliser l'agent work-splitter et créer les liens depends_on entre cycles/pulses.,todo,2,"{""depends_on"":[""puls-1""]}",,,2026-11-29,2026-11-29T20:18:00.000Z
+puls-3,pulse,cycl-2,Agents et panneau d'actions pour Cycle,"Ajouter les agents d'analyse pour les cycles (découpe en pulses, cohérence des contrats inter-pulses, parallélisme maxParallel, points critiques) et les intégrer dans TicketsView.",todo,1,,,,2026-11-29,2026-11-29T20:18:00.000Z
+puls-4,pulse,cycl-2,Agents et panneau d'actions pour Pulse,"Ajouter les agents d'analyse pour les pulses (vérification de scope, fichiers cibles, critères d'acceptation, plan de tests) tout en gardant l'accès au prompt d'exécution.",todo,2,,,,2026-11-29,2026-11-29T20:18:00.000Z
+puls-5,pulse,cycl-2,Agents et panneau d'actions pour Bug,"Ajouter les agents d'analyse pour les bugs (reproduction, recherche de callers, hypothèses cause racine, correctif minimal) adaptés au mode cause connue/inconnue.",todo,3,,,,2026-11-29,2026-11-29T20:18:00.000Z
