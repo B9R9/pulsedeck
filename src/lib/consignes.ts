@@ -1,5 +1,6 @@
 import type { Ticket } from "./types";
 import { STATUS_LABELS } from "./types";
+import { MAX_PARALLEL_PULSES } from "./workflow";
 
 /** Lignes du bloc de consignes injecté selon le type du ticket et son workflow. children = enfants directs triés. */
 export function consignes(ticket: Ticket, wf: string | null, children: Ticket[]): string[] {
@@ -10,12 +11,20 @@ export function consignes(ticket: Ticket, wf: string | null, children: Ticket[])
       "Termine en demandant « Veux-tu lancer le cycle <id du premier cycle sans dépendance> ? » sans le lancer.",
     );
   } else if (ticket.type === "cycle") {
-    out.push(
-      children.length
-        ? `Pulses du cycle :\n${children.map((c) => `- ${c.id} ${c.title} — ${STATUS_LABELS[c.status]}`).join("\n")}\nExécute les pulses non terminées.`
-        : "Aucune pulse : découpe d'abord le cycle en pulses, puis exécute-les.",
-      "Respecte les « Points critiques » de la description du cycle.",
-    );
+    if (!children.length) {
+      out.push(
+        "Aucune pulse : découpe le cycle en pulses (tickets type=pulse) avec contrats partagés et dépendances. N'écris aucun code.",
+        `Termine en demandant « Veux-tu lancer le cycle ${ticket.id} ? » sans le lancer.`,
+      );
+    } else {
+      out.push(`Pulses du cycle :\n${children.map((c) => `- ${c.id} ${c.title} — ${STATUS_LABELS[c.status]}`).join("\n")}`);
+      out.push(
+        wf === "wf-pulse"
+          ? "Exécute les pulses non terminées une par une, sans parallélisme."
+          : `Exécute les pulses non terminées, ${MAX_PARALLEL_PULSES} pulses maximum en parallèle à la fois.`,
+      );
+    }
+    out.push("Respecte les « Points critiques » de la description du cycle.");
   } else if (!wf) {
     out.push("Réalise uniquement cette tâche, sans déborder sur les suivantes du plan.", "Appuie-toi sur le code existant du dépôt et ses conventions.");
   }

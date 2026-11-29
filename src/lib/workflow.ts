@@ -125,11 +125,31 @@ export const WORKFLOWS: Record<string, string[][]> = {
 
 const WORKFLOW_BY_TYPE: Record<string, string> = { feature: "wf-feat", cycle: "wf-cycle", pulse: "wf-pulse" };
 
-/** Une pulse ne peut pas lancer wf-cycle ni wf-feat (ils découpent et parallélisent des enfants) : l'override est ignoré. */
-const WORKFLOWS_NOT_FOR_PULSE = ["wf-cycle", "wf-feat"];
+/** Workflows interdits par type de ticket (hotfix, release et « none » restent libres). Un override interdit est ignoré. */
+const WORKFLOWS_DENIED: Record<string, string[]> = {
+  feature: ["wf-cycle", "wf-pulse", "wf-fix", "wf-debug"],
+  cycle: ["wf-feat", "wf-fix", "wf-debug"],
+  pulse: ["wf-feat", "wf-cycle", "wf-fix", "wf-debug"],
+  bug: ["wf-feat", "wf-cycle", "wf-pulse"],
+};
 
 /** Ce workflow est-il permis pour ce type de ticket ? (sert au sélecteur et à workflowFor) */
-export const workflowAllowed = (type: string, wf: string): boolean => !(type === "pulse" && WORKFLOWS_NOT_FOR_PULSE.includes(wf));
+export const workflowAllowed = (type: string, wf: string): boolean => !WORKFLOWS_DENIED[type]?.includes(wf);
+
+/** Nombre max de pulses lancées en parallèle par wf-cycle (injecté dans le prompt). */
+export const MAX_PARALLEL_PULSES = 2;
+
+/** Message affiché sous le sélecteur : block = lancement impossible, warn = recommandation. children = pulses du ticket. */
+export function workflowNotice(ticket: { type: string }, wf: string | null, children: number): { level: "block" | "warn"; text: string } | null {
+  if (ticket.type !== "cycle") return null;
+  if (wf === "wf-pulse")
+    return children
+      ? { level: "warn", text: "wf-pulse sur un cycle : lance toutes les pulses une par une, ou une pulse précise via son propre ticket. Pour paralléliser, choisis wf-cycle." }
+      : { level: "block", text: "Aucune pulse : wf-pulse ne peut pas se lancer. Crée d'abord les pulses, via ce ticket (wf-cycle découpe) ou à la main." };
+  if (wf === "wf-cycle" && children)
+    return { level: "warn", text: `wf-cycle lance les pulses indépendantes en parallèle. Nous recommandons ${MAX_PARALLEL_PULSES} pulses à la fois : le prompt le demande à l'agent.` };
+  return null;
+}
 
 /** Workflow d'un ticket : override, puis bug (/wf-fix cause connue, /wf-debug inconnue), puis son type (feature, cycle, pulse), puis le workflow du projet. */
 export function workflowFor(project: { workflow: string } | null, ticket: { type: string; cause?: string; workflow?: string } | undefined): string | null {

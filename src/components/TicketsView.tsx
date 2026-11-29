@@ -7,7 +7,7 @@ import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/type
 import { useNotebook } from "../lib/notebook";
 import { childrenOf, pulsesUnder, saveTicket } from "../lib/vault";
 import { generateSessionPrompt, getPromptOverride, setPromptOverride } from "../lib/prompt";
-import { WORKFLOW_LABELS, workflowAllowed, workflowFor } from "../lib/workflow";
+import { WORKFLOW_LABELS, workflowAllowed, workflowFor, workflowNotice } from "../lib/workflow";
 import { CarnetView } from "./CarnetView";
 import { SessionLog } from "./SessionLog";
 
@@ -16,6 +16,7 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
   const [text, setText] = useState("");
   const [custom, setCustom] = useState(false);
   const wf = workflowFor(project, ticket);
+  const notice = workflowNotice(ticket, wf, childrenOf(tickets, ticket.id).length);
   useEffect(() => {
     let off = false;
     const o = getPromptOverride(ticket);
@@ -39,9 +40,9 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
         <option value="">Automatique ({wf ?? "aucun"})</option>
         {Object.entries(WORKFLOW_LABELS).filter(([k]) => workflowAllowed(ticket.type, k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
-      {ticket.type === "cycle" && wf === "wf-pulse" && (
+      {notice && (
         <div className="tv-chip" style={{ display: "block", marginBottom: 8, whiteSpace: "normal" }}>
-          ⚠ wf-pulse sur un cycle : une seule session code toutes les pulses, sans parallélisme. Nous recommandons 2 pulses maximum à la fois : lance plutôt chaque pulse via son propre ticket (wf-pulse), ou choisis wf-cycle pour paralléliser.
+          {notice.level === "block" ? "⛔" : "⚠"} {notice.text}
         </div>
       )}
       <textarea className="tv-body tv-prompt" rows={14} value={text} spellCheck={false} onChange={(e) => { setText(e.target.value); setCustom(true); setPromptOverride(ticket, e.target.value); }} />
@@ -144,7 +145,7 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
           </button>
           <button
             className="hud-btn"
-            disabled={busy || !project}
+            disabled={busy || !project || workflowNotice(ticket, workflowFor(project, ticket), kids.length)?.level === "block"}
             onClick={() => openInTerminal(ticket)}
             title="Session interactive dans le Terminal, suivie en direct dans PulseDeck"
           >
