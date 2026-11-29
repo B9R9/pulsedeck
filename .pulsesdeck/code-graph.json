@@ -1,0 +1,6102 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-29T18:51:43.078Z",
+  "sha": "b72a37a",
+  "stats": {
+    "totalFiles": 48,
+    "parsed": 48,
+    "reused": 0
+  },
+  "analysis": {
+    "totalFunctions": 314,
+    "totalLinks": 372,
+    "keyFunctions": [
+      {
+        "file": "src/components/Hud.tsx",
+        "name": "Hud",
+        "line": 59,
+        "exported": true,
+        "callers": 1,
+        "calls": 40,
+        "complexity": 189,
+        "lines": 570,
+        "sensitiveTags": [
+          "exec",
+          "fs-write"
+        ],
+        "reasons": [
+          "connexions (41)",
+          "complexe (C:189, L:570)",
+          "sensible (exec, fs-write)"
+        ],
+        "score": 91
+      },
+      {
+        "file": "src/lib/store.tsx",
+        "name": "StoreProvider",
+        "line": 131,
+        "exported": true,
+        "callers": 1,
+        "calls": 21,
+        "complexity": 112,
+        "lines": 396,
+        "sensitiveTags": [
+          "exec",
+          "fs-write",
+          "auth/perm"
+        ],
+        "reasons": [
+          "connexions (22)",
+          "complexe (C:112, L:396)",
+          "sensible (exec, fs-write, auth/perm)"
+        ],
+        "score": 67
+      },
+      {
+        "file": "src/lib/vault.ts",
+        "name": "saveTicket",
+        "line": 567,
+        "exported": true,
+        "callers": 8,
+        "calls": 8,
+        "complexity": 11,
+        "lines": 18,
+        "sensitiveTags": [
+          "fs-write",
+          "concurrence"
+        ],
+        "reasons": [
+          "connexions (16)",
+          "complexe (C:11, L:18)",
+          "sensible (fs-write, concurrence)"
+        ],
+        "score": 55
+      },
+      {
+        "file": "scripts/code-graph.mjs",
+        "name": "measureFunctionSignals",
+        "line": 109,
+        "exported": false,
+        "callers": 2,
+        "calls": 0,
+        "complexity": 23,
+        "lines": 31,
+        "sensitiveTags": [
+          "exec",
+          "fs-write",
+          "auth/perm",
+          "secrets",
+          "network/ipc",
+          "concurrence"
+        ],
+        "reasons": [
+          "complexe (C:23, L:31)",
+          "sensible (exec, fs-write, auth/perm, secrets, network/ipc, concurrence)"
+        ],
+        "score": 48
+      },
+      {
+        "file": "src/components/TicketsView.tsx",
+        "name": "TicketsView",
+        "line": 60,
+        "exported": true,
+        "callers": 1,
+        "calls": 16,
+        "complexity": 63,
+        "lines": 157,
+        "sensitiveTags": [],
+        "reasons": [
+          "connexions (17)",
+          "complexe (C:63, L:157)"
+        ],
+        "score": 47
+      },
+      {
+        "file": "src/components/Modals.tsx",
+        "name": "TicketModal",
+        "line": 306,
+        "exported": true,
+        "callers": 1,
+        "calls": 11,
+        "complexity": 38,
+        "lines": 209,
+        "sensitiveTags": [
+          "fs-write"
+        ],
+        "reasons": [
+          "connexions (12)",
+          "complexe (C:38, L:209)",
+          "sensible (fs-write)"
+        ],
+        "score": 44
+      },
+      {
+        "file": "src/components/Modals.tsx",
+        "name": "ProjectModal",
+        "line": 32,
+        "exported": true,
+        "callers": 1,
+        "calls": 7,
+        "complexity": 50,
+        "lines": 271,
+        "sensitiveTags": [
+          "fs-write",
+          "auth/perm"
+        ],
+        "reasons": [
+          "connexions (8)",
+          "complexe (C:50, L:271)",
+          "sensible (fs-write, auth/perm)"
+        ],
+        "score": 42
+      },
+      {
+        "file": "src/components/Tree.tsx",
+        "name": "Tree",
+        "line": 17,
+        "exported": true,
+        "callers": 1,
+        "calls": 10,
+        "complexity": 69,
+        "lines": 253,
+        "sensitiveTags": [
+          "fs-write"
+        ],
+        "reasons": [
+          "connexions (11)",
+          "complexe (C:69, L:253)",
+          "sensible (fs-write)"
+        ],
+        "score": 42
+      },
+      {
+        "file": "src/components/FeatureAgentsPanel.tsx",
+        "name": "FeatureAgentsPanel",
+        "line": 17,
+        "exported": true,
+        "callers": 1,
+        "calls": 9,
+        "complexity": 54,
+        "lines": 255,
+        "sensitiveTags": [
+          "fs-write"
+        ],
+        "reasons": [
+          "connexions (10)",
+          "complexe (C:54, L:255)",
+          "sensible (fs-write)"
+        ],
+        "score": 41
+      },
+      {
+        "file": "src/lib/vault.ts",
+        "name": "loadTickets",
+        "line": 534,
+        "exported": true,
+        "callers": 2,
+        "calls": 11,
+        "complexity": 13,
+        "lines": 32,
+        "sensitiveTags": [
+          "concurrence"
+        ],
+        "reasons": [
+          "connexions (13)",
+          "complexe (C:13, L:32)",
+          "sensible (concurrence)"
+        ],
+        "score": 39
+      },
+      {
+        "file": "src/components/CodeMapView.tsx",
+        "name": "CodeMapView",
+        "line": 82,
+        "exported": true,
+        "callers": 1,
+        "calls": 7,
+        "complexity": 157,
+        "lines": 563,
+        "sensitiveTags": [
+          "fs-write"
+        ],
+        "reasons": [
+          "connexions (8)",
+          "complexe (C:157, L:563)",
+          "sensible (fs-write)"
+        ],
+        "score": 38
+      },
+      {
+        "file": "src/components/Graph.tsx",
+        "name": "Graph",
+        "line": 109,
+        "exported": true,
+        "callers": 1,
+        "calls": 9,
+        "complexity": 145,
+        "lines": 396,
+        "sensitiveTags": [],
+        "reasons": [
+          "connexions (10)",
+          "complexe (C:145, L:396)"
+        ],
+        "score": 37
+      },
+      {
+        "file": "src/lib/configCheck.ts",
+        "name": "verifyProjectConfig",
+        "line": 30,
+        "exported": true,
+        "callers": 1,
+        "calls": 6,
+        "complexity": 64,
+        "lines": 251,
+        "sensitiveTags": [
+          "concurrence"
+        ],
+        "reasons": [
+          "connexions (7)",
+          "complexe (C:64, L:251)",
+          "sensible (concurrence)"
+        ],
+        "score": 36
+      },
+      {
+        "file": "src/components/Modals.tsx",
+        "name": "NewTicketModal",
+        "line": 769,
+        "exported": true,
+        "callers": 1,
+        "calls": 5,
+        "complexity": 49,
+        "lines": 197,
+        "sensitiveTags": [
+          "fs-write"
+        ],
+        "reasons": [
+          "connexions (6)",
+          "complexe (C:49, L:197)",
+          "sensible (fs-write)"
+        ],
+        "score": 35
+      },
+      {
+        "file": "src/components/ProximityPanel.tsx",
+        "name": "ProximityPanel",
+        "line": 27,
+        "exported": true,
+        "callers": 1,
+        "calls": 7,
+        "complexity": 19,
+        "lines": 98,
+        "sensitiveTags": [
+          "fs-write"
+        ],
+        "reasons": [
+          "connexions (8)",
+          "complexe (C:19, L:98)",
+          "sensible (fs-write)"
+        ],
+        "score": 35
+      },
+      {
+        "file": "src/lib/store.tsx",
+        "name": "useStore",
+        "line": 75,
+        "exported": true,
+        "callers": 10,
+        "calls": 0,
+        "complexity": 2,
+        "lines": 5,
+        "sensitiveTags": [],
+        "reasons": [
+          "connexions (10)"
+        ],
+        "score": 34
+      },
+      {
+        "file": "src/lib/notebook.ts",
+        "name": "useNotebook",
+        "line": 98,
+        "exported": true,
+        "callers": 2,
+        "calls": 5,
+        "complexity": 26,
+        "lines": 43,
+        "sensitiveTags": [],
+        "reasons": [
+          "connexions (7)",
+          "complexe (C:26, L:43)"
+        ],
+        "score": 34
+      },
+      {
+        "file": "src/lib/vault.ts",
+        "name": "childrenOf",
+        "line": 307,
+        "exported": true,
+        "callers": 10,
+        "calls": 0,
+        "complexity": 1,
+        "lines": 2,
+        "sensitiveTags": [],
+        "reasons": [
+          "connexions (10)"
+        ],
+        "score": 33
+      },
+      {
+        "file": "src/components/WorkflowMap.tsx",
+        "name": "WorkflowMap",
+        "line": 107,
+        "exported": true,
+        "callers": 1,
+        "calls": 4,
+        "complexity": 83,
+        "lines": 282,
+        "sensitiveTags": [
+          "exec"
+        ],
+        "reasons": [
+          "connexions (5)",
+          "complexe (C:83, L:282)",
+          "sensible (exec)"
+        ],
+        "score": 33
+      },
+      {
+        "file": "src/lib/workflow.ts",
+        "name": "sessionEvents",
+        "line": 23,
+        "exported": true,
+        "callers": 4,
+        "calls": 0,
+        "complexity": 61,
+        "lines": 71,
+        "sensitiveTags": [],
+        "reasons": [
+          "connexions (4)",
+          "complexe (C:61, L:71)"
+        ],
+        "score": 32
+      }
+    ],
+    "hubFiles": [
+      {
+        "file": "src/lib/types.ts",
+        "imports": 0,
+        "importedBy": 25,
+        "exports": 17,
+        "functions": 1,
+        "score": 67
+      },
+      {
+        "file": "src/lib/vault.ts",
+        "imports": 3,
+        "importedBy": 13,
+        "exports": 29,
+        "functions": 44,
+        "score": 58
+      },
+      {
+        "file": "src/lib/api.ts",
+        "imports": 1,
+        "importedBy": 17,
+        "exports": 14,
+        "functions": 0,
+        "score": 49
+      },
+      {
+        "file": "src/lib/workflow.ts",
+        "imports": 1,
+        "importedBy": 10,
+        "exports": 20,
+        "functions": 14,
+        "score": 41
+      },
+      {
+        "file": "src/lib/store.tsx",
+        "imports": 6,
+        "importedBy": 7,
+        "exports": 6,
+        "functions": 6,
+        "score": 26
+      },
+      {
+        "file": "src/components/Hud.tsx",
+        "imports": 21,
+        "importedBy": 1,
+        "exports": 1,
+        "functions": 4,
+        "score": 24
+      },
+      {
+        "file": "src/components/Modals.tsx",
+        "imports": 10,
+        "importedBy": 1,
+        "exports": 7,
+        "functions": 7,
+        "score": 19
+      },
+      {
+        "file": "src/lib/ai.ts",
+        "imports": 3,
+        "importedBy": 3,
+        "exports": 7,
+        "functions": 5,
+        "score": 16
+      },
+      {
+        "file": "src/lib/notebook.ts",
+        "imports": 3,
+        "importedBy": 4,
+        "exports": 4,
+        "functions": 5,
+        "score": 15
+      },
+      {
+        "file": "src/components/TicketsView.tsx",
+        "imports": 12,
+        "importedBy": 1,
+        "exports": 1,
+        "functions": 2,
+        "score": 15
+      },
+      {
+        "file": "src-tauri/src/github.rs",
+        "imports": 0,
+        "importedBy": 1,
+        "exports": 12,
+        "functions": 28,
+        "score": 14
+      },
+      {
+        "file": "src/lib/proximity.ts",
+        "imports": 1,
+        "importedBy": 1,
+        "exports": 11,
+        "functions": 8,
+        "score": 14
+      },
+      {
+        "file": "src/components/Sessions.tsx",
+        "imports": 4,
+        "importedBy": 2,
+        "exports": 4,
+        "functions": 4,
+        "score": 12
+      },
+      {
+        "file": "src/lib/csv.ts",
+        "imports": 0,
+        "importedBy": 2,
+        "exports": 8,
+        "functions": 7,
+        "score": 12
+      },
+      {
+        "file": "src/lib/prompt.ts",
+        "imports": 4,
+        "importedBy": 2,
+        "exports": 4,
+        "functions": 6,
+        "score": 12
+      }
+    ],
+    "domains": [
+      {
+        "domain": "src/components",
+        "count": 19
+      },
+      {
+        "domain": "src/lib",
+        "count": 17
+      },
+      {
+        "domain": "src-tauri/src",
+        "count": 6
+      },
+      {
+        "domain": "scripts/code-graph.mjs",
+        "count": 1
+      },
+      {
+        "domain": "scripts/tickets-map.mjs",
+        "count": 1
+      },
+      {
+        "domain": "src-tauri/build.rs",
+        "count": 1
+      },
+      {
+        "domain": "src/App.tsx",
+        "count": 1
+      },
+      {
+        "domain": "src/main.tsx",
+        "count": 1
+      },
+      {
+        "domain": "vite.config.ts",
+        "count": 1
+      }
+    ]
+  },
+  "nodes": {
+    "scripts/code-graph.mjs": {
+      "hash": "d0ed8fa837be",
+      "lang": "ts",
+      "exports": [],
+      "imports": [],
+      "importedBy": [],
+      "functions": {
+        "parseArgs": {
+          "line": 38,
+          "calls": [],
+          "lines": 22,
+          "complexity": 14,
+          "sensitiveTags": []
+        },
+        "gitHeadSha": {
+          "line": 61,
+          "calls": [],
+          "lines": 7,
+          "complexity": 2,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "listSourceFiles": {
+          "line": 69,
+          "calls": [],
+          "lines": 15,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "sha1": {
+          "line": 85,
+          "calls": [],
+          "lines": 3,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "resolveImport": {
+          "line": 89,
+          "calls": [],
+          "lines": 19,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "measureFunctionSignals": {
+          "line": 109,
+          "calls": [],
+          "lines": 31,
+          "complexity": 23,
+          "sensitiveTags": [
+            "exec",
+            "fs-write",
+            "auth/perm",
+            "secrets",
+            "network/ipc",
+            "concurrence"
+          ]
+        },
+        "analyzeTypeScriptFile": {
+          "line": 141,
+          "calls": [
+            "scripts/code-graph.mjs#resolveImport",
+            "scripts/code-graph.mjs#measureFunctionSignals",
+            "scripts/code-graph.mjs#sha1"
+          ],
+          "lines": 128,
+          "complexity": 60,
+          "sensitiveTags": []
+        },
+        "analyzeRustFile": {
+          "line": 270,
+          "calls": [
+            "scripts/code-graph.mjs#measureFunctionSignals",
+            "scripts/code-graph.mjs#sha1"
+          ],
+          "lines": 47,
+          "complexity": 20,
+          "sensitiveTags": []
+        },
+        "buildOrUpdateGraph": {
+          "line": 318,
+          "calls": [
+            "scripts/code-graph.mjs#listSourceFiles",
+            "scripts/code-graph.mjs#sha1",
+            "scripts/code-graph.mjs#analyzeRustFile",
+            "scripts/code-graph.mjs#analyzeTypeScriptFile",
+            "scripts/code-graph.mjs#computeAnalysis",
+            "scripts/code-graph.mjs#gitHeadSha"
+          ],
+          "lines": 68,
+          "complexity": 17,
+          "sensitiveTags": []
+        },
+        "computeAnalysis": {
+          "line": 387,
+          "calls": [],
+          "lines": 88,
+          "complexity": 36,
+          "sensitiveTags": []
+        },
+        "resolveSeeds": {
+          "line": 476,
+          "calls": [],
+          "lines": 36,
+          "complexity": 12,
+          "sensitiveTags": []
+        },
+        "computeProximity": {
+          "line": 513,
+          "calls": [],
+          "lines": 49,
+          "complexity": 16,
+          "sensitiveTags": []
+        },
+        "formatProximityText": {
+          "line": 563,
+          "calls": [],
+          "lines": 28,
+          "complexity": 8,
+          "sensitiveTags": []
+        },
+        "main": {
+          "line": 592,
+          "calls": [
+            "scripts/code-graph.mjs#parseArgs",
+            "scripts/code-graph.mjs#buildOrUpdateGraph",
+            "scripts/code-graph.mjs#resolveSeeds",
+            "scripts/code-graph.mjs#computeProximity",
+            "scripts/code-graph.mjs#formatProximityText"
+          ],
+          "lines": 20,
+          "complexity": 4,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "analyzeTypeScriptFile",
+          "to": "scripts/code-graph.mjs#resolveImport"
+        },
+        {
+          "from": "analyzeTypeScriptFile",
+          "to": "scripts/code-graph.mjs#measureFunctionSignals"
+        },
+        {
+          "from": "analyzeTypeScriptFile",
+          "to": "scripts/code-graph.mjs#sha1"
+        },
+        {
+          "from": "analyzeRustFile",
+          "to": "scripts/code-graph.mjs#measureFunctionSignals"
+        },
+        {
+          "from": "analyzeRustFile",
+          "to": "scripts/code-graph.mjs#sha1"
+        },
+        {
+          "from": "buildOrUpdateGraph",
+          "to": "scripts/code-graph.mjs#listSourceFiles"
+        },
+        {
+          "from": "buildOrUpdateGraph",
+          "to": "scripts/code-graph.mjs#sha1"
+        },
+        {
+          "from": "buildOrUpdateGraph",
+          "to": "scripts/code-graph.mjs#analyzeRustFile"
+        },
+        {
+          "from": "buildOrUpdateGraph",
+          "to": "scripts/code-graph.mjs#analyzeTypeScriptFile"
+        },
+        {
+          "from": "buildOrUpdateGraph",
+          "to": "scripts/code-graph.mjs#computeAnalysis"
+        },
+        {
+          "from": "buildOrUpdateGraph",
+          "to": "scripts/code-graph.mjs#gitHeadSha"
+        },
+        {
+          "from": "main",
+          "to": "scripts/code-graph.mjs#parseArgs"
+        },
+        {
+          "from": "main",
+          "to": "scripts/code-graph.mjs#buildOrUpdateGraph"
+        },
+        {
+          "from": "main",
+          "to": "scripts/code-graph.mjs#resolveSeeds"
+        },
+        {
+          "from": "main",
+          "to": "scripts/code-graph.mjs#computeProximity"
+        },
+        {
+          "from": "main",
+          "to": "scripts/code-graph.mjs#formatProximityText"
+        }
+      ]
+    },
+    "scripts/tickets-map.mjs": {
+      "hash": "a6f2ac59376b",
+      "lang": "ts",
+      "exports": [],
+      "imports": [],
+      "importedBy": [],
+      "functions": {
+        "parseCsv": {
+          "line": 13,
+          "calls": [],
+          "lines": 44,
+          "complexity": 27,
+          "sensitiveTags": []
+        },
+        "normType": {
+          "line": 69,
+          "calls": [],
+          "lines": 7,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "normStatus": {
+          "line": 77,
+          "calls": [],
+          "lines": 8,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "normLinkType": {
+          "line": 86,
+          "calls": [],
+          "lines": 8,
+          "complexity": 11,
+          "sensitiveTags": []
+        },
+        "loadTickets": {
+          "line": 95,
+          "calls": [
+            "scripts/tickets-map.mjs#parseCsv",
+            "scripts/tickets-map.mjs#normType",
+            "scripts/tickets-map.mjs#normLinkType",
+            "scripts/tickets-map.mjs#normStatus"
+          ],
+          "lines": 52,
+          "complexity": 27,
+          "sensitiveTags": []
+        },
+        "analyze": {
+          "line": 150,
+          "calls": [],
+          "lines": 122,
+          "complexity": 38,
+          "sensitiveTags": []
+        },
+        "printReport": {
+          "line": 275,
+          "calls": [],
+          "lines": 43,
+          "complexity": 9,
+          "sensitiveTags": []
+        },
+        "buildHtml": {
+          "line": 321,
+          "calls": [],
+          "lines": 118,
+          "complexity": 5,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "loadTickets",
+          "to": "scripts/tickets-map.mjs#parseCsv"
+        },
+        {
+          "from": "loadTickets",
+          "to": "scripts/tickets-map.mjs#normType"
+        },
+        {
+          "from": "loadTickets",
+          "to": "scripts/tickets-map.mjs#normLinkType"
+        },
+        {
+          "from": "loadTickets",
+          "to": "scripts/tickets-map.mjs#normStatus"
+        }
+      ]
+    },
+    "src-tauri/build.rs": {
+      "hash": "9405ae71ed46",
+      "lang": "rust",
+      "exports": [],
+      "imports": [],
+      "importedBy": [],
+      "functions": {
+        "main": {
+          "line": 1,
+          "calls": [],
+          "lines": 4,
+          "complexity": 1,
+          "sensitiveTags": []
+        }
+      },
+      "links": []
+    },
+    "src-tauri/src/detect.rs": {
+      "hash": "72bf8e289b3b",
+      "lang": "rust",
+      "exports": [
+        "detect",
+        "detect_project",
+        "make_prefix",
+        "pick_file",
+        "pick_folder"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src-tauri/src/lib.rs"
+      ],
+      "functions": {
+        "pick_native": {
+          "line": 8,
+          "calls": [],
+          "lines": 47,
+          "complexity": 15,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "pick_folder": {
+          "line": 55,
+          "calls": [],
+          "lines": 8,
+          "complexity": 3,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "pick_file": {
+          "line": 63,
+          "calls": [],
+          "lines": 23,
+          "complexity": 3,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "make_prefix": {
+          "line": 86,
+          "calls": [],
+          "lines": 11,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "read": {
+          "line": 97,
+          "calls": [],
+          "lines": 4,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "wf_names": {
+          "line": 101,
+          "calls": [],
+          "lines": 12,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "detect": {
+          "line": 113,
+          "calls": [],
+          "lines": 110,
+          "complexity": 48,
+          "sensitiveTags": []
+        },
+        "detect_project": {
+          "line": 223,
+          "calls": [],
+          "lines": 13,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "prefixes": {
+          "line": 236,
+          "calls": [],
+          "lines": 8,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "detects_stack_git_and_readme": {
+          "line": 244,
+          "calls": [],
+          "lines": 19,
+          "complexity": 3,
+          "sensitiveTags": []
+        }
+      },
+      "links": []
+    },
+    "src-tauri/src/github.rs": {
+      "hash": "972907130bd9",
+      "lang": "rust",
+      "exports": [
+        "branch_group",
+        "ci_state",
+        "gh_archive_branch",
+        "gh_delete_branch",
+        "gh_open_pr",
+        "gh_overview",
+        "gh_pr_action",
+        "gh_pr_detail",
+        "pr_group",
+        "removable",
+        "toggle_archived",
+        "translate_error"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src-tauri/src/lib.rs"
+      ],
+      "functions": {
+        "field": {
+          "line": 40,
+          "calls": [],
+          "lines": 5,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "ci_state": {
+          "line": 45,
+          "calls": [],
+          "lines": 23,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "pr_group": {
+          "line": 68,
+          "calls": [],
+          "lines": 24,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "branch_group": {
+          "line": 92,
+          "calls": [],
+          "lines": 17,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "removable": {
+          "line": 109,
+          "calls": [],
+          "lines": 23,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "translate_error": {
+          "line": 132,
+          "calls": [],
+          "lines": 15,
+          "complexity": 7,
+          "sensitiveTags": [
+            "auth/perm"
+          ]
+        },
+        "run": {
+          "line": 147,
+          "calls": [],
+          "lines": 24,
+          "complexity": 4,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "json_list": {
+          "line": 171,
+          "calls": [],
+          "lines": 47,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "s": {
+          "line": 218,
+          "calls": [],
+          "lines": 3,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "n": {
+          "line": 221,
+          "calls": [],
+          "lines": 4,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "archived_path": {
+          "line": 225,
+          "calls": [],
+          "lines": 4,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "read_archived": {
+          "line": 229,
+          "calls": [],
+          "lines": 7,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "build_overview": {
+          "line": 236,
+          "calls": [],
+          "lines": 105,
+          "complexity": 11,
+          "sensitiveTags": [
+            "network/ipc"
+          ]
+        },
+        "gh_overview": {
+          "line": 341,
+          "calls": [],
+          "lines": 26,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "gh_pr_detail": {
+          "line": 367,
+          "calls": [],
+          "lines": 31,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "toggle_archived": {
+          "line": 398,
+          "calls": [],
+          "lines": 11,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "gh_pr_action": {
+          "line": 409,
+          "calls": [],
+          "lines": 15,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "gh_open_pr": {
+          "line": 424,
+          "calls": [],
+          "lines": 5,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "guard": {
+          "line": 429,
+          "calls": [],
+          "lines": 12,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "gh_delete_branch": {
+          "line": 441,
+          "calls": [],
+          "lines": 7,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "gh_archive_branch": {
+          "line": 448,
+          "calls": [],
+          "lines": 22,
+          "complexity": 8,
+          "sensitiveTags": []
+        },
+        "ci_state_cases": {
+          "line": 470,
+          "calls": [],
+          "lines": 12,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "pr_group_priority": {
+          "line": 482,
+          "calls": [],
+          "lines": 8,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "set": {
+          "line": 490,
+          "calls": [],
+          "lines": 5,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "branch_group_cases": {
+          "line": 495,
+          "calls": [],
+          "lines": 30,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "translate_error_maps_known_messages": {
+          "line": 525,
+          "calls": [],
+          "lines": 12,
+          "complexity": 1,
+          "sensitiveTags": [
+            "auth/perm"
+          ]
+        },
+        "toggle_archived_adds_removes_and_dedups": {
+          "line": 537,
+          "calls": [],
+          "lines": 9,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "removable_guards": {
+          "line": 546,
+          "calls": [],
+          "lines": 11,
+          "complexity": 1,
+          "sensitiveTags": []
+        }
+      },
+      "links": []
+    },
+    "src-tauri/src/lib.rs": {
+      "hash": "6f218238b0ab",
+      "lang": "rust",
+      "exports": [
+        "expand_home",
+        "resolve",
+        "run",
+        "vault_root"
+      ],
+      "imports": [
+        "src-tauri/src/detect.rs",
+        "src-tauri/src/github.rs",
+        "src-tauri/src/obsidian.rs",
+        "src-tauri/src/pty.rs"
+      ],
+      "importedBy": [],
+      "functions": {
+        "app_config_path": {
+          "line": 28,
+          "calls": [],
+          "lines": 5,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "vault_root": {
+          "line": 33,
+          "calls": [],
+          "lines": 19,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "set_vault": {
+          "line": 52,
+          "calls": [],
+          "lines": 9,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "resolve": {
+          "line": 61,
+          "calls": [],
+          "lines": 23,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "vault_init": {
+          "line": 84,
+          "calls": [],
+          "lines": 25,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "list_md": {
+          "line": 109,
+          "calls": [],
+          "lines": 16,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "walk": {
+          "line": 125,
+          "calls": [],
+          "lines": 21,
+          "complexity": 10,
+          "sensitiveTags": []
+        },
+        "list_dirs": {
+          "line": 146,
+          "calls": [],
+          "lines": 17,
+          "complexity": 8,
+          "sensitiveTags": []
+        },
+        "read_text": {
+          "line": 163,
+          "calls": [],
+          "lines": 9,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "write_text": {
+          "line": 172,
+          "calls": [],
+          "lines": 10,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "read_abs": {
+          "line": 182,
+          "calls": [],
+          "lines": 19,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "write_abs": {
+          "line": 201,
+          "calls": [],
+          "lines": 16,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "latest_file": {
+          "line": 217,
+          "calls": [],
+          "lines": 38,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "check_path": {
+          "line": 255,
+          "calls": [],
+          "lines": 31,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "check_cli": {
+          "line": 286,
+          "calls": [],
+          "lines": 27,
+          "complexity": 6,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "trash_file": {
+          "line": 313,
+          "calls": [],
+          "lines": 17,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "shell_quote": {
+          "line": 330,
+          "calls": [],
+          "lines": 4,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "expand_home": {
+          "line": 334,
+          "calls": [],
+          "lines": 11,
+          "complexity": 3,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "cli_command": {
+          "line": 345,
+          "calls": [],
+          "lines": 22,
+          "complexity": 4,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "write_prompt_file": {
+          "line": 367,
+          "calls": [],
+          "lines": 12,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "check_permission_mode": {
+          "line": 379,
+          "calls": [],
+          "lines": 7,
+          "complexity": 2,
+          "sensitiveTags": [
+            "auth/perm"
+          ]
+        },
+        "agy_mode_args": {
+          "line": 386,
+          "calls": [],
+          "lines": 52,
+          "complexity": 2,
+          "sensitiveTags": [
+            "auth/perm",
+            "concurrence"
+          ]
+        },
+        "start_session": {
+          "line": 438,
+          "calls": [],
+          "lines": 96,
+          "complexity": 22,
+          "sensitiveTags": [
+            "exec",
+            "auth/perm",
+            "concurrence"
+          ]
+        },
+        "push_line": {
+          "line": 534,
+          "calls": [],
+          "lines": 18,
+          "complexity": 2,
+          "sensitiveTags": [
+            "network/ipc",
+            "concurrence"
+          ]
+        },
+        "start_hook_server": {
+          "line": 552,
+          "calls": [],
+          "lines": 55,
+          "complexity": 11,
+          "sensitiveTags": [
+            "exec",
+            "network/ipc"
+          ]
+        },
+        "agy_wf": {
+          "line": 607,
+          "calls": [],
+          "lines": 5,
+          "complexity": 1,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "agy_to_claude": {
+          "line": 612,
+          "calls": [],
+          "lines": 69,
+          "complexity": 13,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "handle_hook": {
+          "line": 681,
+          "calls": [],
+          "lines": 53,
+          "complexity": 14,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "hook_settings": {
+          "line": 734,
+          "calls": [],
+          "lines": 23,
+          "complexity": 5,
+          "sensitiveTags": [
+            "network/ipc"
+          ]
+        },
+        "ensure_agy_hooks": {
+          "line": 757,
+          "calls": [],
+          "lines": 21,
+          "complexity": 5,
+          "sensitiveTags": [
+            "network/ipc"
+          ]
+        },
+        "stop_session": {
+          "line": 778,
+          "calls": [],
+          "lines": 9,
+          "complexity": 3,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "list_sessions": {
+          "line": 787,
+          "calls": [],
+          "lines": 8,
+          "complexity": 1,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "ai_ask": {
+          "line": 795,
+          "calls": [],
+          "lines": 47,
+          "complexity": 20,
+          "sensitiveTags": [
+            "exec",
+            "fs-write",
+            "concurrence"
+          ]
+        },
+        "open_in_terminal": {
+          "line": 842,
+          "calls": [],
+          "lines": 82,
+          "complexity": 16,
+          "sensitiveTags": [
+            "exec",
+            "concurrence"
+          ]
+        },
+        "term_windows": {
+          "line": 924,
+          "calls": [],
+          "lines": 6,
+          "complexity": 1,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "term_tabs": {
+          "line": 930,
+          "calls": [],
+          "lines": 5,
+          "complexity": 1,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "osascript": {
+          "line": 935,
+          "calls": [],
+          "lines": 10,
+          "complexity": 3,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "run_in_terminal": {
+          "line": 945,
+          "calls": [],
+          "lines": 29,
+          "complexity": 11,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "terminal_tab_action": {
+          "line": 974,
+          "calls": [],
+          "lines": 30,
+          "complexity": 14,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "focus_terminal": {
+          "line": 1004,
+          "calls": [],
+          "lines": 6,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "close_terminal": {
+          "line": 1010,
+          "calls": [],
+          "lines": 9,
+          "complexity": 2,
+          "sensitiveTags": [
+            "exec",
+            "concurrence"
+          ]
+        },
+        "open_sessions_window": {
+          "line": 1019,
+          "calls": [],
+          "lines": 13,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "build_menu": {
+          "line": 1032,
+          "calls": [],
+          "lines": 64,
+          "complexity": 31,
+          "sensitiveTags": []
+        },
+        "run_code_graph": {
+          "line": 1096,
+          "calls": [],
+          "lines": 29,
+          "complexity": 9,
+          "sensitiveTags": [
+            "exec",
+            "concurrence"
+          ]
+        },
+        "run": {
+          "line": 1125,
+          "calls": [],
+          "lines": 57,
+          "complexity": 3,
+          "sensitiveTags": [
+            "exec"
+          ]
+        }
+      },
+      "links": []
+    },
+    "src-tauri/src/main.rs": {
+      "hash": "c705118087b1",
+      "lang": "rust",
+      "exports": [],
+      "imports": [],
+      "importedBy": [],
+      "functions": {
+        "main": {
+          "line": 4,
+          "calls": [],
+          "lines": 4,
+          "complexity": 1,
+          "sensitiveTags": []
+        }
+      },
+      "links": []
+    },
+    "src-tauri/src/obsidian.rs": {
+      "hash": "c09e5aa1311c",
+      "lang": "rust",
+      "exports": [
+        "config_path",
+        "find_vault_id",
+        "open_in_obsidian",
+        "register_vault",
+        "vault_status"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src-tauri/src/lib.rs"
+      ],
+      "functions": {
+        "home": {
+          "line": 14,
+          "calls": [],
+          "lines": 5,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "config_path": {
+          "line": 19,
+          "calls": [],
+          "lines": 8,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "installed": {
+          "line": 27,
+          "calls": [],
+          "lines": 8,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "running": {
+          "line": 35,
+          "calls": [],
+          "lines": 8,
+          "complexity": 1,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "same_path": {
+          "line": 43,
+          "calls": [],
+          "lines": 8,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "find_vault_id": {
+          "line": 51,
+          "calls": [],
+          "lines": 10,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "register_vault": {
+          "line": 61,
+          "calls": [],
+          "lines": 35,
+          "complexity": 14,
+          "sensitiveTags": []
+        },
+        "enc": {
+          "line": 96,
+          "calls": [],
+          "lines": 23,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "count_md": {
+          "line": 119,
+          "calls": [],
+          "lines": 21,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "vault_status": {
+          "line": 140,
+          "calls": [],
+          "lines": 16,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "open_in_obsidian": {
+          "line": 156,
+          "calls": [],
+          "lines": 44,
+          "complexity": 16,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "open_url": {
+          "line": 200,
+          "calls": [],
+          "lines": 9,
+          "complexity": 2,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "tmp": {
+          "line": 209,
+          "calls": [],
+          "lines": 8,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "registers_vault_and_keeps_existing_entries": {
+          "line": 217,
+          "calls": [],
+          "lines": 19,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "registers_when_config_missing": {
+          "line": 236,
+          "calls": [],
+          "lines": 10,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "encodes_paths": {
+          "line": 246,
+          "calls": [],
+          "lines": 6,
+          "complexity": 1,
+          "sensitiveTags": []
+        }
+      },
+      "links": []
+    },
+    "src-tauri/src/pty.rs": {
+      "hash": "cc8d47b30ed9",
+      "lang": "rust",
+      "exports": [
+        "pty_close",
+        "pty_list",
+        "pty_read",
+        "pty_resize",
+        "pty_write",
+        "spawn"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src-tauri/src/lib.rs"
+      ],
+      "functions": {
+        "ptys": {
+          "line": 21,
+          "calls": [],
+          "lines": 19,
+          "complexity": 1,
+          "sensitiveTags": [
+            "exec",
+            "concurrence"
+          ]
+        },
+        "spawn": {
+          "line": 40,
+          "calls": [],
+          "lines": 45,
+          "complexity": 9,
+          "sensitiveTags": [
+            "exec",
+            "concurrence"
+          ]
+        },
+        "pty_list": {
+          "line": 85,
+          "calls": [],
+          "lines": 6,
+          "complexity": 1,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "pty_read": {
+          "line": 91,
+          "calls": [],
+          "lines": 10,
+          "complexity": 1,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "pty_write": {
+          "line": 101,
+          "calls": [],
+          "lines": 7,
+          "complexity": 2,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "pty_resize": {
+          "line": 108,
+          "calls": [],
+          "lines": 10,
+          "complexity": 2,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "pty_close": {
+          "line": 118,
+          "calls": [],
+          "lines": 6,
+          "complexity": 2,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        }
+      },
+      "links": []
+    },
+    "src/App.tsx": {
+      "hash": "0eca432d0880",
+      "lang": "ts",
+      "exports": [
+        "App"
+      ],
+      "imports": [
+        "src/components/Hud.tsx",
+        "src/components/Sessions.tsx",
+        "src/lib/store.tsx"
+      ],
+      "importedBy": [
+        "src/main.tsx"
+      ],
+      "functions": {
+        "App": {
+          "line": 5,
+          "calls": [
+            "src/components/Sessions.tsx#SessionsWindow",
+            "src/lib/store.tsx#StoreProvider",
+            "src/components/Hud.tsx#Hud"
+          ],
+          "lines": 8,
+          "complexity": 2,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "App",
+          "to": "src/components/Sessions.tsx#SessionsWindow"
+        },
+        {
+          "from": "App",
+          "to": "src/lib/store.tsx#StoreProvider"
+        },
+        {
+          "from": "App",
+          "to": "src/components/Hud.tsx#Hud"
+        }
+      ]
+    },
+    "src/components/CarnetView.tsx": {
+      "hash": "bdea9d3df3ee",
+      "lang": "ts",
+      "exports": [
+        "CarnetView"
+      ],
+      "imports": [
+        "src/lib/notebook.ts"
+      ],
+      "importedBy": [
+        "src/components/Hud.tsx",
+        "src/components/TicketsView.tsx"
+      ],
+      "functions": {
+        "stepOf": {
+          "line": 18,
+          "calls": [],
+          "lines": 4,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "icon": {
+          "line": 23,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "CarnetView": {
+          "line": 25,
+          "calls": [
+            "src/components/CarnetView.tsx#CarnetRow",
+            "src/components/CarnetView.tsx#stepOf",
+            "src/components/CarnetView.tsx#icon"
+          ],
+          "lines": 87,
+          "complexity": 30,
+          "sensitiveTags": []
+        },
+        "CarnetRow": {
+          "line": 113,
+          "calls": [],
+          "lines": 16,
+          "complexity": 7,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "CarnetView",
+          "to": "src/components/CarnetView.tsx#CarnetRow"
+        },
+        {
+          "from": "CarnetView",
+          "to": "src/components/CarnetView.tsx#stepOf"
+        },
+        {
+          "from": "CarnetView",
+          "to": "src/components/CarnetView.tsx#icon"
+        }
+      ]
+    },
+    "src/components/CodeMap3D.tsx": {
+      "hash": "03bdaed412b5",
+      "lang": "ts",
+      "exports": [
+        "CodeMap3D",
+        "Map3DNodeInput"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src/components/CodeMapView.tsx"
+      ],
+      "functions": {
+        "domainOf": {
+          "line": 39,
+          "calls": [],
+          "lines": 4,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "hashStr": {
+          "line": 44,
+          "calls": [],
+          "lines": 8,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "CodeMap3D": {
+          "line": 53,
+          "calls": [
+            "src/components/CodeMap3D.tsx#domainOf",
+            "src/components/CodeMap3D.tsx#hashStr"
+          ],
+          "lines": 224,
+          "complexity": 63,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "CodeMap3D",
+          "to": "src/components/CodeMap3D.tsx#domainOf"
+        },
+        {
+          "from": "CodeMap3D",
+          "to": "src/components/CodeMap3D.tsx#hashStr"
+        }
+      ]
+    },
+    "src/components/CodeMapView.tsx": {
+      "hash": "16747f536081",
+      "lang": "ts",
+      "exports": [
+        "CodeMapView"
+      ],
+      "imports": [
+        "src/components/CodeMap3D.tsx",
+        "src/lib/api.ts",
+        "src/lib/codeFlow.ts",
+        "src/lib/types.ts",
+        "src/lib/vault.ts"
+      ],
+      "importedBy": [
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "domainOf": {
+          "line": 77,
+          "calls": [],
+          "lines": 4,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "CodeMapView": {
+          "line": 82,
+          "calls": [
+            "src/lib/vault.ts#projectCwd",
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#engineBin",
+            "src/components/CodeMapView.tsx#domainOf",
+            "src/lib/codeFlow.ts#findFlowCandidates",
+            "src/lib/codeFlow.ts#traceExecutionFlow",
+            "src/components/CodeMap3D.tsx#CodeMap3D"
+          ],
+          "lines": 563,
+          "complexity": 157,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        }
+      },
+      "links": [
+        {
+          "from": "CodeMapView",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "CodeMapView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "CodeMapView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "CodeMapView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "CodeMapView",
+          "to": "src/lib/vault.ts#engineBin"
+        },
+        {
+          "from": "CodeMapView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "CodeMapView",
+          "to": "src/components/CodeMapView.tsx#domainOf"
+        },
+        {
+          "from": "CodeMapView",
+          "to": "src/lib/codeFlow.ts#findFlowCandidates"
+        },
+        {
+          "from": "CodeMapView",
+          "to": "src/lib/codeFlow.ts#traceExecutionFlow"
+        },
+        {
+          "from": "CodeMapView",
+          "to": "src/components/CodeMap3D.tsx#CodeMap3D"
+        }
+      ]
+    },
+    "src/components/FeatureAgentsPanel.tsx": {
+      "hash": "7da39e2f77cb",
+      "lang": "ts",
+      "exports": [
+        "FeatureAgentsPanel"
+      ],
+      "imports": [
+        "src/lib/ai.ts",
+        "src/lib/featureAgents.ts",
+        "src/lib/store.tsx",
+        "src/lib/types.ts",
+        "src/lib/vault.ts"
+      ],
+      "importedBy": [
+        "src/components/TicketsView.tsx"
+      ],
+      "functions": {
+        "FeatureAgentsPanel": {
+          "line": 17,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/lib/featureAgents.ts#getFeatureAgentResult",
+            "src/lib/featureAgents.ts#FEATURE_AGENTS",
+            "src/lib/store.tsx#needsPlanning",
+            "src/lib/ai.ts#buildProposeCyclesPrompt",
+            "src/lib/featureAgents.ts#buildFeatureAgentPrompt",
+            "src/lib/featureAgents.ts#runFeatureAgent",
+            "src/lib/vault.ts#saveTicket",
+            "src/lib/featureAgents.ts#setFeatureAgentResult"
+          ],
+          "lines": 255,
+          "complexity": 54,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        }
+      },
+      "links": [
+        {
+          "from": "FeatureAgentsPanel",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "FeatureAgentsPanel",
+          "to": "src/lib/featureAgents.ts#getFeatureAgentResult"
+        },
+        {
+          "from": "FeatureAgentsPanel",
+          "to": "src/lib/featureAgents.ts#FEATURE_AGENTS"
+        },
+        {
+          "from": "FeatureAgentsPanel",
+          "to": "src/lib/store.tsx#needsPlanning"
+        },
+        {
+          "from": "FeatureAgentsPanel",
+          "to": "src/lib/ai.ts#buildProposeCyclesPrompt"
+        },
+        {
+          "from": "FeatureAgentsPanel",
+          "to": "src/lib/featureAgents.ts#buildFeatureAgentPrompt"
+        },
+        {
+          "from": "FeatureAgentsPanel",
+          "to": "src/lib/featureAgents.ts#runFeatureAgent"
+        },
+        {
+          "from": "FeatureAgentsPanel",
+          "to": "src/lib/vault.ts#saveTicket"
+        },
+        {
+          "from": "FeatureAgentsPanel",
+          "to": "src/lib/featureAgents.ts#setFeatureAgentResult"
+        },
+        {
+          "from": "FeatureAgentsPanel",
+          "to": "src/lib/featureAgents.ts#FEATURE_AGENTS"
+        }
+      ]
+    },
+    "src/components/FilesView.tsx": {
+      "hash": "c5bfdd3b7777",
+      "lang": "ts",
+      "exports": [
+        "DEMO_TICKETS",
+        "FileEntry",
+        "FileViewer",
+        "FilesView",
+        "collectFiles",
+        "demoSession"
+      ],
+      "imports": [
+        "src/lib/api.ts",
+        "src/lib/types.ts",
+        "src/lib/workflow.ts"
+      ],
+      "importedBy": [
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "collectFiles": {
+          "line": 10,
+          "calls": [
+            "src/lib/workflow.ts#sessionEvents"
+          ],
+          "lines": 23,
+          "complexity": 22,
+          "sensitiveTags": []
+        },
+        "dt": {
+          "line": 43,
+          "calls": [],
+          "lines": 3,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "demoSession": {
+          "line": 58,
+          "calls": [],
+          "lines": 13,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "lines": {
+          "line": 75,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "Diff": {
+          "line": 77,
+          "calls": [
+            "src/components/FilesView.tsx#lines"
+          ],
+          "lines": 17,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "FullFile": {
+          "line": 95,
+          "calls": [
+            "src/lib/api.ts#api",
+            "src/components/FilesView.tsx#lines"
+          ],
+          "lines": 22,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "FileViewer": {
+          "line": 119,
+          "calls": [
+            "src/components/FilesView.tsx#Diff",
+            "src/components/FilesView.tsx#FullFile"
+          ],
+          "lines": 18,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "FilesView": {
+          "line": 139,
+          "calls": [
+            "src/components/FilesView.tsx#collectFiles",
+            "src/components/FilesView.tsx#FileViewer"
+          ],
+          "lines": 29,
+          "complexity": 8,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "collectFiles",
+          "to": "src/lib/workflow.ts#sessionEvents"
+        },
+        {
+          "from": "Diff",
+          "to": "src/components/FilesView.tsx#lines"
+        },
+        {
+          "from": "FullFile",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "FullFile",
+          "to": "src/components/FilesView.tsx#lines"
+        },
+        {
+          "from": "FileViewer",
+          "to": "src/components/FilesView.tsx#Diff"
+        },
+        {
+          "from": "FileViewer",
+          "to": "src/components/FilesView.tsx#FullFile"
+        },
+        {
+          "from": "FilesView",
+          "to": "src/components/FilesView.tsx#collectFiles"
+        },
+        {
+          "from": "FilesView",
+          "to": "src/components/FilesView.tsx#FileViewer"
+        }
+      ]
+    },
+    "src/components/GithubView.tsx": {
+      "hash": "1a4fe1534fed",
+      "lang": "ts",
+      "exports": [
+        "GithubView"
+      ],
+      "imports": [
+        "src/lib/api.ts"
+      ],
+      "importedBy": [
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "ago": {
+          "line": 28,
+          "calls": [],
+          "lines": 7,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "Confirm": {
+          "line": 37,
+          "calls": [],
+          "lines": 22,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "GithubView": {
+          "line": 60,
+          "calls": [
+            "src/lib/api.ts#api",
+            "src/components/GithubView.tsx#ago",
+            "src/components/GithubView.tsx#Confirm"
+          ],
+          "lines": 186,
+          "complexity": 28,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "GithubView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "GithubView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "GithubView",
+          "to": "src/components/GithubView.tsx#ago"
+        },
+        {
+          "from": "GithubView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "GithubView",
+          "to": "src/components/GithubView.tsx#Confirm"
+        },
+        {
+          "from": "GithubView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "GithubView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "GithubView",
+          "to": "src/lib/api.ts#api"
+        }
+      ]
+    },
+    "src/components/Graph.tsx": {
+      "hash": "eafac28c7cc7",
+      "lang": "ts",
+      "exports": [
+        "AgentInfo",
+        "Graph",
+        "fileConflicts",
+        "filesTouched"
+      ],
+      "imports": [
+        "src/lib/types.ts",
+        "src/lib/vault.ts",
+        "src/lib/workflow.ts"
+      ],
+      "importedBy": [
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "rad": {
+          "line": 53,
+          "calls": [],
+          "lines": 1,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "polar": {
+          "line": 54,
+          "calls": [
+            "src/components/Graph.tsx#rad"
+          ],
+          "lines": 1,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "trunc": {
+          "line": 55,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "filesTouched": {
+          "line": 58,
+          "calls": [
+            "src/lib/workflow.ts#sessionEvents"
+          ],
+          "lines": 13,
+          "complexity": 11,
+          "sensitiveTags": []
+        },
+        "fileConflicts": {
+          "line": 73,
+          "calls": [
+            "src/components/Graph.tsx#filesTouched"
+          ],
+          "lines": 6,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "curve": {
+          "line": 80,
+          "calls": [],
+          "lines": 10,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "linkCurve": {
+          "line": 92,
+          "calls": [],
+          "lines": 16,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "Graph": {
+          "line": 109,
+          "calls": [
+            "src/components/Graph.tsx#polar",
+            "src/components/Graph.tsx#trunc",
+            "src/lib/vault.ts#childrenOf",
+            "src/lib/types.ts#isLeaf",
+            "src/components/Graph.tsx#filesTouched",
+            "src/components/Graph.tsx#fileConflicts",
+            "src/lib/vault.ts#wikilinks",
+            "src/components/Graph.tsx#linkCurve",
+            "src/components/Graph.tsx#curve"
+          ],
+          "lines": 396,
+          "complexity": 145,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "polar",
+          "to": "src/components/Graph.tsx#rad"
+        },
+        {
+          "from": "filesTouched",
+          "to": "src/lib/workflow.ts#sessionEvents"
+        },
+        {
+          "from": "fileConflicts",
+          "to": "src/components/Graph.tsx#filesTouched"
+        },
+        {
+          "from": "Graph",
+          "to": "src/components/Graph.tsx#polar"
+        },
+        {
+          "from": "Graph",
+          "to": "src/components/Graph.tsx#trunc"
+        },
+        {
+          "from": "Graph",
+          "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "Graph",
+          "to": "src/lib/types.ts#isLeaf"
+        },
+        {
+          "from": "Graph",
+          "to": "src/components/Graph.tsx#filesTouched"
+        },
+        {
+          "from": "Graph",
+          "to": "src/components/Graph.tsx#fileConflicts"
+        },
+        {
+          "from": "Graph",
+          "to": "src/lib/vault.ts#wikilinks"
+        },
+        {
+          "from": "Graph",
+          "to": "src/components/Graph.tsx#linkCurve"
+        },
+        {
+          "from": "Graph",
+          "to": "src/components/Graph.tsx#curve"
+        }
+      ]
+    },
+    "src/components/Hud.tsx": {
+      "hash": "5616902e2c83",
+      "lang": "ts",
+      "exports": [
+        "Hud"
+      ],
+      "imports": [
+        "src/components/CarnetView.tsx",
+        "src/components/CodeMapView.tsx",
+        "src/components/FilesView.tsx",
+        "src/components/GithubView.tsx",
+        "src/components/Graph.tsx",
+        "src/components/Modals.tsx",
+        "src/components/Reactor.tsx",
+        "src/components/SessionLog.tsx",
+        "src/components/Sessions.tsx",
+        "src/components/TerminalsView.tsx",
+        "src/components/TicketsView.tsx",
+        "src/components/Tree.tsx",
+        "src/components/WorkflowMap.tsx",
+        "src/components/WorkflowTrack.tsx",
+        "src/lib/api.ts",
+        "src/lib/notebook.ts",
+        "src/lib/store.tsx",
+        "src/lib/types.ts",
+        "src/lib/vault.ts",
+        "src/lib/voice.ts",
+        "src/lib/workflow.ts"
+      ],
+      "importedBy": [
+        "src/App.tsx"
+      ],
+      "functions": {
+        "useClock": {
+          "line": 26,
+          "calls": [],
+          "lines": 8,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "useAssistantLine": {
+          "line": 36,
+          "calls": [],
+          "lines": 9,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "Hud": {
+          "line": 59,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/components/Sessions.tsx#useSessions",
+            "src/components/Hud.tsx#useClock",
+            "src/components/Hud.tsx#useAssistantLine",
+            "src/lib/voice.ts#voiceEnabled",
+            "src/components/FilesView.tsx#DEMO_TICKETS",
+            "src/lib/vault.ts#pulsesUnder",
+            "src/lib/vault.ts#childrenOf",
+            "src/components/FilesView.tsx#demoSession",
+            "src/components/Graph.tsx#fileConflicts",
+            "src/components/FilesView.tsx#collectFiles",
+            "src/lib/workflow.ts#workflowFor",
+            "src/lib/workflow.ts#workflowState",
+            "src/lib/notebook.ts#useNotebook",
+            "src/lib/workflow.ts#inferActive",
+            "src/lib/workflow.ts#applyJournal",
+            "src/lib/workflow.ts#activeNodes",
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#draftFromDetection",
+            "src/lib/voice.ts#setVoiceEnabled",
+            "src/components/Hud.tsx#Onboarding",
+            "src/lib/vault.ts#saveSettings",
+            "src/lib/vault.ts#saveProject",
+            "src/components/Tree.tsx#Tree",
+            "src/components/Graph.tsx#Graph",
+            "src/components/Reactor.tsx#Reactor",
+            "src/components/FilesView.tsx#FileViewer",
+            "src/components/TerminalsView.tsx#TerminalsView",
+            "src/components/TicketsView.tsx#TicketsView",
+            "src/components/GithubView.tsx#GithubView",
+            "src/components/CodeMapView.tsx#CodeMapView",
+            "src/components/WorkflowMap.tsx#WorkflowMap",
+            "src/components/WorkflowTrack.tsx#WorkflowTrack",
+            "src/components/SessionLog.tsx#SessionLog",
+            "src/components/CarnetView.tsx#CarnetView",
+            "src/components/Modals.tsx#NewTicketModal",
+            "src/components/Modals.tsx#TicketModal",
+            "src/components/Modals.tsx#ProjectModal",
+            "src/components/Modals.tsx#SettingsModal",
+            "src/components/Modals.tsx#TicketsMapModal"
+          ],
+          "lines": 570,
+          "complexity": 189,
+          "sensitiveTags": [
+            "exec",
+            "fs-write"
+          ]
+        },
+        "Onboarding": {
+          "line": 631,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#draftFromDetection",
+            "src/lib/vault.ts#slugify",
+            "src/lib/vault.ts#saveProject",
+            "src/components/Reactor.tsx#Reactor"
+          ],
+          "lines": 61,
+          "complexity": 10,
+          "sensitiveTags": [
+            "fs-write",
+            "auth/perm"
+          ]
+        }
+      },
+      "links": [
+        {
+          "from": "Hud",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Sessions.tsx#useSessions"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Hud.tsx#useClock"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Hud.tsx#useAssistantLine"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/voice.ts#voiceEnabled"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/FilesView.tsx#DEMO_TICKETS"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/vault.ts#pulsesUnder"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/FilesView.tsx#demoSession"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Graph.tsx#fileConflicts"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/FilesView.tsx#collectFiles"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/workflow.ts#workflowFor"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/workflow.ts#workflowState"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/notebook.ts#useNotebook"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/workflow.ts#inferActive"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/workflow.ts#applyJournal"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/workflow.ts#activeNodes"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/vault.ts#draftFromDetection"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/voice.ts#setVoiceEnabled"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Hud.tsx#Onboarding"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/vault.ts#saveSettings"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/vault.ts#saveProject"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Tree.tsx#Tree"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Graph.tsx#Graph"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Reactor.tsx#Reactor"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/FilesView.tsx#FileViewer"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/TerminalsView.tsx#TerminalsView"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/TicketsView.tsx#TicketsView"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/GithubView.tsx#GithubView"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/CodeMapView.tsx#CodeMapView"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/WorkflowMap.tsx#WorkflowMap"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/WorkflowTrack.tsx#WorkflowTrack"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/SessionLog.tsx#SessionLog"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/CarnetView.tsx#CarnetView"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Modals.tsx#NewTicketModal"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Modals.tsx#TicketModal"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Modals.tsx#ProjectModal"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Modals.tsx#SettingsModal"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/Modals.tsx#TicketsMapModal"
+        },
+        {
+          "from": "Onboarding",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "Onboarding",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "Onboarding",
+          "to": "src/lib/vault.ts#draftFromDetection"
+        },
+        {
+          "from": "Onboarding",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "Onboarding",
+          "to": "src/lib/vault.ts#slugify"
+        },
+        {
+          "from": "Onboarding",
+          "to": "src/lib/vault.ts#saveProject"
+        },
+        {
+          "from": "Onboarding",
+          "to": "src/components/Reactor.tsx#Reactor"
+        }
+      ]
+    },
+    "src/components/Modals.tsx": {
+      "hash": "963c97f70558",
+      "lang": "ts",
+      "exports": [
+        "Modal",
+        "NewTicketModal",
+        "ProjectModal",
+        "ProposalModal",
+        "SettingsModal",
+        "TicketModal",
+        "TicketsMapModal"
+      ],
+      "imports": [
+        "src/components/TicketsMapCanvas.tsx",
+        "src/lib/ai.ts",
+        "src/lib/api.ts",
+        "src/lib/configCheck.ts",
+        "src/lib/ghTicket.ts",
+        "src/lib/store.tsx",
+        "src/lib/ticketMap.ts",
+        "src/lib/types.ts",
+        "src/lib/vault.ts",
+        "src/lib/workflow.ts"
+      ],
+      "importedBy": [
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "Modal": {
+          "line": 14,
+          "calls": [],
+          "lines": 15,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "ProjectModal": {
+          "line": 32,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/lib/configCheck.ts#verifyProjectConfig",
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#draftFromDetection",
+            "src/lib/vault.ts#slugify",
+            "src/lib/vault.ts#saveProject",
+            "src/components/Modals.tsx#Modal"
+          ],
+          "lines": 271,
+          "complexity": 50,
+          "sensitiveTags": [
+            "fs-write",
+            "auth/perm"
+          ]
+        },
+        "TicketModal": {
+          "line": 306,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/lib/ghTicket.ts#useGhOverview",
+            "src/lib/ghTicket.ts#matchTicketGit",
+            "src/lib/vault.ts#saveTicket",
+            "src/lib/vault.ts#deleteTicket",
+            "src/lib/ai.ts#suggestTicket",
+            "src/lib/types.ts#LINK_TYPES",
+            "src/components/Modals.tsx#Modal",
+            "src/lib/workflow.ts#workflowAllowed",
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#addLink"
+          ],
+          "lines": 209,
+          "complexity": 38,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "ProposalModal": {
+          "line": 519,
+          "calls": [
+            "src/components/Modals.tsx#Modal"
+          ],
+          "lines": 84,
+          "complexity": 8,
+          "sensitiveTags": []
+        },
+        "SettingsModal": {
+          "line": 606,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/lib/api.ts#api",
+            "src/components/Modals.tsx#Modal",
+            "src/lib/vault.ts#saveSettings"
+          ],
+          "lines": 159,
+          "complexity": 19,
+          "sensitiveTags": []
+        },
+        "NewTicketModal": {
+          "line": 769,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/lib/ai.ts#suggestTicket",
+            "src/lib/vault.ts#newTicket",
+            "src/lib/vault.ts#saveTicket",
+            "src/components/Modals.tsx#Modal"
+          ],
+          "lines": 197,
+          "complexity": 49,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "TicketsMapModal": {
+          "line": 969,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/lib/ticketMap.ts#analyzeTickets",
+            "src/lib/ticketMap.ts#exportTicketMapHtml",
+            "src/components/Modals.tsx#Modal",
+            "src/components/TicketsMapCanvas.tsx#TicketsMapCanvas"
+          ],
+          "lines": 168,
+          "complexity": 15,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "ProjectModal",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "ProjectModal",
+          "to": "src/lib/configCheck.ts#verifyProjectConfig"
+        },
+        {
+          "from": "ProjectModal",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "ProjectModal",
+          "to": "src/lib/vault.ts#draftFromDetection"
+        },
+        {
+          "from": "ProjectModal",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "ProjectModal",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "ProjectModal",
+          "to": "src/lib/vault.ts#slugify"
+        },
+        {
+          "from": "ProjectModal",
+          "to": "src/lib/vault.ts#saveProject"
+        },
+        {
+          "from": "ProjectModal",
+          "to": "src/components/Modals.tsx#Modal"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/ghTicket.ts#useGhOverview"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/ghTicket.ts#matchTicketGit"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/vault.ts#saveTicket"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/vault.ts#deleteTicket"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/ai.ts#suggestTicket"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/types.ts#LINK_TYPES"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/components/Modals.tsx#Modal"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/workflow.ts#workflowAllowed"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/types.ts#LINK_TYPES"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/types.ts#LINK_TYPES"
+        },
+        {
+          "from": "TicketModal",
+          "to": "src/lib/vault.ts#addLink"
+        },
+        {
+          "from": "ProposalModal",
+          "to": "src/components/Modals.tsx#Modal"
+        },
+        {
+          "from": "SettingsModal",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "SettingsModal",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "SettingsModal",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "SettingsModal",
+          "to": "src/components/Modals.tsx#Modal"
+        },
+        {
+          "from": "SettingsModal",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "SettingsModal",
+          "to": "src/lib/vault.ts#saveSettings"
+        },
+        {
+          "from": "NewTicketModal",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "NewTicketModal",
+          "to": "src/lib/ai.ts#suggestTicket"
+        },
+        {
+          "from": "NewTicketModal",
+          "to": "src/lib/vault.ts#newTicket"
+        },
+        {
+          "from": "NewTicketModal",
+          "to": "src/lib/vault.ts#saveTicket"
+        },
+        {
+          "from": "NewTicketModal",
+          "to": "src/components/Modals.tsx#Modal"
+        },
+        {
+          "from": "TicketsMapModal",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "TicketsMapModal",
+          "to": "src/lib/ticketMap.ts#analyzeTickets"
+        },
+        {
+          "from": "TicketsMapModal",
+          "to": "src/lib/ticketMap.ts#exportTicketMapHtml"
+        },
+        {
+          "from": "TicketsMapModal",
+          "to": "src/components/Modals.tsx#Modal"
+        },
+        {
+          "from": "TicketsMapModal",
+          "to": "src/components/TicketsMapCanvas.tsx#TicketsMapCanvas"
+        }
+      ]
+    },
+    "src/components/ProximityPanel.tsx": {
+      "hash": "c15e98cb4fa6",
+      "lang": "ts",
+      "exports": [
+        "ProximityPanel"
+      ],
+      "imports": [
+        "src/lib/api.ts",
+        "src/lib/proximity.ts",
+        "src/lib/types.ts",
+        "src/lib/vault.ts"
+      ],
+      "importedBy": [
+        "src/components/TicketsView.tsx"
+      ],
+      "functions": {
+        "ProximityPanel": {
+          "line": 27,
+          "calls": [
+            "src/lib/proximity.ts#resolveTicketProximity",
+            "src/lib/vault.ts#projectCwd",
+            "src/lib/api.ts#api",
+            "src/lib/proximity.ts#extractMentionedPaths",
+            "src/lib/proximity.ts#computeProximityFromGraph",
+            "src/lib/proximity.ts#upsertProximityInBody",
+            "src/lib/vault.ts#saveTicket"
+          ],
+          "lines": 98,
+          "complexity": 19,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        }
+      },
+      "links": [
+        {
+          "from": "ProximityPanel",
+          "to": "src/lib/proximity.ts#resolveTicketProximity"
+        },
+        {
+          "from": "ProximityPanel",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "ProximityPanel",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "ProximityPanel",
+          "to": "src/lib/proximity.ts#extractMentionedPaths"
+        },
+        {
+          "from": "ProximityPanel",
+          "to": "src/lib/proximity.ts#computeProximityFromGraph"
+        },
+        {
+          "from": "ProximityPanel",
+          "to": "src/lib/proximity.ts#upsertProximityInBody"
+        },
+        {
+          "from": "ProximityPanel",
+          "to": "src/lib/vault.ts#saveTicket"
+        }
+      ]
+    },
+    "src/components/Reactor.tsx": {
+      "hash": "9ad89f181302",
+      "lang": "ts",
+      "exports": [
+        "Reactor",
+        "ReactorState"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "Reactor": {
+          "line": 4,
+          "calls": [],
+          "lines": 59,
+          "complexity": 4,
+          "sensitiveTags": []
+        }
+      },
+      "links": []
+    },
+    "src/components/SessionLog.tsx": {
+      "hash": "ab76e43bfdf3",
+      "lang": "ts",
+      "exports": [
+        "SessionLog"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src/components/Hud.tsx",
+        "src/components/Sessions.tsx",
+        "src/components/TicketsView.tsx"
+      ],
+      "functions": {
+        "SessionLog": {
+          "line": 4,
+          "calls": [
+            "src/components/SessionLog.tsx#Line"
+          ],
+          "lines": 15,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "short": {
+          "line": 20,
+          "calls": [],
+          "lines": 4,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "toolSummary": {
+          "line": 25,
+          "calls": [
+            "src/components/SessionLog.tsx#short"
+          ],
+          "lines": 5,
+          "complexity": 8,
+          "sensitiveTags": []
+        },
+        "Line": {
+          "line": 31,
+          "calls": [
+            "src/components/SessionLog.tsx#toolSummary",
+            "src/components/SessionLog.tsx#short"
+          ],
+          "lines": 76,
+          "complexity": 37,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "SessionLog",
+          "to": "src/components/SessionLog.tsx#Line"
+        },
+        {
+          "from": "toolSummary",
+          "to": "src/components/SessionLog.tsx#short"
+        },
+        {
+          "from": "Line",
+          "to": "src/components/SessionLog.tsx#toolSummary"
+        },
+        {
+          "from": "Line",
+          "to": "src/components/SessionLog.tsx#short"
+        }
+      ]
+    },
+    "src/components/Sessions.tsx": {
+      "hash": "6a1c2a2a1c70",
+      "lang": "ts",
+      "exports": [
+        "RunnerBar",
+        "SessionsPane",
+        "SessionsWindow",
+        "useSessions"
+      ],
+      "imports": [
+        "src/components/SessionLog.tsx",
+        "src/lib/api.ts",
+        "src/lib/store.tsx",
+        "src/lib/types.ts"
+      ],
+      "importedBy": [
+        "src/App.tsx",
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "useSessions": {
+          "line": 9,
+          "calls": [
+            "src/lib/api.ts#api"
+          ],
+          "lines": 21,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "RunnerBar": {
+          "line": 31,
+          "calls": [],
+          "lines": 36,
+          "complexity": 17,
+          "sensitiveTags": []
+        },
+        "SessionsPane": {
+          "line": 68,
+          "calls": [
+            "src/lib/api.ts#api",
+            "src/components/SessionLog.tsx#SessionLog"
+          ],
+          "lines": 52,
+          "complexity": 14,
+          "sensitiveTags": []
+        },
+        "SessionsWindow": {
+          "line": 122,
+          "calls": [
+            "src/components/Sessions.tsx#useSessions",
+            "src/components/Sessions.tsx#RunnerBar",
+            "src/components/Sessions.tsx#SessionsPane"
+          ],
+          "lines": 17,
+          "complexity": 3,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "useSessions",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "SessionsPane",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "SessionsPane",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "SessionsPane",
+          "to": "src/components/SessionLog.tsx#SessionLog"
+        },
+        {
+          "from": "SessionsWindow",
+          "to": "src/components/Sessions.tsx#useSessions"
+        },
+        {
+          "from": "SessionsWindow",
+          "to": "src/components/Sessions.tsx#RunnerBar"
+        },
+        {
+          "from": "SessionsWindow",
+          "to": "src/components/Sessions.tsx#SessionsPane"
+        }
+      ]
+    },
+    "src/components/TerminalsView.tsx": {
+      "hash": "1e56d33b77c5",
+      "lang": "ts",
+      "exports": [
+        "TerminalsView"
+      ],
+      "imports": [
+        "src/lib/api.ts",
+        "src/lib/types.ts"
+      ],
+      "importedBy": [
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "bytes": {
+          "line": 9,
+          "calls": [],
+          "lines": 1,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "TermPane": {
+          "line": 12,
+          "calls": [
+            "src/components/TerminalsView.tsx#bytes",
+            "src/lib/api.ts#api"
+          ],
+          "lines": 60,
+          "complexity": 14,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "isTerminal": {
+          "line": 75,
+          "calls": [],
+          "lines": 1,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "TerminalsView": {
+          "line": 78,
+          "calls": [
+            "src/lib/api.ts#api",
+            "src/components/TerminalsView.tsx#isTerminal",
+            "src/components/TerminalsView.tsx#TermPane"
+          ],
+          "lines": 77,
+          "complexity": 27,
+          "sensitiveTags": [
+            "exec"
+          ]
+        }
+      },
+      "links": [
+        {
+          "from": "TermPane",
+          "to": "src/components/TerminalsView.tsx#bytes"
+        },
+        {
+          "from": "TermPane",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "TermPane",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "TermPane",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "TerminalsView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "TerminalsView",
+          "to": "src/components/TerminalsView.tsx#isTerminal"
+        },
+        {
+          "from": "TerminalsView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "TerminalsView",
+          "to": "src/components/TerminalsView.tsx#TermPane"
+        },
+        {
+          "from": "TerminalsView",
+          "to": "src/lib/api.ts#api"
+        }
+      ]
+    },
+    "src/components/TicketsMapCanvas.tsx": {
+      "hash": "d538cbf41423",
+      "lang": "ts",
+      "exports": [
+        "TicketsMapCanvas"
+      ],
+      "imports": [
+        "src/lib/ticketMap.ts",
+        "src/lib/types.ts"
+      ],
+      "importedBy": [
+        "src/components/Modals.tsx"
+      ],
+      "functions": {
+        "trunc": {
+          "line": 36,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "buildLayout": {
+          "line": 39,
+          "calls": [
+            "src/lib/types.ts#isLeaf"
+          ],
+          "lines": 182,
+          "complexity": 31,
+          "sensitiveTags": []
+        },
+        "TicketsMapCanvas": {
+          "line": 222,
+          "calls": [
+            "src/components/TicketsMapCanvas.tsx#buildLayout",
+            "src/components/TicketsMapCanvas.tsx#trunc"
+          ],
+          "lines": 205,
+          "complexity": 40,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "buildLayout",
+          "to": "src/lib/types.ts#isLeaf"
+        },
+        {
+          "from": "TicketsMapCanvas",
+          "to": "src/components/TicketsMapCanvas.tsx#buildLayout"
+        },
+        {
+          "from": "TicketsMapCanvas",
+          "to": "src/components/TicketsMapCanvas.tsx#trunc"
+        }
+      ]
+    },
+    "src/components/TicketsView.tsx": {
+      "hash": "bcce52a4d086",
+      "lang": "ts",
+      "exports": [
+        "TicketsView"
+      ],
+      "imports": [
+        "src/components/CarnetView.tsx",
+        "src/components/FeatureAgentsPanel.tsx",
+        "src/components/ProximityPanel.tsx",
+        "src/components/SessionLog.tsx",
+        "src/lib/api.ts",
+        "src/lib/ghTicket.ts",
+        "src/lib/notebook.ts",
+        "src/lib/prompt.ts",
+        "src/lib/store.tsx",
+        "src/lib/types.ts",
+        "src/lib/vault.ts",
+        "src/lib/workflow.ts"
+      ],
+      "importedBy": [
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "PromptEditor": {
+          "line": 17,
+          "calls": [
+            "src/lib/workflow.ts#workflowFor",
+            "src/lib/workflow.ts#workflowNotice",
+            "src/lib/vault.ts#childrenOf",
+            "src/lib/prompt.ts#getPromptOverride",
+            "src/lib/prompt.ts#generateSessionPrompt",
+            "src/lib/prompt.ts#setPromptOverride",
+            "src/lib/vault.ts#saveTicket",
+            "src/lib/workflow.ts#workflowAllowed"
+          ],
+          "lines": 41,
+          "complexity": 16,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "TicketsView": {
+          "line": 60,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/lib/ghTicket.ts#useGhOverview",
+            "src/lib/vault.ts#pulsesUnder",
+            "src/lib/notebook.ts#useNotebook",
+            "src/lib/vault.ts#childrenOf",
+            "src/lib/ghTicket.ts#matchTicketGit",
+            "src/lib/store.tsx#needsPlanning",
+            "src/lib/workflow.ts#workflowAllowed",
+            "src/lib/api.ts#api",
+            "src/lib/workflow.ts#workflowNotice",
+            "src/lib/workflow.ts#workflowFor",
+            "src/components/FeatureAgentsPanel.tsx#FeatureAgentsPanel",
+            "src/components/TicketsView.tsx#PromptEditor",
+            "src/components/ProximityPanel.tsx#ProximityPanel",
+            "src/components/CarnetView.tsx#CarnetView",
+            "src/components/SessionLog.tsx#SessionLog"
+          ],
+          "lines": 157,
+          "complexity": 63,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "PromptEditor",
+          "to": "src/lib/workflow.ts#workflowFor"
+        },
+        {
+          "from": "PromptEditor",
+          "to": "src/lib/workflow.ts#workflowNotice"
+        },
+        {
+          "from": "PromptEditor",
+          "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "PromptEditor",
+          "to": "src/lib/prompt.ts#getPromptOverride"
+        },
+        {
+          "from": "PromptEditor",
+          "to": "src/lib/prompt.ts#generateSessionPrompt"
+        },
+        {
+          "from": "PromptEditor",
+          "to": "src/lib/prompt.ts#setPromptOverride"
+        },
+        {
+          "from": "PromptEditor",
+          "to": "src/lib/vault.ts#saveTicket"
+        },
+        {
+          "from": "PromptEditor",
+          "to": "src/lib/workflow.ts#workflowAllowed"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/ghTicket.ts#useGhOverview"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/vault.ts#pulsesUnder"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/notebook.ts#useNotebook"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/ghTicket.ts#matchTicketGit"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/store.tsx#needsPlanning"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/workflow.ts#workflowAllowed"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/workflow.ts#workflowNotice"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/workflow.ts#workflowFor"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/components/FeatureAgentsPanel.tsx#FeatureAgentsPanel"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/components/TicketsView.tsx#PromptEditor"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/components/ProximityPanel.tsx#ProximityPanel"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/components/CarnetView.tsx#CarnetView"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/components/SessionLog.tsx#SessionLog"
+        }
+      ]
+    },
+    "src/components/Tree.tsx": {
+      "hash": "ee70ca8ac242",
+      "lang": "ts",
+      "exports": [
+        "Tree"
+      ],
+      "imports": [
+        "src/lib/api.ts",
+        "src/lib/ghTicket.ts",
+        "src/lib/store.tsx",
+        "src/lib/types.ts",
+        "src/lib/vault.ts"
+      ],
+      "importedBy": [
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "Tree": {
+          "line": 17,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/lib/ghTicket.ts#useGhOverview",
+            "src/lib/vault.ts#childrenOf",
+            "src/lib/vault.ts#sameKind",
+            "src/lib/vault.ts#saveTicket",
+            "src/lib/types.ts#isLeaf",
+            "src/lib/vault.ts#pulsesUnder",
+            "src/lib/ghTicket.ts#matchTicketGit",
+            "src/lib/api.ts#api",
+            "src/lib/types.ts#LINK_TYPES"
+          ],
+          "lines": 253,
+          "complexity": 69,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        }
+      },
+      "links": [
+        {
+          "from": "Tree",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "Tree",
+          "to": "src/lib/ghTicket.ts#useGhOverview"
+        },
+        {
+          "from": "Tree",
+          "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "Tree",
+          "to": "src/lib/vault.ts#sameKind"
+        },
+        {
+          "from": "Tree",
+          "to": "src/lib/vault.ts#saveTicket"
+        },
+        {
+          "from": "Tree",
+          "to": "src/lib/types.ts#isLeaf"
+        },
+        {
+          "from": "Tree",
+          "to": "src/lib/vault.ts#pulsesUnder"
+        },
+        {
+          "from": "Tree",
+          "to": "src/lib/ghTicket.ts#matchTicketGit"
+        },
+        {
+          "from": "Tree",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "Tree",
+          "to": "src/lib/types.ts#LINK_TYPES"
+        }
+      ]
+    },
+    "src/components/WorkflowMap.tsx": {
+      "hash": "63fa7fcb1a8a",
+      "lang": "ts",
+      "exports": [
+        "WorkflowMap"
+      ],
+      "imports": [
+        "src/lib/types.ts",
+        "src/lib/workflow.ts"
+      ],
+      "importedBy": [
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "StatusGlyph": {
+          "line": 57,
+          "calls": [],
+          "lines": 36,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "Conduit": {
+          "line": 94,
+          "calls": [],
+          "lines": 11,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "WorkflowMap": {
+          "line": 107,
+          "calls": [
+            "src/lib/workflow.ts#workflowBranches",
+            "src/components/WorkflowMap.tsx#tNodeHasRetry",
+            "src/components/WorkflowMap.tsx#StatusGlyph",
+            "src/components/WorkflowMap.tsx#Conduit"
+          ],
+          "lines": 282,
+          "complexity": 83,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "tNodeHasRetry": {
+          "line": 390,
+          "calls": [],
+          "lines": 3,
+          "complexity": 3,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "WorkflowMap",
+          "to": "src/lib/workflow.ts#workflowBranches"
+        },
+        {
+          "from": "WorkflowMap",
+          "to": "src/components/WorkflowMap.tsx#tNodeHasRetry"
+        },
+        {
+          "from": "WorkflowMap",
+          "to": "src/components/WorkflowMap.tsx#StatusGlyph"
+        },
+        {
+          "from": "WorkflowMap",
+          "to": "src/components/WorkflowMap.tsx#Conduit"
+        }
+      ]
+    },
+    "src/components/WorkflowTrack.tsx": {
+      "hash": "ecd2cf0050e2",
+      "lang": "ts",
+      "exports": [
+        "WorkflowTrack"
+      ],
+      "imports": [
+        "src/lib/workflow.ts"
+      ],
+      "importedBy": [
+        "src/components/Hud.tsx"
+      ],
+      "functions": {
+        "WorkflowTrack": {
+          "line": 13,
+          "calls": [],
+          "lines": 41,
+          "complexity": 12,
+          "sensitiveTags": []
+        }
+      },
+      "links": []
+    },
+    "src/lib/ai.ts": {
+      "hash": "c095957f736b",
+      "lang": "ts",
+      "exports": [
+        "CycleProposal",
+        "PulseProposal",
+        "TicketSuggestion",
+        "buildProposeCyclesPrompt",
+        "proposeCycles",
+        "proposePulses",
+        "suggestTicket"
+      ],
+      "imports": [
+        "src/lib/api.ts",
+        "src/lib/types.ts",
+        "src/lib/vault.ts"
+      ],
+      "importedBy": [
+        "src/components/FeatureAgentsPanel.tsx",
+        "src/components/Modals.tsx",
+        "src/lib/store.tsx"
+      ],
+      "functions": {
+        "extractJson": {
+          "line": 15,
+          "calls": [],
+          "lines": 8,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "buildProposeCyclesPrompt": {
+          "line": 29,
+          "calls": [],
+          "lines": 20,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "proposeCycles": {
+          "line": 51,
+          "calls": [
+            "src/lib/ai.ts#buildProposeCyclesPrompt",
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#projectCwd",
+            "src/lib/vault.ts#engineBin",
+            "src/lib/ai.ts#extractJson"
+          ],
+          "lines": 19,
+          "complexity": 8,
+          "sensitiveTags": []
+        },
+        "proposePulses": {
+          "line": 72,
+          "calls": [
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#projectCwd",
+            "src/lib/vault.ts#engineBin",
+            "src/lib/ai.ts#extractJson"
+          ],
+          "lines": 24,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "suggestTicket": {
+          "line": 106,
+          "calls": [
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#projectCwd",
+            "src/lib/vault.ts#engineBin",
+            "src/lib/ai.ts#extractJson"
+          ],
+          "lines": 53,
+          "complexity": 22,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "proposeCycles",
+          "to": "src/lib/ai.ts#buildProposeCyclesPrompt"
+        },
+        {
+          "from": "proposeCycles",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "proposeCycles",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "proposeCycles",
+          "to": "src/lib/vault.ts#engineBin"
+        },
+        {
+          "from": "proposeCycles",
+          "to": "src/lib/ai.ts#extractJson"
+        },
+        {
+          "from": "proposePulses",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "proposePulses",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "proposePulses",
+          "to": "src/lib/vault.ts#engineBin"
+        },
+        {
+          "from": "proposePulses",
+          "to": "src/lib/ai.ts#extractJson"
+        },
+        {
+          "from": "suggestTicket",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "suggestTicket",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "suggestTicket",
+          "to": "src/lib/vault.ts#engineBin"
+        },
+        {
+          "from": "suggestTicket",
+          "to": "src/lib/ai.ts#extractJson"
+        }
+      ]
+    },
+    "src/lib/api.ts": {
+      "hash": "19e5f800ceda",
+      "lang": "ts",
+      "exports": [
+        "CliCheck",
+        "DetectedProject",
+        "GhBranchGroup",
+        "GhBranchRow",
+        "GhCi",
+        "GhOverview",
+        "GhPrAction",
+        "GhPrDetail",
+        "GhPrGroup",
+        "GhPrRow",
+        "MdFile",
+        "PathCheck",
+        "VaultStatus",
+        "api"
+      ],
+      "imports": [
+        "src/lib/types.ts"
+      ],
+      "importedBy": [
+        "src/components/CodeMapView.tsx",
+        "src/components/FilesView.tsx",
+        "src/components/GithubView.tsx",
+        "src/components/Hud.tsx",
+        "src/components/Modals.tsx",
+        "src/components/ProximityPanel.tsx",
+        "src/components/Sessions.tsx",
+        "src/components/TerminalsView.tsx",
+        "src/components/TicketsView.tsx",
+        "src/components/Tree.tsx",
+        "src/lib/ai.ts",
+        "src/lib/configCheck.ts",
+        "src/lib/featureAgents.ts",
+        "src/lib/ghTicket.ts",
+        "src/lib/notebook.ts",
+        "src/lib/store.tsx",
+        "src/lib/vault.ts"
+      ],
+      "functions": {},
+      "links": []
+    },
+    "src/lib/codeFlow.ts": {
+      "hash": "a6263139ae95",
+      "lang": "ts",
+      "exports": [
+        "FlowCandidate",
+        "FlowFunctionInfo",
+        "FlowGraphNode",
+        "FlowStep",
+        "FlowTrace",
+        "findFlowCandidates",
+        "traceExecutionFlow"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src/components/CodeMapView.tsx"
+      ],
+      "functions": {
+        "stripAccents": {
+          "line": 67,
+          "calls": [],
+          "lines": 3,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "expandTokens": {
+          "line": 71,
+          "calls": [
+            "src/lib/codeFlow.ts#stripAccents"
+          ],
+          "lines": 14,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "findFlowCandidates": {
+          "line": 87,
+          "calls": [
+            "src/lib/codeFlow.ts#expandTokens",
+            "src/lib/codeFlow.ts#stripAccents"
+          ],
+          "lines": 49,
+          "complexity": 22,
+          "sensitiveTags": []
+        },
+        "traceExecutionFlow": {
+          "line": 138,
+          "calls": [],
+          "lines": 58,
+          "complexity": 19,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "expandTokens",
+          "to": "src/lib/codeFlow.ts#stripAccents"
+        },
+        {
+          "from": "findFlowCandidates",
+          "to": "src/lib/codeFlow.ts#expandTokens"
+        },
+        {
+          "from": "findFlowCandidates",
+          "to": "src/lib/codeFlow.ts#stripAccents"
+        }
+      ]
+    },
+    "src/lib/configCheck.ts": {
+      "hash": "6e5b991c3f71",
+      "lang": "ts",
+      "exports": [
+        "CheckStatus",
+        "ConfigCheckItem",
+        "verifyProjectConfig"
+      ],
+      "imports": [
+        "src/lib/api.ts",
+        "src/lib/csv.ts",
+        "src/lib/notebook.ts",
+        "src/lib/types.ts",
+        "src/lib/vault.ts"
+      ],
+      "importedBy": [
+        "src/components/Modals.tsx"
+      ],
+      "functions": {
+        "isAbs": {
+          "line": 16,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "resolveRepoPath": {
+          "line": 18,
+          "calls": [
+            "src/lib/configCheck.ts#isAbs"
+          ],
+          "lines": 2,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "parentDir": {
+          "line": 21,
+          "calls": [],
+          "lines": 4,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "verifyProjectConfig": {
+          "line": 30,
+          "calls": [
+            "src/lib/api.ts#api",
+            "src/lib/configCheck.ts#isAbs",
+            "src/lib/configCheck.ts#resolveRepoPath",
+            "src/lib/configCheck.ts#parentDir",
+            "src/lib/vault.ts#csvPathFor",
+            "src/lib/csv.ts#parseCsv"
+          ],
+          "lines": 251,
+          "complexity": 64,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        }
+      },
+      "links": [
+        {
+          "from": "resolveRepoPath",
+          "to": "src/lib/configCheck.ts#isAbs"
+        },
+        {
+          "from": "verifyProjectConfig",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "verifyProjectConfig",
+          "to": "src/lib/configCheck.ts#isAbs"
+        },
+        {
+          "from": "verifyProjectConfig",
+          "to": "src/lib/configCheck.ts#resolveRepoPath"
+        },
+        {
+          "from": "verifyProjectConfig",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "verifyProjectConfig",
+          "to": "src/lib/configCheck.ts#parentDir"
+        },
+        {
+          "from": "verifyProjectConfig",
+          "to": "src/lib/vault.ts#csvPathFor"
+        },
+        {
+          "from": "verifyProjectConfig",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "verifyProjectConfig",
+          "to": "src/lib/csv.ts#parseCsv"
+        },
+        {
+          "from": "verifyProjectConfig",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "verifyProjectConfig",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "verifyProjectConfig",
+          "to": "src/lib/api.ts#api"
+        }
+      ]
+    },
+    "src/lib/consignes.ts": {
+      "hash": "5f83e90e7e40",
+      "lang": "ts",
+      "exports": [
+        "consignes"
+      ],
+      "imports": [
+        "src/lib/types.ts",
+        "src/lib/workflow.ts"
+      ],
+      "importedBy": [
+        "src/lib/prompt.ts"
+      ],
+      "functions": {
+        "consignes": {
+          "line": 6,
+          "calls": [],
+          "lines": 40,
+          "complexity": 9,
+          "sensitiveTags": []
+        }
+      },
+      "links": []
+    },
+    "src/lib/csv.ts": {
+      "hash": "bf7e10b1294c",
+      "lang": "ts",
+      "exports": [
+        "CsvTable",
+        "STD_COLS",
+        "normStatus",
+        "normType",
+        "normalizeHeader",
+        "normalizeRow",
+        "parseCsv",
+        "toCsv"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src/lib/configCheck.ts",
+        "src/lib/vault.ts"
+      ],
+      "functions": {
+        "parseCsv": {
+          "line": 8,
+          "calls": [],
+          "lines": 45,
+          "complexity": 27,
+          "sensitiveTags": []
+        },
+        "esc": {
+          "line": 54,
+          "calls": [],
+          "lines": 1,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "toCsv": {
+          "line": 56,
+          "calls": [
+            "src/lib/csv.ts#esc"
+          ],
+          "lines": 3,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "normalizeRow": {
+          "line": 81,
+          "calls": [],
+          "lines": 30,
+          "complexity": 12,
+          "sensitiveTags": []
+        },
+        "normalizeHeader": {
+          "line": 112,
+          "calls": [],
+          "lines": 5,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "normType": {
+          "line": 118,
+          "calls": [],
+          "lines": 7,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "normStatus": {
+          "line": 126,
+          "calls": [],
+          "lines": 8,
+          "complexity": 5,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "toCsv",
+          "to": "src/lib/csv.ts#esc"
+        }
+      ]
+    },
+    "src/lib/featureAgents.ts": {
+      "hash": "18bf59a3fc95",
+      "lang": "ts",
+      "exports": [
+        "FEATURE_AGENTS",
+        "FeatureAgent",
+        "buildFeatureAgentPrompt",
+        "getFeatureAgentResult",
+        "runFeatureAgent",
+        "setFeatureAgentResult"
+      ],
+      "imports": [
+        "src/lib/api.ts",
+        "src/lib/types.ts",
+        "src/lib/vault.ts"
+      ],
+      "importedBy": [
+        "src/components/FeatureAgentsPanel.tsx"
+      ],
+      "functions": {
+        "buildFeatureAgentPrompt": {
+          "line": 105,
+          "calls": [],
+          "lines": 20,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "resultKey": {
+          "line": 126,
+          "calls": [],
+          "lines": 2,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "getFeatureAgentResult": {
+          "line": 129,
+          "calls": [
+            "src/lib/featureAgents.ts#resultKey"
+          ],
+          "lines": 7,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "setFeatureAgentResult": {
+          "line": 137,
+          "calls": [
+            "src/lib/featureAgents.ts#resultKey"
+          ],
+          "lines": 9,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "runFeatureAgent": {
+          "line": 148,
+          "calls": [
+            "src/lib/featureAgents.ts#buildFeatureAgentPrompt",
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#projectCwd",
+            "src/lib/vault.ts#engineBin",
+            "src/lib/featureAgents.ts#setFeatureAgentResult"
+          ],
+          "lines": 14,
+          "complexity": 1,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "getFeatureAgentResult",
+          "to": "src/lib/featureAgents.ts#resultKey"
+        },
+        {
+          "from": "setFeatureAgentResult",
+          "to": "src/lib/featureAgents.ts#resultKey"
+        },
+        {
+          "from": "runFeatureAgent",
+          "to": "src/lib/featureAgents.ts#buildFeatureAgentPrompt"
+        },
+        {
+          "from": "runFeatureAgent",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "runFeatureAgent",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "runFeatureAgent",
+          "to": "src/lib/vault.ts#engineBin"
+        },
+        {
+          "from": "runFeatureAgent",
+          "to": "src/lib/featureAgents.ts#setFeatureAgentResult"
+        }
+      ]
+    },
+    "src/lib/ghTicket.ts": {
+      "hash": "3c3552fab1e6",
+      "lang": "ts",
+      "exports": [
+        "BRANCH_GROUP_LABEL",
+        "PR_GROUP_LABEL",
+        "matchTicketGit",
+        "useGhOverview"
+      ],
+      "imports": [
+        "src/lib/api.ts"
+      ],
+      "importedBy": [
+        "src/components/Modals.tsx",
+        "src/components/TicketsView.tsx",
+        "src/components/Tree.tsx"
+      ],
+      "functions": {
+        "useGhOverview": {
+          "line": 24,
+          "calls": [
+            "src/lib/api.ts#api"
+          ],
+          "lines": 31,
+          "complexity": 8,
+          "sensitiveTags": []
+        },
+        "escapeRegExp": {
+          "line": 56,
+          "calls": [],
+          "lines": 3,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "matchTicketGit": {
+          "line": 61,
+          "calls": [
+            "src/lib/ghTicket.ts#escapeRegExp"
+          ],
+          "lines": 10,
+          "complexity": 8,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "useGhOverview",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "matchTicketGit",
+          "to": "src/lib/ghTicket.ts#escapeRegExp"
+        }
+      ]
+    },
+    "src/lib/notebook.ts": {
+      "hash": "047710af9f3b",
+      "lang": "ts",
+      "exports": [
+        "DEFAULT_NOTEBOOK",
+        "NotebookEntry",
+        "detectNotebook",
+        "useNotebook"
+      ],
+      "imports": [
+        "src/lib/api.ts",
+        "src/lib/types.ts",
+        "src/lib/workflow.ts"
+      ],
+      "importedBy": [
+        "src/components/CarnetView.tsx",
+        "src/components/Hud.tsx",
+        "src/components/TicketsView.tsx",
+        "src/lib/configCheck.ts"
+      ],
+      "functions": {
+        "detectNotebook": {
+          "line": 26,
+          "calls": [
+            "src/lib/workflow.ts#sessionEvents"
+          ],
+          "lines": 13,
+          "complexity": 14,
+          "sensitiveTags": []
+        },
+        "absolute": {
+          "line": 40,
+          "calls": [],
+          "lines": 1,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "resolvePattern": {
+          "line": 43,
+          "calls": [
+            "src/lib/notebook.ts#absolute",
+            "src/lib/api.ts#api"
+          ],
+          "lines": 9,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "parse": {
+          "line": 53,
+          "calls": [
+            "src/lib/workflow.ts#normalize"
+          ],
+          "lines": 43,
+          "complexity": 29,
+          "sensitiveTags": []
+        },
+        "useNotebook": {
+          "line": 98,
+          "calls": [
+            "src/lib/notebook.ts#detectNotebook",
+            "src/lib/notebook.ts#resolvePattern",
+            "src/lib/notebook.ts#absolute",
+            "src/lib/api.ts#api",
+            "src/lib/notebook.ts#parse"
+          ],
+          "lines": 43,
+          "complexity": 26,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "detectNotebook",
+          "to": "src/lib/workflow.ts#sessionEvents"
+        },
+        {
+          "from": "resolvePattern",
+          "to": "src/lib/notebook.ts#absolute"
+        },
+        {
+          "from": "resolvePattern",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "parse",
+          "to": "src/lib/workflow.ts#normalize"
+        },
+        {
+          "from": "useNotebook",
+          "to": "src/lib/notebook.ts#detectNotebook"
+        },
+        {
+          "from": "useNotebook",
+          "to": "src/lib/notebook.ts#resolvePattern"
+        },
+        {
+          "from": "useNotebook",
+          "to": "src/lib/notebook.ts#absolute"
+        },
+        {
+          "from": "useNotebook",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "useNotebook",
+          "to": "src/lib/notebook.ts#parse"
+        }
+      ]
+    },
+    "src/lib/prompt.ts": {
+      "hash": "ec9cf6305595",
+      "lang": "ts",
+      "exports": [
+        "buildSessionPrompt",
+        "generateSessionPrompt",
+        "getPromptOverride",
+        "setPromptOverride"
+      ],
+      "imports": [
+        "src/lib/consignes.ts",
+        "src/lib/types.ts",
+        "src/lib/vault.ts",
+        "src/lib/workflow.ts"
+      ],
+      "importedBy": [
+        "src/components/TicketsView.tsx",
+        "src/lib/store.tsx"
+      ],
+      "functions": {
+        "section": {
+          "line": 7,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "key": {
+          "line": 9,
+          "calls": [],
+          "lines": 1,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "getPromptOverride": {
+          "line": 11,
+          "calls": [
+            "src/lib/prompt.ts#key"
+          ],
+          "lines": 3,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "setPromptOverride": {
+          "line": 14,
+          "calls": [
+            "src/lib/prompt.ts#key"
+          ],
+          "lines": 3,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "buildSessionPrompt": {
+          "line": 19,
+          "calls": [
+            "src/lib/prompt.ts#getPromptOverride",
+            "src/lib/prompt.ts#generateSessionPrompt"
+          ],
+          "lines": 3,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "generateSessionPrompt": {
+          "line": 24,
+          "calls": [
+            "src/lib/vault.ts#projectCwd",
+            "src/lib/prompt.ts#section",
+            "src/lib/types.ts#LINK_TYPES",
+            "src/lib/vault.ts#linkedBrainNotes",
+            "src/lib/workflow.ts#workflowFor",
+            "src/lib/consignes.ts#consignes"
+          ],
+          "lines": 43,
+          "complexity": 18,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "getPromptOverride",
+          "to": "src/lib/prompt.ts#key"
+        },
+        {
+          "from": "setPromptOverride",
+          "to": "src/lib/prompt.ts#key"
+        },
+        {
+          "from": "buildSessionPrompt",
+          "to": "src/lib/prompt.ts#getPromptOverride"
+        },
+        {
+          "from": "buildSessionPrompt",
+          "to": "src/lib/prompt.ts#generateSessionPrompt"
+        },
+        {
+          "from": "generateSessionPrompt",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "generateSessionPrompt",
+          "to": "src/lib/prompt.ts#section"
+        },
+        {
+          "from": "generateSessionPrompt",
+          "to": "src/lib/types.ts#LINK_TYPES"
+        },
+        {
+          "from": "generateSessionPrompt",
+          "to": "src/lib/vault.ts#linkedBrainNotes"
+        },
+        {
+          "from": "generateSessionPrompt",
+          "to": "src/lib/workflow.ts#workflowFor"
+        },
+        {
+          "from": "generateSessionPrompt",
+          "to": "src/lib/consignes.ts#consignes"
+        }
+      ]
+    },
+    "src/lib/proximity.ts": {
+      "hash": "0e25b6248114",
+      "lang": "ts",
+      "exports": [
+        "CodeGraphJson",
+        "CodeGraphNode",
+        "ProximityEntry",
+        "ProximityLevel",
+        "ProximityScope",
+        "computeProximityFromGraph",
+        "extractMentionedPaths",
+        "formatProximityMarkdown",
+        "parseProximity",
+        "resolveTicketProximity",
+        "upsertProximityInBody"
+      ],
+      "imports": [
+        "src/lib/types.ts"
+      ],
+      "importedBy": [
+        "src/components/ProximityPanel.tsx"
+      ],
+      "functions": {
+        "parseEntry": {
+          "line": 32,
+          "calls": [],
+          "lines": 14,
+          "complexity": 17,
+          "sensitiveTags": []
+        },
+        "parseProximity": {
+          "line": 48,
+          "calls": [
+            "src/lib/proximity.ts#parseEntry"
+          ],
+          "lines": 47,
+          "complexity": 28,
+          "sensitiveTags": []
+        },
+        "collectDescendants": {
+          "line": 96,
+          "calls": [],
+          "lines": 16,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "resolveTicketProximity": {
+          "line": 114,
+          "calls": [
+            "src/lib/proximity.ts#parseProximity",
+            "src/lib/proximity.ts#collectDescendants"
+          ],
+          "lines": 38,
+          "complexity": 13,
+          "sensitiveTags": []
+        },
+        "extractMentionedPaths": {
+          "line": 154,
+          "calls": [],
+          "lines": 8,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "computeProximityFromGraph": {
+          "line": 164,
+          "calls": [],
+          "lines": 54,
+          "complexity": 22,
+          "sensitiveTags": []
+        },
+        "formatProximityMarkdown": {
+          "line": 219,
+          "calls": [],
+          "lines": 21,
+          "complexity": 10,
+          "sensitiveTags": []
+        },
+        "upsertProximityInBody": {
+          "line": 242,
+          "calls": [
+            "src/lib/proximity.ts#formatProximityMarkdown"
+          ],
+          "lines": 18,
+          "complexity": 6,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "parseProximity",
+          "to": "src/lib/proximity.ts#parseEntry"
+        },
+        {
+          "from": "resolveTicketProximity",
+          "to": "src/lib/proximity.ts#parseProximity"
+        },
+        {
+          "from": "resolveTicketProximity",
+          "to": "src/lib/proximity.ts#collectDescendants"
+        },
+        {
+          "from": "upsertProximityInBody",
+          "to": "src/lib/proximity.ts#formatProximityMarkdown"
+        }
+      ]
+    },
+    "src/lib/store.tsx": {
+      "hash": "7ea1ab702638",
+      "lang": "ts",
+      "exports": [
+        "PlanOptions",
+        "RunState",
+        "RunnerCommand",
+        "StoreProvider",
+        "needsPlanning",
+        "useStore"
+      ],
+      "imports": [
+        "src/lib/ai.ts",
+        "src/lib/api.ts",
+        "src/lib/prompt.ts",
+        "src/lib/types.ts",
+        "src/lib/vault.ts",
+        "src/lib/voice.ts"
+      ],
+      "importedBy": [
+        "src/App.tsx",
+        "src/components/FeatureAgentsPanel.tsx",
+        "src/components/Hud.tsx",
+        "src/components/Modals.tsx",
+        "src/components/Sessions.tsx",
+        "src/components/TicketsView.tsx",
+        "src/components/Tree.tsx"
+      ],
+      "functions": {
+        "useStore": {
+          "line": 75,
+          "calls": [],
+          "lines": 5,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "rootOf": {
+          "line": 82,
+          "calls": [],
+          "lines": 6,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "needsPlanning": {
+          "line": 93,
+          "calls": [
+            "src/lib/vault.ts#childrenOf"
+          ],
+          "lines": 7,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "planInto": {
+          "line": 102,
+          "calls": [
+            "src/lib/vault.ts#newTicket",
+            "src/lib/vault.ts#saveTicket",
+            "src/lib/vault.ts#childrenOf",
+            "src/lib/ai.ts#proposeCycles",
+            "src/lib/ai.ts#proposePulses",
+            "src/lib/vault.ts#loadTickets"
+          ],
+          "lines": 26,
+          "complexity": 14,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "errMsg": {
+          "line": 129,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "StoreProvider": {
+          "line": 131,
+          "calls": [
+            "src/lib/vault.ts#loadProjects",
+            "src/lib/vault.ts#loadTickets",
+            "src/lib/vault.ts#initVault",
+            "src/lib/vault.ts#loadSettings",
+            "src/lib/store.tsx#errMsg",
+            "src/lib/vault.ts#watchTickets",
+            "src/lib/prompt.ts#buildSessionPrompt",
+            "src/lib/vault.ts#saveTicket",
+            "src/lib/vault.ts#rollupStatuses",
+            "src/lib/store.tsx#rootOf",
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#projectCwd",
+            "src/lib/vault.ts#engineBin",
+            "src/lib/types.ts#isLeaf",
+            "src/lib/store.tsx#needsPlanning",
+            "src/lib/voice.ts#say",
+            "src/lib/store.tsx#planInto",
+            "src/lib/vault.ts#pulsesUnder",
+            "src/lib/vault.ts#writeJournal",
+            "src/lib/vault.ts#childrenOf",
+            "src/lib/vault.ts#newTicket"
+          ],
+          "lines": 396,
+          "complexity": 112,
+          "sensitiveTags": [
+            "exec",
+            "fs-write",
+            "auth/perm"
+          ]
+        }
+      },
+      "links": [
+        {
+          "from": "needsPlanning",
+          "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/vault.ts#newTicket"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/vault.ts#saveTicket"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/ai.ts#proposeCycles"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/ai.ts#proposePulses"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/vault.ts#loadTickets"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#loadProjects"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#loadTickets"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#initVault"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#loadSettings"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/store.tsx#errMsg"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#watchTickets"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/prompt.ts#buildSessionPrompt"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#saveTicket"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#rollupStatuses"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/store.tsx#rootOf"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#engineBin"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/types.ts#isLeaf"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/store.tsx#needsPlanning"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/voice.ts#say"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/store.tsx#planInto"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#pulsesUnder"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#writeJournal"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/vault.ts#newTicket"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/api.ts#api"
+        }
+      ]
+    },
+    "src/lib/ticketMap.ts": {
+      "hash": "3c1857050e3f",
+      "lang": "ts",
+      "exports": [
+        "FeatureStat",
+        "TicketMapAnalysis",
+        "analyzeTickets",
+        "exportTicketMapHtml"
+      ],
+      "imports": [
+        "src/lib/types.ts"
+      ],
+      "importedBy": [
+        "src/components/Modals.tsx",
+        "src/components/TicketsMapCanvas.tsx"
+      ],
+      "functions": {
+        "analyzeTickets": {
+          "line": 26,
+          "calls": [],
+          "lines": 106,
+          "complexity": 34,
+          "sensitiveTags": []
+        },
+        "exportTicketMapHtml": {
+          "line": 133,
+          "calls": [],
+          "lines": 43,
+          "complexity": 2,
+          "sensitiveTags": []
+        }
+      },
+      "links": []
+    },
+    "src/lib/types.ts": {
+      "hash": "7f2ec5a02779",
+      "lang": "ts",
+      "exports": [
+        "AiEngine",
+        "BugCause",
+        "LINK_LABELS",
+        "LINK_TYPES",
+        "LinkType",
+        "PermissionMode",
+        "Project",
+        "RunMode",
+        "STATUS_LABELS",
+        "SessionMeta",
+        "SessionRecord",
+        "Settings",
+        "Status",
+        "TYPE_LABELS",
+        "Ticket",
+        "TicketType",
+        "isLeaf"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src/components/CodeMapView.tsx",
+        "src/components/FeatureAgentsPanel.tsx",
+        "src/components/FilesView.tsx",
+        "src/components/Graph.tsx",
+        "src/components/Hud.tsx",
+        "src/components/Modals.tsx",
+        "src/components/ProximityPanel.tsx",
+        "src/components/Sessions.tsx",
+        "src/components/TerminalsView.tsx",
+        "src/components/TicketsMapCanvas.tsx",
+        "src/components/TicketsView.tsx",
+        "src/components/Tree.tsx",
+        "src/components/WorkflowMap.tsx",
+        "src/lib/ai.ts",
+        "src/lib/api.ts",
+        "src/lib/configCheck.ts",
+        "src/lib/consignes.ts",
+        "src/lib/featureAgents.ts",
+        "src/lib/notebook.ts",
+        "src/lib/prompt.ts",
+        "src/lib/proximity.ts",
+        "src/lib/store.tsx",
+        "src/lib/ticketMap.ts",
+        "src/lib/vault.ts",
+        "src/lib/workflow.ts"
+      ],
+      "functions": {
+        "isLeaf": {
+          "line": 39,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": []
+        }
+      },
+      "links": []
+    },
+    "src/lib/vault.ts": {
+      "hash": "50e73aca6d29",
+      "lang": "ts",
+      "exports": [
+        "DEFAULT_TYPE_CODE",
+        "addLink",
+        "childrenOf",
+        "csvPathFor",
+        "deleteTicket",
+        "draftFromDetection",
+        "engineBin",
+        "getVaultRoot",
+        "initVault",
+        "linkedBrainNotes",
+        "loadProjects",
+        "loadSettings",
+        "loadTickets",
+        "newTicket",
+        "nextTicketId",
+        "parseMd",
+        "projectCwd",
+        "pulsesUnder",
+        "rollupStatuses",
+        "sameKind",
+        "saveProject",
+        "saveSettings",
+        "saveTicket",
+        "serializeMd",
+        "slugify",
+        "ticketPrefix",
+        "watchTickets",
+        "wikilinks",
+        "writeJournal"
+      ],
+      "imports": [
+        "src/lib/api.ts",
+        "src/lib/csv.ts",
+        "src/lib/types.ts"
+      ],
+      "importedBy": [
+        "src/components/CodeMapView.tsx",
+        "src/components/FeatureAgentsPanel.tsx",
+        "src/components/Graph.tsx",
+        "src/components/Hud.tsx",
+        "src/components/Modals.tsx",
+        "src/components/ProximityPanel.tsx",
+        "src/components/TicketsView.tsx",
+        "src/components/Tree.tsx",
+        "src/lib/ai.ts",
+        "src/lib/configCheck.ts",
+        "src/lib/featureAgents.ts",
+        "src/lib/prompt.ts",
+        "src/lib/store.tsx"
+      ],
+      "functions": {
+        "getVaultRoot": {
+          "line": 18,
+          "calls": [],
+          "lines": 1,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "initVault": {
+          "line": 20,
+          "calls": [
+            "src/lib/api.ts#api"
+          ],
+          "lines": 5,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "parseMd": {
+          "line": 28,
+          "calls": [],
+          "lines": 11,
+          "complexity": 10,
+          "sensitiveTags": []
+        },
+        "serializeMd": {
+          "line": 40,
+          "calls": [],
+          "lines": 9,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "unlink": {
+          "line": 50,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "link": {
+          "line": 51,
+          "calls": [],
+          "lines": 1,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "engineBin": {
+          "line": 64,
+          "calls": [],
+          "lines": 1,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "loadSettings": {
+          "line": 66,
+          "calls": [
+            "src/lib/api.ts#api"
+          ],
+          "lines": 9,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "saveSettings": {
+          "line": 76,
+          "calls": [
+            "src/lib/api.ts#api"
+          ],
+          "lines": 1,
+          "complexity": 1,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "slugify": {
+          "line": 80,
+          "calls": [],
+          "lines": 10,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "loadProjects": {
+          "line": 93,
+          "calls": [
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#parseMd"
+          ],
+          "lines": 35,
+          "complexity": 19,
+          "sensitiveTags": [
+            "auth/perm"
+          ]
+        },
+        "saveProject": {
+          "line": 129,
+          "calls": [
+            "src/lib/vault.ts#serializeMd",
+            "src/lib/api.ts#api"
+          ],
+          "lines": 25,
+          "complexity": 8,
+          "sensitiveTags": [
+            "fs-write",
+            "auth/perm"
+          ]
+        },
+        "projectCwd": {
+          "line": 156,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "draftFromDetection": {
+          "line": 159,
+          "calls": [],
+          "lines": 29,
+          "complexity": 10,
+          "sensitiveTags": [
+            "auth/perm"
+          ]
+        },
+        "toTicket": {
+          "line": 194,
+          "calls": [
+            "src/lib/vault.ts#parseMd",
+            "src/lib/vault.ts#unlink"
+          ],
+          "lines": 25,
+          "complexity": 13,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "loadTicketsMd": {
+          "line": 220,
+          "calls": [
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#toTicket",
+            "src/lib/vault.ts#idNum"
+          ],
+          "lines": 11,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "idNum": {
+          "line": 232,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "ticketPrefix": {
+          "line": 241,
+          "calls": [],
+          "lines": 5,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "nextTicketId": {
+          "line": 248,
+          "calls": [
+            "src/lib/vault.ts#ticketPrefix",
+            "src/lib/vault.ts#idNum"
+          ],
+          "lines": 9,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "saveTicketMd": {
+          "line": 258,
+          "calls": [
+            "src/lib/vault.ts#link",
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#serializeMd"
+          ],
+          "lines": 21,
+          "complexity": 8,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "newTicket": {
+          "line": 280,
+          "calls": [
+            "src/lib/vault.ts#nextTicketId",
+            "src/lib/vault.ts#sameKind"
+          ],
+          "lines": 22,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "sameKind": {
+          "line": 304,
+          "calls": [
+            "src/lib/types.ts#isLeaf"
+          ],
+          "lines": 1,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "childrenOf": {
+          "line": 307,
+          "calls": [],
+          "lines": 2,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "pulsesUnder": {
+          "line": 311,
+          "calls": [
+            "src/lib/types.ts#isLeaf",
+            "src/lib/vault.ts#childrenOf"
+          ],
+          "lines": 7,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "rollupStatuses": {
+          "line": 320,
+          "calls": [
+            "src/lib/vault.ts#childrenOf"
+          ],
+          "lines": 22,
+          "complexity": 11,
+          "sensitiveTags": []
+        },
+        "addLink": {
+          "line": 343,
+          "calls": [],
+          "lines": 4,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "wikilinks": {
+          "line": 350,
+          "calls": [],
+          "lines": 2,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "linkedBrainNotes": {
+          "line": 354,
+          "calls": [
+            "src/lib/api.ts#api"
+          ],
+          "lines": 11,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "writeJournal": {
+          "line": 366,
+          "calls": [
+            "src/lib/vault.ts#link",
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#serializeMd"
+          ],
+          "lines": 26,
+          "complexity": 5,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "csvRoot": {
+          "line": 410,
+          "calls": [],
+          "lines": 1,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "csvPathFor": {
+          "line": 413,
+          "calls": [
+            "src/lib/vault.ts#csvRoot",
+            "src/lib/api.ts#api"
+          ],
+          "lines": 13,
+          "complexity": 8,
+          "sensitiveTags": []
+        },
+        "serial": {
+          "line": 430,
+          "calls": [],
+          "lines": 5,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "normLinkType": {
+          "line": 436,
+          "calls": [],
+          "lines": 8,
+          "complexity": 11,
+          "sensitiveTags": []
+        },
+        "parseLinks": {
+          "line": 445,
+          "calls": [
+            "src/lib/vault.ts#normLinkType"
+          ],
+          "lines": 10,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "linksToString": {
+          "line": 455,
+          "calls": [
+            "src/lib/types.ts#LINK_TYPES"
+          ],
+          "lines": 2,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "rowToTicket": {
+          "line": 458,
+          "calls": [
+            "src/lib/csv.ts#normType",
+            "src/lib/csv.ts#normStatus",
+            "src/lib/vault.ts#parseLinks"
+          ],
+          "lines": 18,
+          "complexity": 15,
+          "sensitiveTags": []
+        },
+        "ticketToRow": {
+          "line": 477,
+          "calls": [
+            "src/lib/vault.ts#linksToString"
+          ],
+          "lines": 17,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "readCsv": {
+          "line": 501,
+          "calls": [
+            "src/lib/api.ts#api",
+            "src/lib/csv.ts#parseCsv",
+            "src/lib/csv.ts#normalizeHeader",
+            "src/lib/csv.ts#normType",
+            "src/lib/csv.ts#normStatus"
+          ],
+          "lines": 16,
+          "complexity": 14,
+          "sensitiveTags": []
+        },
+        "writeCsv": {
+          "line": 518,
+          "calls": [
+            "src/lib/csv.ts#toCsv",
+            "src/lib/api.ts#api"
+          ],
+          "lines": 6,
+          "complexity": 2,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "mirror": {
+          "line": 526,
+          "calls": [
+            "src/lib/vault.ts#saveTicketMd"
+          ],
+          "lines": 7,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "loadTickets": {
+          "line": 534,
+          "calls": [
+            "src/lib/vault.ts#csvPathFor",
+            "src/lib/vault.ts#loadTicketsMd",
+            "src/lib/vault.ts#serial",
+            "src/lib/vault.ts#readCsv",
+            "src/lib/vault.ts#ticketToRow",
+            "src/lib/vault.ts#writeCsv",
+            "src/lib/vault.ts#nextTicketId",
+            "src/lib/csv.ts#normType",
+            "src/lib/vault.ts#rowToTicket",
+            "src/lib/vault.ts#mirror",
+            "src/lib/vault.ts#idNum"
+          ],
+          "lines": 32,
+          "complexity": 13,
+          "sensitiveTags": [
+            "concurrence"
+          ]
+        },
+        "saveTicket": {
+          "line": 567,
+          "calls": [
+            "src/lib/vault.ts#csvPathFor",
+            "src/lib/vault.ts#saveTicketMd",
+            "src/lib/vault.ts#serial",
+            "src/lib/vault.ts#readCsv",
+            "src/lib/vault.ts#ticketToRow",
+            "src/lib/csv.ts#STD_COLS",
+            "src/lib/vault.ts#writeCsv",
+            "src/lib/vault.ts#mirror"
+          ],
+          "lines": 18,
+          "complexity": 11,
+          "sensitiveTags": [
+            "fs-write",
+            "concurrence"
+          ]
+        },
+        "deleteTicket": {
+          "line": 586,
+          "calls": [
+            "src/lib/vault.ts#csvPathFor",
+            "src/lib/vault.ts#serial",
+            "src/lib/vault.ts#readCsv",
+            "src/lib/vault.ts#writeCsv",
+            "src/lib/api.ts#api"
+          ],
+          "lines": 13,
+          "complexity": 4,
+          "sensitiveTags": [
+            "fs-write",
+            "concurrence"
+          ]
+        },
+        "watchTickets": {
+          "line": 601,
+          "calls": [
+            "src/lib/vault.ts#csvPathFor",
+            "src/lib/api.ts#api"
+          ],
+          "lines": 25,
+          "complexity": 8,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "initVault",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "loadSettings",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "saveSettings",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "loadProjects",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "loadProjects",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "loadProjects",
+          "to": "src/lib/vault.ts#parseMd"
+        },
+        {
+          "from": "saveProject",
+          "to": "src/lib/vault.ts#serializeMd"
+        },
+        {
+          "from": "saveProject",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "toTicket",
+          "to": "src/lib/vault.ts#parseMd"
+        },
+        {
+          "from": "toTicket",
+          "to": "src/lib/vault.ts#unlink"
+        },
+        {
+          "from": "loadTicketsMd",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "loadTicketsMd",
+          "to": "src/lib/vault.ts#toTicket"
+        },
+        {
+          "from": "loadTicketsMd",
+          "to": "src/lib/vault.ts#idNum"
+        },
+        {
+          "from": "nextTicketId",
+          "to": "src/lib/vault.ts#ticketPrefix"
+        },
+        {
+          "from": "nextTicketId",
+          "to": "src/lib/vault.ts#idNum"
+        },
+        {
+          "from": "saveTicketMd",
+          "to": "src/lib/vault.ts#link"
+        },
+        {
+          "from": "saveTicketMd",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "saveTicketMd",
+          "to": "src/lib/vault.ts#serializeMd"
+        },
+        {
+          "from": "newTicket",
+          "to": "src/lib/vault.ts#nextTicketId"
+        },
+        {
+          "from": "newTicket",
+          "to": "src/lib/vault.ts#sameKind"
+        },
+        {
+          "from": "sameKind",
+          "to": "src/lib/types.ts#isLeaf"
+        },
+        {
+          "from": "pulsesUnder",
+          "to": "src/lib/types.ts#isLeaf"
+        },
+        {
+          "from": "pulsesUnder",
+          "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "rollupStatuses",
+          "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "linkedBrainNotes",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "writeJournal",
+          "to": "src/lib/vault.ts#link"
+        },
+        {
+          "from": "writeJournal",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "writeJournal",
+          "to": "src/lib/vault.ts#serializeMd"
+        },
+        {
+          "from": "csvPathFor",
+          "to": "src/lib/vault.ts#csvRoot"
+        },
+        {
+          "from": "csvPathFor",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "parseLinks",
+          "to": "src/lib/vault.ts#normLinkType"
+        },
+        {
+          "from": "linksToString",
+          "to": "src/lib/types.ts#LINK_TYPES"
+        },
+        {
+          "from": "rowToTicket",
+          "to": "src/lib/csv.ts#normType"
+        },
+        {
+          "from": "rowToTicket",
+          "to": "src/lib/csv.ts#normStatus"
+        },
+        {
+          "from": "rowToTicket",
+          "to": "src/lib/vault.ts#parseLinks"
+        },
+        {
+          "from": "ticketToRow",
+          "to": "src/lib/vault.ts#linksToString"
+        },
+        {
+          "from": "readCsv",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "readCsv",
+          "to": "src/lib/csv.ts#parseCsv"
+        },
+        {
+          "from": "readCsv",
+          "to": "src/lib/csv.ts#normalizeHeader"
+        },
+        {
+          "from": "readCsv",
+          "to": "src/lib/csv.ts#normType"
+        },
+        {
+          "from": "readCsv",
+          "to": "src/lib/csv.ts#normStatus"
+        },
+        {
+          "from": "writeCsv",
+          "to": "src/lib/csv.ts#toCsv"
+        },
+        {
+          "from": "writeCsv",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "mirror",
+          "to": "src/lib/vault.ts#saveTicketMd"
+        },
+        {
+          "from": "loadTickets",
+          "to": "src/lib/vault.ts#csvPathFor"
+        },
+        {
+          "from": "loadTickets",
+          "to": "src/lib/vault.ts#loadTicketsMd"
+        },
+        {
+          "from": "loadTickets",
+          "to": "src/lib/vault.ts#serial"
+        },
+        {
+          "from": "loadTickets",
+          "to": "src/lib/vault.ts#readCsv"
+        },
+        {
+          "from": "loadTickets",
+          "to": "src/lib/vault.ts#ticketToRow"
+        },
+        {
+          "from": "loadTickets",
+          "to": "src/lib/vault.ts#writeCsv"
+        },
+        {
+          "from": "loadTickets",
+          "to": "src/lib/vault.ts#nextTicketId"
+        },
+        {
+          "from": "loadTickets",
+          "to": "src/lib/csv.ts#normType"
+        },
+        {
+          "from": "loadTickets",
+          "to": "src/lib/vault.ts#rowToTicket"
+        },
+        {
+          "from": "loadTickets",
+          "to": "src/lib/vault.ts#mirror"
+        },
+        {
+          "from": "loadTickets",
+          "to": "src/lib/vault.ts#idNum"
+        },
+        {
+          "from": "saveTicket",
+          "to": "src/lib/vault.ts#csvPathFor"
+        },
+        {
+          "from": "saveTicket",
+          "to": "src/lib/vault.ts#saveTicketMd"
+        },
+        {
+          "from": "saveTicket",
+          "to": "src/lib/vault.ts#serial"
+        },
+        {
+          "from": "saveTicket",
+          "to": "src/lib/vault.ts#readCsv"
+        },
+        {
+          "from": "saveTicket",
+          "to": "src/lib/vault.ts#ticketToRow"
+        },
+        {
+          "from": "saveTicket",
+          "to": "src/lib/csv.ts#STD_COLS"
+        },
+        {
+          "from": "saveTicket",
+          "to": "src/lib/vault.ts#writeCsv"
+        },
+        {
+          "from": "saveTicket",
+          "to": "src/lib/vault.ts#mirror"
+        },
+        {
+          "from": "deleteTicket",
+          "to": "src/lib/vault.ts#csvPathFor"
+        },
+        {
+          "from": "deleteTicket",
+          "to": "src/lib/vault.ts#serial"
+        },
+        {
+          "from": "deleteTicket",
+          "to": "src/lib/vault.ts#readCsv"
+        },
+        {
+          "from": "deleteTicket",
+          "to": "src/lib/vault.ts#writeCsv"
+        },
+        {
+          "from": "deleteTicket",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "watchTickets",
+          "to": "src/lib/vault.ts#csvPathFor"
+        },
+        {
+          "from": "watchTickets",
+          "to": "src/lib/api.ts#api"
+        }
+      ]
+    },
+    "src/lib/voice.ts": {
+      "hash": "fb5e5166fab6",
+      "lang": "ts",
+      "exports": [
+        "say",
+        "setVoiceEnabled",
+        "voiceEnabled"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src/components/Hud.tsx",
+        "src/lib/store.tsx"
+      ],
+      "functions": {
+        "voiceEnabled": {
+          "line": 5,
+          "calls": [],
+          "lines": 7,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "setVoiceEnabled": {
+          "line": 13,
+          "calls": [],
+          "lines": 8,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "say": {
+          "line": 22,
+          "calls": [
+            "src/lib/voice.ts#voiceEnabled"
+          ],
+          "lines": 10,
+          "complexity": 4,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "say",
+          "to": "src/lib/voice.ts#voiceEnabled"
+        }
+      ]
+    },
+    "src/lib/workflow.ts": {
+      "hash": "9744d2f87b68",
+      "lang": "ts",
+      "exports": [
+        "MAX_PARALLEL_PULSES",
+        "NodeKind",
+        "NodeStatus",
+        "SessionEvent",
+        "WNode",
+        "WORKFLOWS",
+        "WORKFLOW_LABELS",
+        "WorkflowBranchInfo",
+        "WorkflowState",
+        "activeNodes",
+        "applyJournal",
+        "inferActive",
+        "nodeKind",
+        "normalize",
+        "sessionEvents",
+        "workflowAllowed",
+        "workflowBranches",
+        "workflowFor",
+        "workflowNotice",
+        "workflowState"
+      ],
+      "imports": [
+        "src/lib/types.ts"
+      ],
+      "importedBy": [
+        "src/components/FilesView.tsx",
+        "src/components/Graph.tsx",
+        "src/components/Hud.tsx",
+        "src/components/Modals.tsx",
+        "src/components/TicketsView.tsx",
+        "src/components/WorkflowMap.tsx",
+        "src/components/WorkflowTrack.tsx",
+        "src/lib/consignes.ts",
+        "src/lib/notebook.ts",
+        "src/lib/prompt.ts"
+      ],
+      "functions": {
+        "sessionEvents": {
+          "line": 23,
+          "calls": [],
+          "lines": 71,
+          "complexity": 61,
+          "sensitiveTags": []
+        },
+        "workflowAllowed": {
+          "line": 140,
+          "calls": [],
+          "lines": 1,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "workflowNotice": {
+          "line": 146,
+          "calls": [],
+          "lines": 10,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "workflowFor": {
+          "line": 158,
+          "calls": [
+            "src/lib/workflow.ts#workflowAllowed"
+          ],
+          "lines": 6,
+          "complexity": 12,
+          "sensitiveTags": []
+        },
+        "workflowBranches": {
+          "line": 231,
+          "calls": [],
+          "lines": 3,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "nodeKind": {
+          "line": 244,
+          "calls": [],
+          "lines": 2,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "normalize": {
+          "line": 271,
+          "calls": [],
+          "lines": 8,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "mentions": {
+          "line": 280,
+          "calls": [
+            "src/lib/workflow.ts#normalize"
+          ],
+          "lines": 5,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "detectWorkflow": {
+          "line": 286,
+          "calls": [],
+          "lines": 4,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "workflowState": {
+          "line": 292,
+          "calls": [
+            "src/lib/workflow.ts#normalize",
+            "src/lib/workflow.ts#nodeKind",
+            "src/lib/workflow.ts#mentions",
+            "src/lib/workflow.ts#sessionEvents",
+            "src/lib/workflow.ts#detectWorkflow",
+            "src/lib/workflow.ts#toolNodeHas"
+          ],
+          "lines": 120,
+          "complexity": 74,
+          "sensitiveTags": []
+        },
+        "toolNodeHas": {
+          "line": 413,
+          "calls": [],
+          "lines": 4,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "activeNodes": {
+          "line": 419,
+          "calls": [],
+          "lines": 2,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "applyJournal": {
+          "line": 436,
+          "calls": [
+            "src/lib/workflow.ts#normalize"
+          ],
+          "lines": 29,
+          "complexity": 20,
+          "sensitiveTags": []
+        },
+        "inferActive": {
+          "line": 470,
+          "calls": [],
+          "lines": 10,
+          "complexity": 13,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "workflowFor",
+          "to": "src/lib/workflow.ts#workflowAllowed"
+        },
+        {
+          "from": "mentions",
+          "to": "src/lib/workflow.ts#normalize"
+        },
+        {
+          "from": "workflowState",
+          "to": "src/lib/workflow.ts#normalize"
+        },
+        {
+          "from": "workflowState",
+          "to": "src/lib/workflow.ts#nodeKind"
+        },
+        {
+          "from": "workflowState",
+          "to": "src/lib/workflow.ts#mentions"
+        },
+        {
+          "from": "workflowState",
+          "to": "src/lib/workflow.ts#sessionEvents"
+        },
+        {
+          "from": "workflowState",
+          "to": "src/lib/workflow.ts#detectWorkflow"
+        },
+        {
+          "from": "workflowState",
+          "to": "src/lib/workflow.ts#toolNodeHas"
+        },
+        {
+          "from": "applyJournal",
+          "to": "src/lib/workflow.ts#normalize"
+        }
+      ]
+    },
+    "src/main.tsx": {
+      "hash": "d81c0b28891c",
+      "lang": "ts",
+      "exports": [],
+      "imports": [
+        "src/App.tsx"
+      ],
+      "importedBy": [],
+      "functions": {},
+      "links": []
+    },
+    "vite.config.ts": {
+      "hash": "2b2f708a11e8",
+      "lang": "ts",
+      "exports": [],
+      "imports": [],
+      "importedBy": [],
+      "functions": {},
+      "links": []
+    }
+  }
+}

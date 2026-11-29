@@ -9,7 +9,8 @@
     "tauri": "tauri",
     "app": "tauri dev",
     "bundle": "tauri build",
-    "tickets:map": "node scripts/tickets-map.mjs"
+    "tickets:map": "node scripts/tickets-map.mjs",
+    "code:graph": "node scripts/code-graph.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.0",

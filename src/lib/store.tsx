@@ -57,7 +57,7 @@ interface Store {
   /** Ordre en langage naturel : crée la feature, la planifie avec Claude et la lance. */
   build: (request: string) => Promise<void>;
   /** Découpe une feature ou un cycle avec Claude, sans lancer l'exécution. */
-  plan: (ticket: Ticket) => Promise<void>;
+  plan: (ticket: Ticket, opts?: PlanOptions) => Promise<void>;
   /** Feature en cours de planification par Claude (null sinon). */
   planning: string | null;
   focus: string | null;
@@ -86,13 +86,21 @@ const rootOf = (all: Ticket[], t: Ticket): string | null => {
   return cur.id;
 };
 
-const needsPlanning = (all: Ticket[], t: Ticket) => {
+export interface PlanOptions {
+  withPulses?: boolean;
+}
+
+export const needsPlanning = (all: Ticket[], t: Ticket, opts: PlanOptions = {}) => {
+  if (t.type === "feature" && opts.withPulses === false) {
+    return !childrenOf(all, t.id).some((x) => x.type === "cycle");
+  }
   const cycles = t.type === "feature" ? childrenOf(all, t.id).filter((x) => x.type === "cycle") : [t];
   return !cycles.length || cycles.some((c) => !childrenOf(all, c.id).some(isLeaf));
 };
 
 /** Demande à Claude les cycles et/ou pulses manquants sous un ticket, et les crée. */
-async function planInto(p: Project, all: Ticket[], t: Ticket, settings: Settings): Promise<Ticket[]> {
+async function planInto(p: Project, all: Ticket[], t: Ticket, settings: Settings, opts: PlanOptions = {}): Promise<Ticket[]> {
+  const withPulses = opts.withPulses ?? true;
   const add = async (type: "cycle" | "pulse", title: string, body: string, parent: string) => {
     const x = newTicket(p, all, type, { title, body, parent });
     await saveTicket(x);
@@ -101,15 +109,19 @@ async function planInto(p: Project, all: Ticket[], t: Ticket, settings: Settings
   };
   const feature = t.type === "feature" ? t : all.find((x) => x.id === t.parent);
   if (t.type === "feature" && !childrenOf(all, t.id).some((x) => x.type === "cycle")) {
-    for (const c of await proposeCycles(p, t, settings)) {
+    for (const c of await proposeCycles(p, t, settings, withPulses)) {
       const ct = await add("cycle", c.title, c.description, t.id);
-      for (const ps of c.pulses) await add("pulse", ps.title, ps.description, ct.id);
+      if (withPulses) {
+        for (const ps of c.pulses) await add("pulse", ps.title, ps.description, ct.id);
+      }
     }
   }
-  const cycles = t.type === "feature" ? childrenOf(all, t.id).filter((x) => x.type === "cycle") : [t];
-  for (const c of cycles) {
-    if (childrenOf(all, c.id).some(isLeaf)) continue;
-    for (const ps of await proposePulses(p, feature, c, [], settings)) await add("pulse", ps.title, ps.description, c.id);
+  if (t.type === "cycle" || withPulses) {
+    const cycles = t.type === "feature" ? childrenOf(all, t.id).filter((x) => x.type === "cycle") : [t];
+    for (const c of cycles) {
+      if (childrenOf(all, c.id).some(isLeaf)) continue;
+      for (const ps of await proposePulses(p, feature, c, [], settings)) await add("pulse", ps.title, ps.description, c.id);
+    }
   }
   return loadTickets(p.slug);
 }
@@ -369,18 +381,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {};
   };
 
-  const plan = useCallback(async (ticket: Ticket) => {
+  const plan = useCallback(async (ticket: Ticket, opts: PlanOptions = {}) => {
     const p = projectsRef.current.find((x) => x.slug === ticket.project);
     if (!p || isLeaf(ticket)) return;
     const all = await loadTickets(p.slug);
     const t = all.find((x) => x.id === ticket.id) ?? ticket;
-    if (!needsPlanning(all, t)) return setError(`${t.id} est déjà découpé. Supprime ses enfants pour le redécouper, ou ajoute-les à la main.`);
+    if (!needsPlanning(all, t, opts)) return setError(`${t.id} est déjà découpé. Supprime ses enfants pour le redécouper, ou ajoute-les à la main.`);
     setPlanning(t.id);
     say("Je découpe le travail.");
     try {
-      const next = await planInto(p, all, t, settingsRef.current);
+      const next = await planInto(p, all, t, settingsRef.current, opts);
       if (slugRef.current === p.slug) setTickets(next);
-      say(`Plan prêt : ${pulsesUnder(next, t).length} pulses.`);
+      if (t.type === "feature" && opts.withPulses === false) {
+        const cycles = childrenOf(next, t.id).filter((x) => x.type === "cycle").length;
+        say(`Plan prêt : ${cycles} cycle${cycles > 1 ? "s" : ""}.`);
+      } else {
+        say(`Plan prêt : ${pulsesUnder(next, t).length} pulses.`);
+      }
     } finally {
       setPlanning(null);
     }

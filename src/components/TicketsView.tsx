@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
-import { useStore } from "../lib/store";
+import { needsPlanning, useStore } from "../lib/store";
 import type { LinkType, Project, SessionRecord, Ticket } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
@@ -9,6 +9,8 @@ import { childrenOf, pulsesUnder, saveTicket } from "../lib/vault";
 import { generateSessionPrompt, getPromptOverride, setPromptOverride } from "../lib/prompt";
 import { WORKFLOW_LABELS, workflowAllowed, workflowFor, workflowNotice } from "../lib/workflow";
 import { CarnetView } from "./CarnetView";
+import { FeatureAgentsPanel } from "./FeatureAgentsPanel";
+import { ProximityPanel } from "./ProximityPanel";
 import { SessionLog } from "./SessionLog";
 
 /** Prompt qui sera envoyé + workflow choisi, modifiables avant le lancement (tickets feuilles). */
@@ -33,13 +35,16 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
     setPromptOverride(ticket, null); // le prompt dépend du workflow : on le régénère
     await saveTicket({ ...ticket, workflow: v || undefined });
   };
+  const hasWorkflowChoice = ticket.type !== "feature" && ticket.type !== "cycle";
   return (
     <div className="tv-sec">
       <div className="tv-h"><span>Prompt injecté{custom ? " · modifié" : ""}</span><span>{wf ?? "aucun workflow"}</span></div>
-      <select value={ticket.workflow && workflowAllowed(ticket.type, ticket.workflow) ? ticket.workflow : ""} onChange={(e) => setWorkflow(e.target.value)} style={{ width: "100%", marginBottom: 8 }}>
-        <option value="">Automatique ({wf ?? "aucun"})</option>
-        {Object.entries(WORKFLOW_LABELS).filter(([k]) => workflowAllowed(ticket.type, k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-      </select>
+      {hasWorkflowChoice && (
+        <select value={ticket.workflow && workflowAllowed(ticket.type, ticket.workflow) ? ticket.workflow : ""} onChange={(e) => setWorkflow(e.target.value)} style={{ width: "100%", marginBottom: 8 }}>
+          <option value="">Automatique ({wf ?? "aucun"})</option>
+          {Object.entries(WORKFLOW_LABELS).filter(([k]) => workflowAllowed(ticket.type, k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      )}
       {notice && (
         <div className="tv-chip" style={{ display: "block", marginBottom: 8, whiteSpace: "normal" }}>
           {notice.level === "block" ? "⛔" : "⚠"} {notice.text}
@@ -53,7 +58,7 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
 
 /** Onglet Tickets : fiche du ticket choisi + parents, enfants, même parent et liens (cliquables). */
 export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEdit }: { ticket: Ticket | null; tickets: Ticket[]; sessions: SessionRecord[]; project: Project | null; onSelect: (id: string) => void; onEdit: (t: Ticket) => void }) {
-  const { run, planning, settings, launch, openInTerminal } = useStore();
+  const { run, planning, settings, launch, plan, openInTerminal } = useStore();
   const gh = useGhOverview(project?.repo);
   // Sessions du ticket (et, pour un cycle ou une feature, de ses pulses), la plus récente d'abord.
   const mine = useMemo(() => {
@@ -97,6 +102,8 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
   const { branch, pr } = matchTicketGit(ticket.id, gh);
   const busy = !!run.current || !!run.awaiting || !!planning;
   const engineLabel = settings.engine === "agy" ? "AGY" : "Claude";
+  const hasWorkflowChoice = ticket.type !== "feature" && ticket.type !== "cycle";
+  const canSplitCycle = ticket.type === "cycle" && needsPlanning(tickets, ticket);
 
   return (
     <div className="tv">
@@ -108,7 +115,7 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
         <div className="tv-title" title="Modifier la fiche" onClick={() => onEdit(ticket)}>{ticket.title}</div>
         <div className="tv-meta">
           <span>CRÉÉ <b>{ticket.created.slice(0, 10) || "—"}</b></span>
-          {ticket.workflow && workflowAllowed(ticket.type, ticket.workflow) && <span>WORKFLOW <b>{ticket.workflow}</b></span>}
+          {hasWorkflowChoice && ticket.workflow && workflowAllowed(ticket.type, ticket.workflow) && <span>WORKFLOW <b>{ticket.workflow}</b></span>}
           {ticket.type === "bug" && ticket.cause && <span>CAUSE <b>{ticket.cause === "known" ? "connue" : "inconnue"}</b></span>}
           {gh && (
             <>
@@ -134,7 +141,7 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
             </>
           )}
         </div>
-        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
           <button
             className="hud-btn primary"
             disabled={busy || !project}
@@ -143,6 +150,16 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
           >
             ⚡ LANCER ({engineLabel.toUpperCase()})
           </button>
+          {ticket.type === "cycle" && (
+            <button
+              className="hud-btn"
+              disabled={busy || !project || !canSplitCycle}
+              onClick={() => plan(ticket)}
+              title={canSplitCycle ? "Découper le cycle en pulses" : "Déjà découpé"}
+            >
+              ✨ DÉCOUPER EN PULSES
+            </button>
+          )}
           <button
             className="hud-btn"
             disabled={busy || !project || workflowNotice(ticket, workflowFor(project, ticket), kids.length)?.level === "block"}
@@ -161,8 +178,14 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
           <div className="tv-h"><span>Description</span></div>
           {ticket.body.trim() ? <pre className="tv-body">{ticket.body.trim()}</pre> : <div className="tv-none">Aucune description</div>}
         </div>
-        {project && <PromptEditor ticket={ticket} tickets={tickets} project={project} />}
+        {project &&
+          (ticket.type === "feature" || ticket.type === "cycle" || ticket.type === "pulse" ? (
+            <FeatureAgentsPanel project={project} ticket={ticket} tickets={tickets} children={kids} />
+          ) : (
+            <PromptEditor ticket={ticket} tickets={tickets} project={project} />
+          ))}
       </div>
+      <ProximityPanel project={project} ticket={ticket} tickets={tickets} />
       <div className="tv-sec">
         <div className="tv-h"><span>Sessions</span><span>{mine.length || ""}</span></div>
         {mine.length ? mine.map((x) => (

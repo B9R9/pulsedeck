@@ -25,9 +25,15 @@ const GROUNDING =
   "Avant de répondre, explore le code du dossier courant (structure, fichiers concernés, conventions) " +
   "pour que ta proposition colle à l'existant. Ne modifie aucun fichier.";
 
-/** Demande à Claude de découper une feature en cycles (étapes) et pulses ordonnées. */
-export async function proposeCycles(project: Project, feature: Ticket, settings: Settings): Promise<CycleProposal[]> {
-  const prompt = `${GROUNDING}
+/** Construit le prompt de découpe d'une feature en cycles (et optionnellement en pulses). */
+export function buildProposeCyclesPrompt(project: Project, feature: Ticket, withPulses = true): string {
+  const pulsePart = withPulses
+    ? `\nUne pulse est une unité de travail réalisable par une seule session IA (1 à 2 heures), avec un résultat vérifiable.\nPrévois en général 2 à 5 cycles et 2 à 6 pulses par cycle.`
+    : `\nPrévois en général 2 à 5 cycles (sans détailler les pulses).`;
+  const schema = withPulses
+    ? `[{"title": "...", "description": "objectif de l'étape, critère de fin", "pulses": [{"title": "...", "description": "ce qu'il faut faire, fichiers probables, critère d'acceptation"}]}]`
+    : `[{"title": "...", "description": "objectif de l'étape, critère de fin"}]`;
+  return `${GROUNDING}
 
 Projet : ${project.name}
 ${project.body}
@@ -35,33 +41,41 @@ ${project.body}
 Feature ${feature.id} : ${feature.title}
 ${feature.body}
 
-Découpe cette feature en cycles. Un cycle est une ÉTAPE de la feature (pas un sprint) : un lot ordonné de pulses.
-Une pulse est une unité de travail réalisable par une seule session IA (1 à 2 heures), avec un résultat vérifiable.
-Prévois en général 2 à 5 cycles et 2 à 6 pulses par cycle. Rédige en français.
+Découpe cette feature en cycles. Un cycle est une ÉTAPE de la feature (pas un sprint) : un lot ordonné de pulses.${pulsePart} Rédige en français.
 
 Réponds UNIQUEMENT avec un tableau JSON, sans texte autour :
-[{"title": "...", "description": "objectif de l'étape, critère de fin", "pulses": [{"title": "...", "description": "ce qu'il faut faire, fichiers probables, critère d'acceptation"}]}]`;
+${schema}`;
+}
+
+/** Demande à Claude de découper une feature en cycles (étapes) et, optionnellement, en pulses ordonnées. */
+export async function proposeCycles(
+  project: Project,
+  feature: Ticket,
+  settings: Settings,
+  withPulses = true,
+): Promise<CycleProposal[]> {
+  const prompt = buildProposeCyclesPrompt(project, feature, withPulses);
   const out = await api.aiAsk(projectCwd(project), prompt, engineBin(settings), settings.engine);
   const data = extractJson(out);
   if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
   return data.map((c: any) => ({
     title: String(c.title ?? "Cycle"),
     description: String(c.description ?? ""),
-    pulses: Array.isArray(c.pulses)
-      ? c.pulses.map((p: any) => ({ title: String(p.title ?? "Pulse"), description: String(p.description ?? "") }))
-      : [],
+    pulses:
+      withPulses && Array.isArray(c.pulses)
+        ? c.pulses.map((p: any) => ({ title: String(p.title ?? "Pulse"), description: String(p.description ?? "") }))
+        : [],
   }));
 }
 
-/** Demande à Claude les pulses d'un cycle existant. */
-export async function proposePulses(
+/** Construit le prompt de découpe d'un cycle existant en pulses. */
+export function buildProposePulsesPrompt(
   project: Project,
   feature: Ticket | undefined,
   cycle: Ticket,
   existing: Ticket[],
-  settings: Settings,
-): Promise<PulseProposal[]> {
-  const prompt = `${GROUNDING}
+): string {
+  return `${GROUNDING}
 
 Projet : ${project.name}
 ${feature ? `Feature ${feature.id} : ${feature.title}\n${feature.body}\n` : ""}
@@ -73,6 +87,17 @@ ${existing.map((p) => `- ${p.title}`).join("\n") || "(aucune)"}
 
 Propose les pulses manquantes, dans l'ordre d'exécution. Une pulse = une session IA, résultat vérifiable. En français.
 Réponds UNIQUEMENT avec un tableau JSON : [{"title": "...", "description": "..."}]`;
+}
+
+/** Demande à Claude les pulses d'un cycle existant. */
+export async function proposePulses(
+  project: Project,
+  feature: Ticket | undefined,
+  cycle: Ticket,
+  existing: Ticket[],
+  settings: Settings,
+): Promise<PulseProposal[]> {
+  const prompt = buildProposePulsesPrompt(project, feature, cycle, existing);
   const out = await api.aiAsk(projectCwd(project), prompt, engineBin(settings), settings.engine);
   const data = extractJson(out);
   if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);

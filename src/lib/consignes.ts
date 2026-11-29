@@ -8,12 +8,14 @@ export function consignes(ticket: Ticket, wf: string | null, children: Ticket[],
   if (ticket.type === "feature") {
     out.push(
       "Découpe cette feature en cycles (tickets type=cycle) avec contrats partagés et dépendances. N'écris aucun code.",
+      "Utilise d'abord .pulsesdeck/code-graph.json (ou `node scripts/code-graph.mjs --around <fichier> --ticket-block`) pour renseigner dans chaque cycle une section « ## Périmètre & Proximité » (P1 Direct, P2 Impact, P3 Périphérie, À créer).",
       "Ne lance aucun cycle. Termine par « Prochaine étape : lancer le cycle <id du premier cycle sans dépendance> ».",
     );
   } else if (ticket.type === "cycle") {
     if (!children.length) {
       out.push(
         "Aucune pulse : découpe le cycle en pulses (tickets type=pulse) avec contrats partagés et dépendances. N'écris aucun code.",
+        "Pour chaque pulse, renseigne « ## Périmètre & Proximité » (P1 Direct, P2 Impact, P3 Périphérie, À créer) à partir de .pulsesdeck/code-graph.json afin d'éviter toute ré-exploration.",
         "Arrête-toi après le plan : n'exécute aucune pulse.",
         `Termine par « Prochaine étape : lancer le cycle ${ticket.id} ».`,
       );
@@ -26,8 +28,13 @@ export function consignes(ticket: Ticket, wf: string | null, children: Ticket[],
       );
     }
     out.push("Respecte les « Points critiques » de la description du cycle.");
-  } else if (!wf) {
-    out.push("Réalise uniquement cette tâche, sans déborder sur les suivantes du plan.", "Appuie-toi sur le code existant du dépôt et ses conventions.");
+  } else {
+    out.push(
+      "Lis en priorité les fichiers P1 (à modifier) et les contrats P2 (impactés) de la section « Périmètre & Proximité » du ticket (ou interroge `node scripts/code-graph.mjs --around <fichier>`) au lieu de scanner tout le dépôt.",
+    );
+    if (!wf) {
+      out.push("Réalise uniquement cette tâche, sans déborder sur les suivantes du plan.", "Appuie-toi sur le code existant du dépôt et ses conventions.");
+    }
   }
   if (wf) {
     out.unshift(`Exécute ce ticket avec le workflow /${wf}, en suivant ses étapes.`);

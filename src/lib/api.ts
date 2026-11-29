@@ -157,4 +157,5 @@ export const api = {
   ptyResize: (sessionId: string, cols: number, rows: number) => invoke<void>("pty_resize", { sessionId, cols, rows }),
   ptyClose: (sessionId: string) => invoke<void>("pty_close", { sessionId }),
   openSessionsWindow: () => invoke<void>("open_sessions_window"),
+  runCodeGraph: (cwd: string, full = false) => invoke<string>("run_code_graph", { cwd, full }),
 };

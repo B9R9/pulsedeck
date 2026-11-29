@@ -18,6 +18,7 @@ import { Tree } from "./Tree";
 import { TicketsView } from "./TicketsView";
 import { TerminalsView } from "./TerminalsView";
 import { GithubView } from "./GithubView";
+import { CodeMapView } from "./CodeMapView";
 import { activeNodes, applyJournal, inferActive, workflowFor, workflowState } from "../lib/workflow";
 import { TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
@@ -66,7 +67,7 @@ export function Hud() {
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
   const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "map" | null>(null);
   const [voice, setVoice] = useState(voiceEnabled());
-  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "github" | "tickets">("files");
+  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "github" | "tickets" | "map">("files");
   const [demo, setDemo] = useState<TicketType | null>(null);
   const [demoMenu, setDemoMenu] = useState(false);
   const [openFile, setOpenFile] = useState<string | null>(null);
@@ -377,6 +378,15 @@ export function Hud() {
             >
               GitHub
             </button>
+            <button
+              role="tab"
+              aria-selected={stageView === "map"}
+              className={stageView === "map" ? "on" : ""}
+              onClick={() => setStageView("map")}
+              title="Carte 3D du code, exploration et fonctions clefs"
+            >
+              Carte
+            </button>
           </div>
 
           {stageView === "files" && feature && (
@@ -475,6 +485,8 @@ export function Hud() {
             <TicketsView ticket={tickets.find((t) => t.id === ticketSel) ?? null} tickets={tickets} sessions={sessions} project={project} onSelect={setTicketSel} onEdit={setEditing} />
           ) : stageView === "github" ? (
             <GithubView repo={project?.repo ?? ""} />
+          ) : stageView === "map" ? (
+            <CodeMapView project={project} settings={s.settings} />
           ) : (
             <WorkflowMap
               wf={wf}

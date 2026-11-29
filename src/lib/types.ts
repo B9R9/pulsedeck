@@ -54,6 +54,8 @@ export interface Project {
   notebook: string;
   /** Fichier CSV de synchronisation des tickets (chemin absolu ou relatif au dossier du code). Vide = détection automatique. */
   ticketsCsv: string;
+  /** Codes d'identifiant personnalisés par type de ticket (ex. FEAT, CYCL, PULS). */
+  ticketCodes?: Partial<Record<TicketType, string>>;
   body: string;
 }
 

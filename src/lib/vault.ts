@@ -97,6 +97,15 @@ export async function loadProjects(): Promise<Project[]> {
     const raw = await api.readText(`projects/${slug}/project.md`);
     if (!raw) continue;
     const { data, body } = parseMd(raw);
+    const rawCodes = data.ticket_codes as Record<string, unknown> | undefined;
+    const ticketCodes: Partial<Record<TicketType, string>> | undefined =
+      rawCodes && typeof rawCodes === "object"
+        ? TYPES.reduce<Partial<Record<TicketType, string>>>((acc, t) => {
+            const v = rawCodes[t];
+            if (typeof v === "string" && v.trim()) acc[t] = v.trim().toUpperCase();
+            return acc;
+          }, {})
+        : undefined;
     out.push({
       slug,
       name: String(data.name ?? slug),
@@ -108,6 +117,7 @@ export async function loadProjects(): Promise<Project[]> {
       maxParallel: Math.max(1, Math.floor(Number(data.max_parallel)) || 2),
       notebook: String(data.notebook ?? ""),
       ticketsCsv: String(data.tickets_csv ?? ""),
+      ticketCodes: ticketCodes && Object.keys(ticketCodes).length ? ticketCodes : undefined,
       body,
     });
   }
@@ -117,6 +127,11 @@ export async function loadProjects(): Promise<Project[]> {
 }
 
 export async function saveProject(p: Project): Promise<void> {
+  const cleanCodes: Record<string, string> = {};
+  for (const t of TYPES) {
+    const v = p.ticketCodes?.[t]?.trim().toUpperCase();
+    if (v) cleanCodes[t] = v;
+  }
   const content = serializeMd(
     {
       type: "project",
@@ -129,6 +144,7 @@ export async function saveProject(p: Project): Promise<void> {
       max_parallel: p.maxParallel ?? 2,
       notebook: p.notebook,
       tickets_csv: p.ticketsCsv,
+      ticket_codes: Object.keys(cleanCodes).length ? cleanCodes : undefined,
     },
     p.body || `# ${p.name}\n\nDescription du projet, conventions, liens vers les notes du [[README|cerveau]].`,
   );
@@ -215,6 +231,30 @@ async function loadTicketsMd(slug: string): Promise<Ticket[]> {
 
 const idNum = (id: string) => Number(id.split("-").pop()) || 0;
 
+export const DEFAULT_TYPE_CODE: Partial<Record<TicketType, string>> = {
+  feature: "FEAT",
+  cycle: "CYCL",
+  pulse: "PULS",
+};
+
+/** Préfixe d'identifiant selon le type de ticket (réglage projet, sinon défaut du type, sinon préfixe du projet). */
+export const ticketPrefix = (project: Project, type: TicketType): string => {
+  const custom = project.ticketCodes?.[type]?.trim();
+  if (custom) return custom.toUpperCase();
+  return DEFAULT_TYPE_CODE[type] ?? project.prefix;
+};
+
+/** Génère le prochain identifiant `<CODE>-<N>` pour un type de ticket donné. */
+export function nextTicketId(project: Project, type: TicketType, existingIds: Iterable<string>): string {
+  const code = ticketPrefix(project, type);
+  const head = `${code}-`;
+  let max = 0;
+  for (const id of existingIds) {
+    if (id.startsWith(head)) max = Math.max(max, idNum(id));
+  }
+  return `${code}-${max + 1}`;
+}
+
 async function saveTicketMd(t: Ticket): Promise<void> {
   const data: Record<string, unknown> = {
     id: t.id,
@@ -243,8 +283,7 @@ export function newTicket(
   type: TicketType,
   fields: { title: string; body?: string; parent?: string | null },
 ): Ticket {
-  const max = all.reduce((m, t) => Math.max(m, idNum(t.id)), 0);
-  const id = `${project.prefix}-${max + 1}`;
+  const id = nextTicketId(project, type, all.map((t) => t.id));
   const siblings = all.filter((t) => sameKind(t.type, type) && (t.parent ?? null) === (fields.parent ?? null));
   return {
     id,
@@ -506,12 +545,12 @@ export async function loadTickets(slug: string): Promise<Ticket[]> {
       f.rows = tickets.map((t) => ({ ...ticketToRow(t), updated: now }));
       await writeCsv(path, f);
     } else {
-      const maxNum = f.rows.reduce((m, r) => Math.max(m, idNum(r.id ?? "")), 0);
-      let next = maxNum;
+      const existingIds = f.rows.map((r) => (r.id ?? "").trim()).filter(Boolean);
       let fixed = false;
       tickets = f.rows.map((r) => {
         if (!r.id?.trim()) {
-          r.id = `${p.prefix}-${++next}`;
+          r.id = nextTicketId(p, normType(r.type ?? ""), existingIds);
+          existingIds.push(r.id);
           fixed = true;
         }
         return rowToTicket(p, r, r.id.trim());

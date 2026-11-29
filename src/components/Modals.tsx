@@ -151,6 +151,30 @@ export function ProjectModal({
               />
             </label>
           </div>
+          <div className="row">
+            {(
+              [
+                ["feature", "Code Feature", "FEAT"],
+                ["cycle", "Code Cycle", "CYCL"],
+                ["pulse", "Code Pulse", "PULS"],
+                ["bug", "Code Fix", p.prefix || "PD"],
+              ] as const
+            ).map(([t, label, ph]) => (
+              <label key={t}>
+                {label}
+                <input
+                  value={p.ticketCodes?.[t] ?? ""}
+                  onChange={(e) => {
+                    const v = e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "");
+                    const next = { ...(p.ticketCodes ?? {}), [t]: v };
+                    if (!v) delete next[t];
+                    set({ ticketCodes: Object.keys(next).length ? next : undefined });
+                  }}
+                  placeholder={ph}
+                />
+              </label>
+            ))}
+          </div>
           <label>
             Dossier du code (où l'agent travaille)
             <div className="row">
@@ -358,17 +382,19 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
                 ))}
               </select>
             </label>
-            <label>
-              Workflow
-              <select value={t.workflow && workflowAllowed(t.type, t.workflow) ? t.workflow : ""} onChange={(e) => set({ workflow: e.target.value || undefined })}>
-                <option value="">Automatique (selon le type)</option>
-                {Object.entries(WORKFLOW_LABELS).filter(([k]) => workflowAllowed(t.type, k)).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {t.type !== "feature" && t.type !== "cycle" && (
+              <label>
+                Workflow
+                <select value={t.workflow && workflowAllowed(t.type, t.workflow) ? t.workflow : ""} onChange={(e) => set({ workflow: e.target.value || undefined })}>
+                  <option value="">Automatique (selon le type)</option>
+                  {Object.entries(WORKFLOW_LABELS).filter(([k]) => workflowAllowed(t.type, k)).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           {t.type === "bug" && (
             <label>

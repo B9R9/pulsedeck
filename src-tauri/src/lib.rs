@@ -1092,6 +1092,35 @@ fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
         .build()
 }
 
+#[tauri::command]
+async fn run_code_graph(cwd: String, full: Option<bool>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let cwd_path = PathBuf::from(&cwd);
+        let local_script = cwd_path.join("scripts/code-graph.mjs");
+        let script = if local_script.exists() {
+            local_script
+        } else {
+            PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../scripts/code-graph.mjs"))
+        };
+        if !script.exists() {
+            return Err("scripts/code-graph.mjs introuvable".into());
+        }
+        let mut cmd = Command::new("node");
+        cmd.arg(&script).current_dir(&cwd_path);
+        if full.unwrap_or(false) {
+            cmd.arg("--full");
+        }
+        let out = cmd.output().map_err(|e| format!("impossible de lancer node : {e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            return Err(if err.is_empty() { "échec de code-graph.mjs".into() } else { err });
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1143,7 +1172,8 @@ pub fn run() {
             pty::pty_resize,
             pty::pty_close,
             close_terminal,
-            open_sessions_window
+            open_sessions_window,
+            run_code_graph
         ])
         .run(tauri::generate_context!())
         .expect("erreur au démarrage de PulseDeck");
