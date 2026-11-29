@@ -997,6 +997,13 @@ label.check input { width: auto; margin-top: 2px; }
 .tree-link-badge.lt-blocks, .tree-link-badge.lt-blocked { color: var(--fail); border-color: rgb(var(--fail-rgb) / 0.55); }
 .tree-link-badge.lt-depends_on { color: var(--wait); border-color: rgb(var(--wait-rgb) / 0.55); }
 .tree-link-badge.lt-duplicate { color: var(--muted); border-color: var(--line); }
+.tree-link-badge.gh-branch { color: var(--muted); border-color: var(--line-strong); }
+.tree-link-badge.gh-branch.merged { color: var(--ok); border-color: rgb(var(--ok-rgb) / 0.5); }
+.tree-link-badge.gh-pr { background: transparent; cursor: pointer; color: var(--accent); border-color: rgb(var(--accent-rgb) / 0.5); }
+.tree-link-badge.gh-pr.approved { color: var(--ok); border-color: rgb(var(--ok-rgb) / 0.55); }
+.tree-link-badge.gh-pr.ciFailed, .tree-link-badge.gh-pr.changesRequested { color: var(--fail); border-color: rgb(var(--fail-rgb) / 0.55); }
+.tree-link-badge.gh-pr.draft { color: var(--muted); border-color: var(--line); }
+.ticket-git-info { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: rgb(255 255 255 / 0.02); }
 .tree-count { font-family: var(--mono); font-size: 10px; color: var(--muted); }
 .tree-actions { display: none; gap: 1px; flex: none; }
 .tree-row:hover .tree-actions { display: flex; }

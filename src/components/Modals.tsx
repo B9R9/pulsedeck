@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type VaultStatus } from "../lib/api";
 import { verifyProjectConfig, type ConfigCheckItem } from "../lib/configCheck";
+import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
 import { suggestTicket, type CycleProposal, type PulseProposal, type TicketSuggestion } from "../lib/ai";
 import { useStore } from "../lib/store";
 import { analyzeTickets, exportTicketMapHtml } from "../lib/ticketMap";
@@ -275,7 +276,9 @@ export function ProjectModal({
 // ---------------------------------------------------------------------------
 
 export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () => void }) {
-  const { tickets, reloadTickets, setError, openInTerminal, openInObsidian } = useStore();
+  const { project, tickets, run, planning, settings, reloadTickets, setError, launch, openInTerminal, openInObsidian } = useStore();
+  const gh = useGhOverview(project?.repo);
+  const { branch, pr } = matchTicketGit(ticket.id, gh);
   const [t, setT] = useState<Ticket>({ ...ticket, links: { ...ticket.links } });
   const [linkType, setLinkType] = useState<LinkType>("depends_on");
   const [linkTarget, setLinkTarget] = useState("");
@@ -318,6 +321,39 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
           </select>
         </label>
       </div>
+      {gh && (
+        <div className="ticket-git-info">
+          <span>
+            <b>Branche :</b>{" "}
+            {branch ? (
+              <>
+                <code>{branch.name}</code> ({BRANCH_GROUP_LABEL[branch.group]})
+              </>
+            ) : (
+              <span className="faint">Non créée</span>
+            )}
+          </span>
+          <span>
+            <b>PR :</b>{" "}
+            {pr ? (
+              <>
+                <button
+                  type="button"
+                  className="ghost"
+                  style={{ padding: "0 4px", textDecoration: "underline" }}
+                  onClick={() => project?.repo && api.ghOpenPr(project.repo, pr.number).catch((e) => setError(String(e)))}
+                >
+                  #{pr.number}
+                </button>{" "}
+                · {PR_GROUP_LABEL[pr.group]} (
+                {{ none: "aucune CI", pending: "CI en cours", passing: "CI ok", failing: "CI en échec" }[pr.ci]})
+              </>
+            ) : (
+              <span className="faint">Aucune PR</span>
+            )}
+          </span>
+        </div>
+      )}
       {t.type === "bug" && (
         <label>
           Cause du {TYPE_LABELS.bug.toLowerCase()}
@@ -391,6 +427,17 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
           {confirmDel ? (kids.length ? `Confirmer (${kids.length} enfant(s) orphelin(s))` : "Confirmer la suppression") : "Supprimer"}
         </button>
         <button onClick={() => openInObsidian(t.path)}>Ouvrir dans Obsidian</button>
+        <button
+          disabled={!!run.current || !!run.awaiting || !!planning || !project}
+          onClick={() => {
+            if (!project) return;
+            onClose();
+            launch(t, project.mode);
+          }}
+          title={`Lancer le moteur IA (${settings.engine === "agy" ? "AGY" : "Claude"}) sur ce ticket`}
+        >
+          ⚡ Lancer ({settings.engine === "agy" ? "AGY" : "Claude"})
+        </button>
         <button onClick={() => openInTerminal(t)} title="Session interactive dans le Terminal, suivie en direct dans PulseDeck">
           ⌨ Terminal
         </button>

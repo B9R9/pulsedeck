@@ -1,4 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
+import { api } from "../lib/api";
+import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
 import { useStore } from "../lib/store";
 import type { LinkType, Ticket, TicketType } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS, isLeaf } from "../lib/types";
@@ -15,6 +17,7 @@ const ROOT_ORDER: TicketType[] = ["feature", "cycle", "pulse", "bug"];
 export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLaunched }: { focus: string | null; onEdit: (t: Ticket) => void; onCreate: (parent: string | null, type: TicketType) => void; terminals: Record<string, string>; onOpenTerminal: (sessionId: string) => void; onLaunched: () => void }) {
   const s = useStore();
   const { project, tickets, run, planning } = s;
+  const gh = useGhOverview(project?.repo);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [picked, setPicked] = useState<string | null>(null);
   if (!project) return null;
@@ -104,6 +107,34 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
             </button>
           )}
           {(() => {
+            const { branch, pr } = matchTicketGit(t.id, gh);
+            if (!branch && !pr) return null;
+            return (
+              <span className="tree-links">
+                {branch && (
+                  <span
+                    className={`tree-link-badge gh-branch ${branch.group}`}
+                    title={`Branche créée : ${branch.name} (${BRANCH_GROUP_LABEL[branch.group]})`}
+                  >
+                    ⎇ {branch.group === "merged" ? "mergée" : "branche"}
+                  </span>
+                )}
+                {pr && (
+                  <button
+                    className={`tree-link-badge gh-pr ${pr.group}`}
+                    title={`PR #${pr.number} · ${PR_GROUP_LABEL[pr.group]} — cliquer pour ouvrir`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      api.ghOpenPr(project.repo, pr.number).catch(() => {});
+                    }}
+                  >
+                    #{pr.number} {PR_GROUP_LABEL[pr.group]}
+                  </button>
+                )}
+              </span>
+            );
+          })()}
+          {(() => {
             const outLinks = LINK_TYPES.flatMap((lt) => (t.links[lt] ?? []).map((id) => ({ lt, id })));
             const inBlocks = (incoming.get(t.id) ?? []).filter((x) => x.type === "blocks");
             if (!outLinks.length && !inBlocks.length) return null;
@@ -151,6 +182,17 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
               </button>
             )}
             <button title="Modifier la fiche" onClick={() => onEdit(t)}>✎</button>
+            <button
+              title={`Lancer le moteur IA (${s.settings.engine === "agy" ? "AGY" : "Claude"})`}
+              className="go"
+              disabled={busy}
+              onClick={() => {
+                setOpen({ ...open, [t.id]: true });
+                s.launch(t, project.mode);
+              }}
+            >
+              ⚡
+            </button>
             <button
               title="Lancer dans le Terminal"
               className="go"
@@ -203,7 +245,7 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
         ),
       )}
       <div className="tree-help faint">
-        Un cycle, une pulse ou un fix peut vivre seul ou sous une feature / un cycle. Clic : sélection. Survol : ✎ modifier, ↑↓, ✨, ▶
+        Un cycle, une pulse ou un fix peut vivre seul ou sous une feature / un cycle. Clic : sélection. Survol : ✎ modifier, ↑↓, ✨, ⚡ IA, ▶ terminal
       </div>
     </div>
   );

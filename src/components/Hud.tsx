@@ -274,19 +274,6 @@ export function Hud() {
         >
           <span className="knob" /> AUTO
         </button>
-        <button
-          className={`icon ${voice ? "on" : ""}`}
-          title="Voix"
-          onClick={() => {
-            setVoiceEnabled(!voice);
-            setVoice(!voice);
-          }}
-        >
-          {voice ? "◉ VOIX" : "○ VOIX"}
-        </button>
-        <button className="icon" title="Carte analytique des tickets (volume par feature, blocages, liens)" onClick={() => setModal("map")}>
-          🗺 CARTE
-        </button>
         <span className="clock">{clock}</span>
       </header>
 
