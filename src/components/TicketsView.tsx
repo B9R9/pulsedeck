@@ -39,6 +39,11 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
         <option value="">Automatique ({wf ?? "aucun"})</option>
         {Object.entries(WORKFLOW_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
+      {ticket.type === "cycle" && wf === "wf-pulse" && (
+        <div className="tv-chip" style={{ display: "block", marginBottom: 8, whiteSpace: "normal" }}>
+          ⚠ wf-pulse sur un cycle : une seule session code toutes les pulses, sans parallélisme. Nous recommandons 2 pulses maximum à la fois : lance plutôt chaque pulse via son propre ticket (wf-pulse), ou choisis wf-cycle pour paralléliser.
+        </div>
+      )}
       <textarea className="tv-body tv-prompt" rows={14} value={text} spellCheck={false} onChange={(e) => { setText(e.target.value); setCustom(true); setPromptOverride(ticket, e.target.value); }} />
       {custom && <button className="tv-chip" onClick={() => { setPromptOverride(ticket, null); setCustom(false); generateSessionPrompt(project, tickets, ticket).then(setText); }}>Réinitialiser le prompt généré</button>}
     </div>
