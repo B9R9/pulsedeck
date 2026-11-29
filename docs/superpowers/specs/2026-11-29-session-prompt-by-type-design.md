@@ -41,9 +41,9 @@ Les skills `/wf-feat`, `/wf-cycle`, `/wf-pulse` font déjà cela. Le défaut vie
 - B : prompt minimal `/wf-cycle ID`, skills lisent le CSV. Rejetée : prompt invisible, perte des notes du cerveau.
 - C : gabarits en fichiers par projet. Rejetée : superflue pour trois types.
 
-## Points à trancher à l'approbation
+## Décisions (approuvées)
 
-- **Consigne « Ne commit pas et ne push pas »** : les skills commitent via `ship.sh` (auto si tout vert, sinon après HITL). Ma proposition : la retirer des gabarits feat/cycle/pulse et laisser les skills décider. À confirmer, car cela active la livraison auto depuis PulseDeck.
+- **Consigne « Ne commit pas et ne push pas » retirée** (décision de l'utilisateur) : les skills commitent via `ship.sh` (auto si tout vert, sinon après HITL).
 - Pulse orpheline (sans cycle) : même gabarit pulse, sans section cycle.
 
 ## Laissé au builder
