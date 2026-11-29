@@ -8,13 +8,14 @@ export function consignes(ticket: Ticket, wf: string | null, children: Ticket[],
   if (ticket.type === "feature") {
     out.push(
       "Découpe cette feature en cycles (tickets type=cycle) avec contrats partagés et dépendances. N'écris aucun code.",
-      "Termine en demandant « Veux-tu lancer le cycle <id du premier cycle sans dépendance> ? » sans le lancer.",
+      "Ne lance aucun cycle. Termine par « Prochaine étape : lancer le cycle <id du premier cycle sans dépendance> ».",
     );
   } else if (ticket.type === "cycle") {
     if (!children.length) {
       out.push(
         "Aucune pulse : découpe le cycle en pulses (tickets type=pulse) avec contrats partagés et dépendances. N'écris aucun code.",
-        `Termine en demandant « Veux-tu lancer le cycle ${ticket.id} ? » sans le lancer.`,
+        "Arrête-toi après le plan : n'exécute aucune pulse.",
+        `Termine par « Prochaine étape : lancer le cycle ${ticket.id} ».`,
       );
     } else {
       out.push(`Pulses du cycle :\n${children.map((c) => `- ${c.id} ${c.title} — ${STATUS_LABELS[c.status]}`).join("\n")}`);
