@@ -5,8 +5,22 @@ import { workflowFor } from "./workflow";
 
 const section = (title: string, body: string) => (body.trim() ? `## ${title}\n\n${body.trim()}\n\n` : "");
 
-/** Construit le prompt injecté dans la session Claude Code pour un ticket. */
+const key = (t: Ticket) => `pulsedeck.prompt.${t.project}.${t.id}`;
+/** Prompt modifié à la main pour ce ticket (null = prompt généré). ponytail: localStorage, pas dans le CSV. */
+export const getPromptOverride = (t: Ticket): string | null => {
+  try { return localStorage.getItem(key(t)); } catch { return null; }
+};
+export const setPromptOverride = (t: Ticket, v: string | null) => {
+  try { if (v === null) localStorage.removeItem(key(t)); else localStorage.setItem(key(t), v); } catch { /* ignore */ }
+};
+
+/** Prompt réellement envoyé : celui modifié par l'utilisateur, sinon le prompt généré. */
 export async function buildSessionPrompt(project: Project, all: Ticket[], ticket: Ticket): Promise<string> {
+  return getPromptOverride(ticket) ?? generateSessionPrompt(project, all, ticket);
+}
+
+/** Construit le prompt injecté dans la session Claude Code pour un ticket. */
+export async function generateSessionPrompt(project: Project, all: Ticket[], ticket: Ticket): Promise<string> {
   const byId = new Map(all.map((t) => [t.id, t]));
   const chain: Ticket[] = [];
   for (let cur: Ticket | undefined = ticket; cur; cur = cur.parent ? byId.get(cur.parent) : undefined) {

@@ -1,10 +1,47 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { LinkType, Project, SessionRecord, Ticket } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
-import { childrenOf, pulsesUnder } from "../lib/vault";
+import { childrenOf, pulsesUnder, saveTicket } from "../lib/vault";
+import { generateSessionPrompt, getPromptOverride, setPromptOverride } from "../lib/prompt";
+import { WORKFLOW_LABELS, workflowFor } from "../lib/workflow";
+import { isLeaf } from "../lib/types";
 import { CarnetView } from "./CarnetView";
 import { SessionLog } from "./SessionLog";
+
+/** Prompt qui sera envoyé + workflow choisi, modifiables avant le lancement (tickets feuilles). */
+function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: Ticket[]; project: Project }) {
+  const [text, setText] = useState("");
+  const [custom, setCustom] = useState(false);
+  const wf = workflowFor(project, ticket);
+  useEffect(() => {
+    let off = false;
+    const o = getPromptOverride(ticket);
+    setCustom(o !== null);
+    if (o !== null) {
+      setText(o);
+      return;
+    }
+    generateSessionPrompt(project, tickets, ticket).then((p) => !off && setText(p)).catch((e) => !off && setText(`Erreur : ${e}`));
+    return () => { off = true; };
+  }, [ticket, tickets, project]);
+
+  const setWorkflow = async (v: string) => {
+    setPromptOverride(ticket, null); // le prompt dépend du workflow : on le régénère
+    await saveTicket({ ...ticket, workflow: v || undefined });
+  };
+  return (
+    <div className="tv-sec">
+      <div className="tv-h"><span>Prompt envoyé{custom ? " · modifié" : ""}</span><span>{wf ?? "aucun workflow"}</span></div>
+      <select value={ticket.workflow ?? ""} onChange={(e) => setWorkflow(e.target.value)}>
+        <option value="">Automatique ({wf ?? "aucun"})</option>
+        {Object.entries(WORKFLOW_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+      </select>
+      <textarea className="tv-body" rows={14} value={text} spellCheck={false} onChange={(e) => { setText(e.target.value); setCustom(true); setPromptOverride(ticket, e.target.value); }} />
+      {custom && <button className="tv-chip" onClick={() => { setPromptOverride(ticket, null); setCustom(false); generateSessionPrompt(project, tickets, ticket).then(setText); }}>Réinitialiser le prompt généré</button>}
+    </div>
+  );
+}
 
 /** Onglet Tickets : fiche du ticket choisi + parents, enfants, même parent et liens (cliquables). */
 export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEdit }: { ticket: Ticket | null; tickets: Ticket[]; sessions: SessionRecord[]; project: Project | null; onSelect: (id: string) => void; onEdit: (t: Ticket) => void }) {
@@ -62,6 +99,7 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
         </div>
       </div>
       {ticket.body.trim() && <pre className="tv-body">{ticket.body.trim()}</pre>}
+      {project && isLeaf(ticket) && <PromptEditor ticket={ticket} tickets={tickets} project={project} />}
       <div className="tv-sec">
         <div className="tv-h"><span>Sessions</span><span>{mine.length || ""}</span></div>
         {mine.length ? mine.map((x) => (
