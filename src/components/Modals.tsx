@@ -303,23 +303,79 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
     onClose();
   };
 
+  const [busy, setBusy] = useState(false);
+  const [before, setBefore] = useState<{ title: string; body: string } | null>(null);
+  const improve = async () => {
+    if (!project) return;
+    setBusy(true);
+    try {
+      const r = await suggestTicket(project, tickets, t.type, t.title, t.body, tickets.find((x) => x.id === t.parent), settings);
+      setBefore({ title: t.title, body: t.body });
+      set({ title: r.title, body: r.description, ...(r.cause && t.type === "bug" ? { cause: r.cause } : {}) });
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const nLinks = LINK_TYPES.reduce((n, lt) => n + (t.links[lt] ?? []).length, 0);
+
   return (
     <Modal title={`${TYPE_LABELS[t.type]} ${t.id}`} onClose={onClose} wide>
-      <div className="row">
-        <label className="grow">
-          Titre
-          <input value={t.title} onChange={(e) => set({ title: e.target.value })} />
-        </label>
-        <label>
-          Statut
-          <select value={t.status} onChange={(e) => set({ status: e.target.value as Status })}>
-            {(Object.keys(STATUS_LABELS) as Status[]).map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="nt">
+        <input className="nt-title" value={t.title} onChange={(e) => set({ title: e.target.value })} placeholder="Titre" />
+        <textarea
+          className="nt-body"
+          rows={12}
+          value={t.body}
+          onChange={(e) => set({ body: e.target.value })}
+          placeholder="Description (Markdown — un [[lien]] vers une note du cerveau l'ajoute au contexte de la session)"
+        />
+        <div className="row end">
+          {before && (
+            <button className="ghost" disabled={busy} onClick={() => { set(before); setBefore(null); }}>
+              ↶ Revenir à mon texte
+            </button>
+          )}
+          <button disabled={busy || !(t.title.trim() || t.body.trim())} onClick={improve} title="L'IA relit le ticket, explore le code, reformule et complète">
+            {busy ? "…" : "✨ Améliorer avec l'IA"}
+          </button>
+        </div>
+        <details className="nt-opts">
+          <summary>Options · {STATUS_LABELS[t.status]}</summary>
+          <div className="row">
+            <label>
+              Statut
+              <select value={t.status} onChange={(e) => set({ status: e.target.value as Status })}>
+                {(Object.keys(STATUS_LABELS) as Status[]).map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Workflow
+              <select value={t.workflow ?? ""} onChange={(e) => set({ workflow: e.target.value || undefined })}>
+                <option value="">Automatique (projet{t.type === "bug" ? " / bug" : ""})</option>
+                {Object.entries(WORKFLOW_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {t.type === "bug" && (
+            <label>
+              Cause du {TYPE_LABELS.bug.toLowerCase()}
+              <select value={t.cause ?? "known"} onChange={(e) => set({ cause: e.target.value as "known" | "unknown" })}>
+                <option value="known">Connue ou plausible → /wf-fix</option>
+                <option value="unknown">Inconnue → /wf-debug (lecture seule)</option>
+              </select>
+            </label>
+          )}
+        </details>
       </div>
       {gh && (
         <div className="ticket-git-info">
@@ -354,32 +410,8 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
           </span>
         </div>
       )}
-      {t.type === "bug" && (
-        <label>
-          Cause du {TYPE_LABELS.bug.toLowerCase()}
-          <select value={t.cause ?? "known"} onChange={(e) => set({ cause: e.target.value as "known" | "unknown" })}>
-            <option value="known">Connue ou plausible → workflow /wf-fix (corrige, avec test qui échoue d'abord)</option>
-            <option value="unknown">Inconnue → workflow /wf-debug (lecture seule, cherche la cause)</option>
-          </select>
-        </label>
-      )}
-      <label>
-        Workflow de ce ticket
-        <select value={t.workflow ?? ""} onChange={(e) => set({ workflow: e.target.value || undefined })}>
-          <option value="">Automatique (projet{t.type === "bug" ? " / bug" : ""})</option>
-          {Object.entries(WORKFLOW_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Description (Markdown — un [[lien]] vers une note du cerveau l'ajoute au contexte de la session)
-        <textarea rows={12} value={t.body} onChange={(e) => set({ body: e.target.value })} />
-      </label>
-      <div className="links">
-        <div className="label">Liens</div>
+      <details className="links nt-opts" open={nLinks > 0}>
+        <summary>Liens{nLinks ? ` · ${nLinks}` : ""}</summary>
         {LINK_TYPES.flatMap((lt) =>
           (t.links[lt] ?? []).map((id) => (
             <span key={lt + id} className="chip">
@@ -421,7 +453,7 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
             Ajouter
           </button>
         </div>
-      </div>
+      </details>
       <div className="actions">
         <button className="danger" onClick={remove}>
           {confirmDel ? (kids.length ? `Confirmer (${kids.length} enfant(s) orphelin(s))` : "Confirmer la suppression") : "Supprimer"}
@@ -746,11 +778,12 @@ export function NewTicketModal({
   };
 
   const create = async (andLaunch = false) => {
-    if (!title.trim()) return;
+    const name = title.trim() || (body.trim().split("\n")[0] ?? "").slice(0, 80);
+    if (!name) return;
     setBusy(true);
     try {
       const all = [...tickets];
-      const t = newTicket(project, all, type, { title: title.trim(), body, parent: parent || null });
+      const t = newTicket(project, all, type, { title: name, body, parent: parent || null });
       if (type === "bug") t.cause = cause;
       for (const l of sugg?.links ?? []) {
         if ((LINK_TYPES as readonly string[]).includes(l.type)) {
@@ -783,38 +816,47 @@ export function NewTicketModal({
   };
 
   const pulseCount = (sugg?.cycles ?? []).reduce((n, c) => n + c.pulses.length, 0);
+  const hasText = !!(title.trim() || body.trim());
   return (
     <Modal title={`Nouveau · ${TYPE_LABELS[type]}`} onClose={onClose} wide>
-      <label>
-        Titre
-        <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Idée en quelques mots" />
-      </label>
-      {parentType && (
-        <label>
-          {TYPE_LABELS[parentType]} parent (facultatif)
-          <select value={parent} onChange={(e) => setParent(e.target.value)}>
-            <option value="">— aucun, élément libre —</option>
-            {parents.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.id} · {p.title}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {type === "bug" && (
-        <label>
-          Cause
-          <select value={cause} onChange={(e) => setCause(e.target.value as "known" | "unknown")}>
-            <option value="known">Connue ou plausible → /wf-fix</option>
-            <option value="unknown">Inconnue → /wf-debug (lecture seule)</option>
-          </select>
-        </label>
-      )}
-      <label>
-        Description (écris comme ça vient, l'IA complétera)
-        <textarea rows={10} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Ce que tu veux, le contexte, ce qui ne va pas…" />
-      </label>
+      <div className="nt">
+        <textarea
+          className="nt-body"
+          autoFocus
+          rows={sugg ? 9 : 6}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="Décris ce que tu veux, comme ça vient. L'IA lit le code et rédige le titre, la description et le découpage."
+        />
+        {(sugg || title) && (
+          <input className="nt-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Titre" />
+        )}
+        <details className="nt-opts">
+          <summary>Options{parent ? ` · ${parent}` : ""}</summary>
+          {parentType && (
+            <label>
+              {TYPE_LABELS[parentType]} parent
+              <select value={parent} onChange={(e) => setParent(e.target.value)}>
+                <option value="">— aucun, élément libre —</option>
+                {parents.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.id} · {p.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {type === "bug" && (
+            <label>
+              Cause
+              <select value={cause} onChange={(e) => setCause(e.target.value as "known" | "unknown")}>
+                <option value="known">Connue ou plausible → /wf-fix</option>
+                <option value="unknown">Inconnue → /wf-debug (lecture seule)</option>
+              </select>
+            </label>
+          )}
+        </details>
+      </div>
       {sugg && (
         <div className="suggest">
           {sugg.links.length > 0 && (
@@ -847,7 +889,7 @@ export function NewTicketModal({
               </ol>
             </div>
           )}
-          <div className="faint">Suggestion appliquée ci-dessus : modifie le titre et la description avant de créer.</div>
+          <div className="faint">Suggestion appliquée : relis et modifie avant de créer.</div>
         </div>
       )}
       <div className="row end">
@@ -868,15 +910,20 @@ export function NewTicketModal({
         <button className="ghost" disabled={busy} onClick={onClose}>
           Annuler
         </button>
-        <button disabled={busy || (!title.trim() && !body.trim())} onClick={suggest} title="L'IA relit ton texte, explore le code et complète le ticket">
-          {busy ? "…" : "✨ Suggestion IA"}
+        <button
+          className={sugg ? "" : "primary"}
+          disabled={busy || !hasText}
+          onClick={suggest}
+          title="L'IA relit ton texte, explore le code et complète le ticket"
+        >
+          {busy ? "…" : sugg ? "✨ Régénérer" : "✨ Compléter avec l'IA"}
         </button>
-        <button disabled={busy || !title.trim()} onClick={() => create(false)}>
+        <button disabled={busy || !hasText} onClick={() => create(false)}>
           Créer
         </button>
         <button
-          className="primary"
-          disabled={busy || !title.trim()}
+          className={sugg ? "primary" : ""}
+          disabled={busy || !hasText}
           onClick={() => create(true)}
           title="Créer et lancer dans le Terminal"
         >

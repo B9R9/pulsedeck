@@ -15,6 +15,7 @@ import { useSessions } from "./Sessions";
 import { WorkflowTrack } from "./WorkflowTrack";
 import { WorkflowMap } from "./WorkflowMap";
 import { Tree } from "./Tree";
+import { TicketsView } from "./TicketsView";
 import { TerminalsView } from "./TerminalsView";
 import { GithubView } from "./GithubView";
 import { activeNodes, applyJournal, inferActive, workflowFor, workflowState } from "../lib/workflow";
@@ -65,12 +66,13 @@ export function Hud() {
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
   const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "map" | null>(null);
   const [voice, setVoice] = useState(voiceEnabled());
-  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "github">("files");
+  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "github" | "tickets">("files");
   const [demo, setDemo] = useState<TicketType | null>(null);
   const [demoMenu, setDemoMenu] = useState(false);
   const [openFile, setOpenFile] = useState<string | null>(null);
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [ticketSel, setTicketSel] = useState<string | null>(null);
   const [termSel, setTermSel] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(() => {
     try {
@@ -281,6 +283,11 @@ export function Hud() {
         <Tree
           focus={feature?.id ?? null}
           onEdit={setEditing}
+          selected={stageView === "tickets" ? ticketSel : null}
+          onSelect={(t) => {
+            setTicketSel(t.id);
+            setStageView("tickets");
+          }}
           onCreate={(parent, type) => setCreating({ parent, type })}
           terminals={termByTicket}
           onLaunched={() => setStageView("terminals")}
@@ -351,6 +358,15 @@ export function Hud() {
               title="Terminaux ouverts et leur activité"
             >
               Terminaux
+            </button>
+            <button
+              role="tab"
+              aria-selected={stageView === "tickets"}
+              className={stageView === "tickets" ? "on" : ""}
+              onClick={() => setStageView("tickets")}
+              title="Détail du ticket choisi, parents et tickets liés"
+            >
+              Tickets
             </button>
             <button
               role="tab"
@@ -444,6 +460,8 @@ export function Hud() {
             </>
           ) : stageView === "terminals" ? (
             <TerminalsView sessions={sessions} tickets={tickets} selected={termSel} engine={s.settings.engine} onSelect={setTermSel} onOpen={s.openBlankTerminal} />
+          ) : stageView === "tickets" ? (
+            <TicketsView ticket={tickets.find((t) => t.id === ticketSel) ?? null} tickets={tickets} sessions={sessions} project={project} onSelect={setTicketSel} onEdit={setEditing} />
           ) : stageView === "github" ? (
             <GithubView repo={project?.repo ?? ""} />
           ) : (
