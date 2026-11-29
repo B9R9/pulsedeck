@@ -12,11 +12,14 @@ const ROOT_ORDER: TicketType[] = ["feature", "cycle", "pulse", "bug"];
  * Arbre de gestion manuelle : Features › Cycles › Pulses / Fix, avec cycles, pulses et fix aussi posables seuls.
  * Créer (+), modifier (clic), réordonner (↑↓), découper avec Claude (✨), lancer (▶).
  */
-export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLaunched }: { focus: string | null; onEdit: (t: Ticket) => void; onCreate: (parent: string | null, type: TicketType) => void; terminals: Record<string, string>; onOpenTerminal: (sessionId: string) => void; onLaunched: () => void }) {
+export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLaunched, onSelect }: { onSelect: (t: Ticket) => void; focus: string | null; onEdit: (t: Ticket) => void; onCreate: (parent: string | null, type: TicketType) => void; terminals: Record<string, string>; onOpenTerminal: (sessionId: string) => void; onLaunched: () => void }) {
   const s = useStore();
   const { project, tickets, run, planning } = s;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [picked, setPicked] = useState<string | null>(null);
+  const [kinds, setKinds] = useState<TicketType[]>([]);
+  const [q, setQ] = useState("");
+  const filtering = kinds.length > 0 || q.trim() !== "";
   if (!project) return null;
 
   const busy = !!run.current || !!run.awaiting || !!planning;
@@ -70,7 +73,7 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
     const ps = isLeaf(t) ? [] : pulsesUnder(tickets, t);
     const done = ps.filter((p) => p.status === "done").length;
     const childTypes = CHILD_TYPES[t.type];
-    const canHaveKids = childTypes.length > 0;
+    const canHaveKids = childTypes.length > 0 && !filtering;
     return (
       <>
         <div
@@ -79,6 +82,8 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
           onClick={() => {
             if (!t.parent) s.setFocus(t.id);
             setPicked(t.id);
+            onSelect(t);
+            if (canHaveKids) toggle(t.id);
           }}
           title={`${TYPE_LABELS[t.type]} ${t.id} · ${t.title} — ${STATUS_LABELS[t.status]}`}
         >
@@ -180,6 +185,10 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
     );
   };
 
+  const needle = q.trim().toLowerCase();
+  const matches = tickets
+    .filter((t) => (!kinds.length || kinds.includes(t.type)) && (!needle || `${t.id} ${t.title} ${t.body}`.toLowerCase().includes(needle)))
+    .sort((a, b) => ROOT_ORDER.indexOf(a.type) - ROOT_ORDER.indexOf(b.type) || a.order - b.order);
   const sections = ROOT_ORDER.map((type) => ({ type, items: roots.filter((r) => r.type === type).sort((a, b) => a.order - b.order) }));
   return (
     <div className="tree">
@@ -191,8 +200,18 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
           </button>
         ))}
       </div>
-      {roots.length === 0 && <div className="faint">Rien pour l'instant. Tape une demande en bas, ou utilise les boutons +.</div>}
-      {sections.map(({ type, items }) =>
+      <div className="tree-filter">
+        {ROOT_ORDER.map((type) => (
+          <button key={type} className={kinds.includes(type) ? "on" : ""} onClick={() => setKinds(kinds.includes(type) ? kinds.filter((k) => k !== type) : [...kinds, type])}>
+            {TYPE_LABELS[type]}
+          </button>
+        ))}
+        <input placeholder="Chercher un mot…" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      {filtering && matches.map((t, i) => <Fragment key={t.id}>{row(t, 0, i, matches.length)}</Fragment>)}
+      {filtering && matches.length === 0 && <div className="faint">Aucun résultat.</div>}
+      {!filtering && roots.length === 0 && <div className="faint">Rien pour l'instant. Tape une demande en bas, ou utilise les boutons +.</div>}
+      {!filtering && sections.map(({ type, items }) =>
         items.length === 0 ? null : (
           <Fragment key={type}>
             {type !== "feature" && <div className="tree-group">{TYPE_LABELS[type]} · sans parent</div>}
