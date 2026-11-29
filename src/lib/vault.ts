@@ -232,15 +232,16 @@ async function loadTicketsMd(slug: string): Promise<Ticket[]> {
 const idNum = (id: string) => Number(id.split("-").pop()) || 0;
 
 export const DEFAULT_TYPE_CODE: Partial<Record<TicketType, string>> = {
-  feature: "FEAT",
-  cycle: "CYCL",
-  pulse: "PULS",
+  feature: "feat",
+  cycle: "cycl",
+  pulse: "puls",
+  bug: "bug",
 };
 
 /** Préfixe d'identifiant selon le type de ticket (réglage projet, sinon défaut du type, sinon préfixe du projet). */
 export const ticketPrefix = (project: Project, type: TicketType): string => {
   const custom = project.ticketCodes?.[type]?.trim();
-  if (custom) return custom.toUpperCase();
+  if (custom) return custom.toLowerCase();
   return DEFAULT_TYPE_CODE[type] ?? project.prefix;
 };
 

@@ -46,7 +46,7 @@ export function ProjectModal({
   onSettings?: () => void;
 }) {
   const { projects, settings, reloadProjects, reloadTickets, selectProject, setError } = useStore();
-  const [tab, setTab] = useState<"general" | "tracking" | "agents" | "diag">(autoCheck ? "diag" : "general");
+  const [tab, setTab] = useState<"general" | "context" | "tracking" | "run" | "diag">(autoCheck ? "diag" : "general");
   const [summary, setSummary] = useState<string[]>(detected ?? []);
   const [checks, setChecks] = useState<ConfigCheckItem[] | null>(null);
   const [checking, setChecking] = useState(false);
@@ -120,44 +120,34 @@ export function ProjectModal({
   return (
     <Modal title={initial ? "Modifier le projet" : "Nouveau projet"} onClose={onClose}>
       <div className="modal-tabs" role="tablist" aria-label="Thèmes des réglages du projet">
-        <button type="button" role="tab" aria-selected={tab === "general"} className={tab === "general" ? "on" : ""} onClick={() => setTab("general")}>
-          Projet
-        </button>
-        <button type="button" role="tab" aria-selected={tab === "tracking"} className={tab === "tracking" ? "on" : ""} onClick={() => setTab("tracking")}>
-          Suivi & Carnet
-        </button>
-        <button type="button" role="tab" aria-selected={tab === "agents"} className={tab === "agents" ? "on" : ""} onClick={() => setTab("agents")}>
-          Agents & Workflow
-        </button>
-        <button type="button" role="tab" aria-selected={tab === "diag"} className={tab === "diag" ? "on" : ""} onClick={() => setTab("diag")}>
-          Diagnostic
-        </button>
+        {(
+          [
+            ["general", "Projet"],
+            ["context", "Contexte"],
+            ["tracking", "Tickets & Carnet"],
+            ["run", "Exécution"],
+            ["diag", "Diagnostic"],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
       </div>
 
       {tab === "general" && (
         <>
-          <div className="row">
-            <label>
-              Nom
-              <input autoFocus value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder="Mon projet" />
-            </label>
-            <label style={{ flex: "0 0 140px" }}>
-              Préfixe des tickets
-              <input
-                value={p.prefix}
-                onChange={(e) => set({ prefix: e.target.value.toUpperCase() })}
-                placeholder="ex. AFT"
-                disabled={!!initial}
-              />
-            </label>
-          </div>
+          <label>
+            Nom
+            <input autoFocus value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder="Mon projet" />
+          </label>
           <div className="row">
             {(
               [
-                ["feature", "Code Feature", "FEAT"],
-                ["cycle", "Code Cycle", "CYCL"],
-                ["pulse", "Code Pulse", "PULS"],
-                ["bug", "Code Fix", p.prefix || "PD"],
+                ["feature", "Code Feature", "feat"],
+                ["cycle", "Code Cycle", "cycl"],
+                ["pulse", "Code Pulse", "puls"],
+                ["bug", "Code Fix", "bug"],
               ] as const
             ).map(([t, label, ph]) => (
               <label key={t}>
@@ -165,7 +155,7 @@ export function ProjectModal({
                 <input
                   value={p.ticketCodes?.[t] ?? ""}
                   onChange={(e) => {
-                    const v = e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "");
+                    const v = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "");
                     const next = { ...(p.ticketCodes ?? {}), [t]: v };
                     if (!v) delete next[t];
                     set({ ticketCodes: Object.keys(next).length ? next : undefined });
@@ -191,11 +181,14 @@ export function ProjectModal({
               ))}
             </div>
           )}
-          <label>
-            Contexte du projet (injecté dans chaque session, Markdown, [[liens]] vers le cerveau)
-            <textarea rows={6} value={p.body} onChange={(e) => set({ body: e.target.value })} />
-          </label>
         </>
+      )}
+
+      {tab === "context" && (
+        <label>
+          Contexte du projet (injecté dans chaque session, Markdown, [[liens]] vers le cerveau)
+          <textarea rows={14} value={p.body} onChange={(e) => set({ body: e.target.value })} />
+        </label>
       )}
 
       {tab === "tracking" && (
@@ -230,24 +223,9 @@ export function ProjectModal({
         </>
       )}
 
-      {tab === "agents" && (
+      {tab === "run" && (
         <>
-          <label>
-            Mode d'exécution
-            <select value={p.mode} onChange={(e) => set({ mode: e.target.value as RunMode })}>
-              <option value="auto">Auto : les pulses s'enchaînent</option>
-              <option value="human">Pause : je valide après chaque pulse</option>
-            </select>
-          </label>
-          <label>
-            Permissions de l'agent dans les sessions lancées par PulseDeck
-            <select value={p.permissionMode} onChange={(e) => set({ permissionMode: e.target.value as PermissionMode })}>
-              <option value="acceptEdits">Accepte les modifications de fichiers (recommandé)</option>
-              <option value="default">Par défaut (les actions non autorisées échouent)</option>
-              <option value="plan">Plan uniquement (aucune modification)</option>
-              <option value="bypassPermissions">Tout autoriser (commandes comprises)</option>
-            </select>
-          </label>
+          <h4 className="muted">Workflow</h4>
           <label>
             Workflow pour chaque pulse
             <select value={p.workflow} onChange={(e) => set({ workflow: e.target.value })}>
@@ -258,9 +236,27 @@ export function ProjectModal({
               ))}
             </select>
           </label>
+          <h4 className="muted">Enchaînement</h4>
+          <label>
+            Mode d'exécution
+            <select value={p.mode} onChange={(e) => set({ mode: e.target.value as RunMode })}>
+              <option value="auto">Auto : les pulses s'enchaînent</option>
+              <option value="human">Pause : je valide après chaque pulse</option>
+            </select>
+          </label>
           <label>
             Pulses en parallèle (wf-cycle)
             <input type="number" min={1} max={8} value={p.maxParallel ?? 2} onChange={(e) => set({ maxParallel: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} />
+          </label>
+          <h4 className="muted">Permissions</h4>
+          <label>
+            Permissions de l'agent dans les sessions lancées par PulseDeck
+            <select value={p.permissionMode} onChange={(e) => set({ permissionMode: e.target.value as PermissionMode })}>
+              <option value="acceptEdits">Accepte les modifications de fichiers (recommandé)</option>
+              <option value="default">Par défaut (les actions non autorisées échouent)</option>
+              <option value="plan">Plan uniquement (aucune modification)</option>
+              <option value="bypassPermissions">Tout autoriser (commandes comprises)</option>
+            </select>
           </label>
         </>
       )}
