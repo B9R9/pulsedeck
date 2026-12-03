@@ -357,19 +357,105 @@ pub struct CommentRow {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewerRow {
+    pub author: String,
+    pub state: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrFileRow {
+    pub path: String,
+    pub additions: u32,
+    pub deletions: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PrDetail {
     pub body: String,
+    pub mergeable: String,
+    pub merge_state_status: String,
+    pub review_decision: String,
+    pub labels: Vec<String>,
+    pub reviewers: Vec<ReviewerRow>,
+    pub commits_count: u32,
+    pub files: Vec<PrFileRow>,
     pub checks: Vec<CheckRow>,
     pub comments: Vec<CommentRow>,
 }
 
+fn collect_reviewers(reviews: &[Value], requests: &[Value]) -> Vec<ReviewerRow> {
+    let mut order: Vec<String> = Vec::new();
+    let mut states: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for r in reviews {
+        let Some(author) = r.get("author").and_then(|a| field(a, "login")).filter(|x| !x.is_empty()) else {
+            continue;
+        };
+        let state = s(r, "state");
+        if !states.contains_key(author) {
+            order.push(author.to_string());
+        }
+        // Keep the most recent non-empty review state (gh returns reviews chronologically).
+        if !state.is_empty() {
+            states.insert(author.to_string(), state);
+        }
+    }
+    for req in requests {
+        let name = field(req, "login")
+            .or_else(|| field(req, "name"))
+            .or_else(|| field(req, "slug"));
+        let Some(author) = name.filter(|x| !x.is_empty()) else {
+            continue;
+        };
+        if !states.contains_key(author) {
+            order.push(author.to_string());
+            states.insert(author.to_string(), "PENDING".to_string());
+        }
+    }
+    order
+        .into_iter()
+        .filter_map(|author| states.remove(&author).map(|state| ReviewerRow { author, state }))
+        .collect()
+}
+
 #[tauri::command(async)]
 pub fn gh_pr_detail(repo: String, number: u32) -> Result<PrDetail, String> {
-    let out = run(&repo, "gh", &["pr", "view", &number.to_string(), "--json", "body,statusCheckRollup,comments"])?;
+    let out = run(
+        &repo,
+        "gh",
+        &[
+            "pr",
+            "view",
+            &number.to_string(),
+            "--json",
+            "body,statusCheckRollup,comments,mergeable,mergeStateStatus,reviewDecision,labels,reviews,reviewRequests,commits,files",
+        ],
+    )?;
     let v: Value = serde_json::from_str(&out).map_err(|_| "Réponse gh illisible".to_string())?;
     let arr = |k: &str| v.get(k).and_then(Value::as_array).cloned().unwrap_or_default();
+    let reviews = arr("reviews");
+    let requests = arr("reviewRequests");
     Ok(PrDetail {
         body: s(&v, "body"),
+        mergeable: s(&v, "mergeable"),
+        merge_state_status: s(&v, "mergeStateStatus"),
+        review_decision: s(&v, "reviewDecision"),
+        labels: arr("labels")
+            .iter()
+            .filter_map(|l| field(l, "name").map(str::to_string))
+            .collect(),
+        reviewers: collect_reviewers(&reviews, &requests),
+        commits_count: arr("commits").len() as u32,
+        files: arr("files")
+            .iter()
+            .map(|f| PrFileRow {
+                path: s(f, "path"),
+                additions: n(f, "additions"),
+                deletions: n(f, "deletions"),
+            })
+            .collect(),
         checks: arr("statusCheckRollup")
             .iter()
             .map(|c| CheckRow {
@@ -406,9 +492,10 @@ pub fn toggle_archived(mut list: Vec<String>, name: &str, archived: bool) -> Vec
 }
 
 #[tauri::command(async)]
-pub fn gh_pr_action(repo: String, number: u32, action: String) -> Result<(), String> {
+pub fn gh_pr_action(repo: String, number: u32, action: String, delete_branch: Option<bool>) -> Result<(), String> {
     let n = number.to_string();
-    let args: Vec<&str> = match action.as_str() {
+    let del = delete_branch.unwrap_or(true);
+    let mut args: Vec<&str> = match action.as_str() {
         "ready" => vec!["pr", "ready", &n],
         "merge" => vec!["pr", "merge", &n, "--merge"],
         "squash" => vec!["pr", "merge", &n, "--squash"],
@@ -416,6 +503,9 @@ pub fn gh_pr_action(repo: String, number: u32, action: String) -> Result<(), Str
         "close" => vec!["pr", "close", &n],
         _ => return Err("action inconnue".into()),
     };
+    if del && matches!(action.as_str(), "merge" | "squash" | "rebase") {
+        args.push("--delete-branch");
+    }
     run(&repo, "gh", &args).map(|_| ())
 }
 
@@ -423,6 +513,15 @@ pub fn gh_pr_action(repo: String, number: u32, action: String) -> Result<(), Str
 #[tauri::command(async)]
 pub fn gh_open_pr(repo: String, number: u32) -> Result<(), String> {
     run(&repo, "gh", &["pr", "view", &number.to_string(), "--web"]).map(|_| ())
+}
+
+/// Poste un commentaire sur la PR via `gh pr comment`.
+#[tauri::command(async)]
+pub fn gh_pr_comment(repo: String, number: u32, body: String) -> Result<(), String> {
+    if body.trim().is_empty() {
+        return Err("Commentaire vide".into());
+    }
+    run(&repo, "gh", &["pr", "comment", &number.to_string(), "--body", &body]).map(|_| ())
 }
 
 /// Garde commune suppression/archivage : recalcule le groupe côté Rust.

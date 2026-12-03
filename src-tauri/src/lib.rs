@@ -7,6 +7,7 @@
 
 mod detect;
 mod github;
+mod multiscreen;
 mod obsidian;
 mod pty;
 
@@ -549,6 +550,72 @@ struct HookServer {
     port: u16,
 }
 
+fn mcp_pending() -> &'static Mutex<HashMap<String, std::sync::mpsc::Sender<String>>> {
+    static M: std::sync::OnceLock<Mutex<HashMap<String, std::sync::mpsc::Sender<String>>>> = std::sync::OnceLock::new();
+    M.get_or_init(Default::default)
+}
+
+fn mcp_runtime_path() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join(".pulsedeck-runtime.json")
+}
+
+fn write_runtime_file(port: u16) {
+    if port == 0 {
+        return;
+    }
+    let payload = serde_json::json!({
+        "port": port,
+        "pid": std::process::id(),
+    });
+    if let Ok(text) = serde_json::to_string_pretty(&payload) {
+        let _ = fs::write(mcp_runtime_path(), text);
+    }
+}
+
+fn write_http_json(stream: &mut std::net::TcpStream, status: &str, body: &str) {
+    let resp = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let _ = stream.write_all(resp.as_bytes());
+}
+
+fn handle_mcp_rpc(app: &AppHandle, body: &str) -> (&'static str, String) {
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let req: serde_json::Value = match serde_json::from_str(body) {
+        Ok(v) => v,
+        Err(e) => return ("400 Bad Request", serde_json::json!({ "ok": false, "error": format!("JSON invalide: {e}") }).to_string()),
+    };
+    let id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed).to_string();
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    mcp_pending().lock().unwrap().insert(id.clone(), tx);
+
+    let event = serde_json::json!({
+        "id": id,
+        "method": req.get("method").cloned().unwrap_or(serde_json::Value::Null),
+        "params": req.get("params").cloned().unwrap_or_else(|| serde_json::json!({})),
+    });
+    if let Err(e) = app.emit("mcp-request", event) {
+        mcp_pending().lock().unwrap().remove(&id);
+        return ("500 Internal Server Error", serde_json::json!({ "ok": false, "error": e.to_string() }).to_string());
+    }
+
+    match rx.recv_timeout(std::time::Duration::from_secs(10)) {
+        Ok(payload) => ("200 OK", payload),
+        Err(_) => {
+            mcp_pending().lock().unwrap().remove(&id);
+            ("504 Gateway Timeout", serde_json::json!({ "ok": false, "error": "Délai dépassé côté interface PulseDeck" }).to_string())
+        }
+    }
+}
+
+#[tauri::command]
+fn mcp_reply(id: String, payload: String) {
+    if let Some(tx) = mcp_pending().lock().unwrap().remove(&id) {
+        let _ = tx.send(payload);
+    }
+}
+
 fn start_hook_server(app: AppHandle) -> u16 {
     use std::io::Read;
     use std::net::TcpListener;
@@ -557,6 +624,7 @@ fn start_hook_server(app: AppHandle) -> u16 {
         Err(_) => return 0,
     };
     let port = listener.local_addr().map(|a| a.port()).unwrap_or(0);
+    write_runtime_file(port);
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
             let app = app.clone();
@@ -592,6 +660,15 @@ fn start_hook_server(app: AppHandle) -> u16 {
                 let head = String::from_utf8_lossy(&buf[..head_end]).to_string();
                 let path = head.split_whitespace().nth(1).unwrap_or("").to_string();
                 let body = String::from_utf8_lossy(&buf[head_end..(head_end + len).min(buf.len())]).to_string();
+                if path == "/mcp/health" {
+                    write_http_json(&mut stream, "200 OK", r#"{"ok":true}"#);
+                    return;
+                }
+                if path == "/mcp/rpc" {
+                    let (status, resp) = handle_mcp_rpc(&app, &body);
+                    write_http_json(&mut stream, status, &resp);
+                    return;
+                }
                 let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
                 if let Some(sid) = path.strip_prefix("/hook/") {
                     handle_hook(&app, sid, &body);
@@ -1019,13 +1096,17 @@ fn close_terminal(session_id: String) -> Result<(), String> {
 fn open_sessions_window(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("sessions") {
         let _ = w.show();
-        return w.set_focus().map_err(|e| e.to_string());
+        let res = w.set_focus().map_err(|e| e.to_string());
+        let _ = app.emit("windows-changed", ());
+        return res;
     }
     WebviewWindowBuilder::new(&app, "sessions", WebviewUrl::App("index.html#sessions".into()))
         .title("PulseDeck — Sessions")
         .inner_size(1000.0, 800.0)
         .build()
-        .map(|_| ())
+        .map(|_| {
+            let _ = app.emit("windows-changed", ());
+        })
         .map_err(|e| e.to_string())
 }
 
@@ -1081,7 +1162,12 @@ fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
         .item(&voice)
         .build()?;
 
+    let multiscreen_item = MenuItemBuilder::with_id("multiscreen", "Gestion multi-écran…").accelerator("CmdOrCtrl+Shift+M").build(app)?;
+    let recall_item = MenuItemBuilder::with_id("recall-windows", "Rassembler toutes les fenêtres").build(app)?;
     let window_menu = SubmenuBuilder::new(app, "Fenêtre")
+        .item(&multiscreen_item)
+        .item(&recall_item)
+        .separator()
         .item(&PredefinedMenuItem::minimize(app, Some("Réduire"))?)
         .item(&PredefinedMenuItem::maximize(app, Some("Agrandir"))?)
         .item(&PredefinedMenuItem::fullscreen(app, Some("Plein écran"))?)
@@ -1093,24 +1179,42 @@ fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
 }
 
 #[tauri::command]
-async fn run_code_graph(cwd: String, full: Option<bool>) -> Result<String, String> {
+async fn run_code_graph(app: AppHandle, cwd: String, full: Option<bool>) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let cwd_path = PathBuf::from(&cwd);
-        let local_script = cwd_path.join("scripts/code-graph.mjs");
-        let script = if local_script.exists() {
-            local_script
-        } else {
-            PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../scripts/code-graph.mjs"))
-        };
-        if !script.exists() {
-            return Err("scripts/code-graph.mjs introuvable".into());
+        let mut candidates = vec![cwd_path.join("scripts/code-graph.mjs")];
+        if let Ok(res_dir) = app.path().resource_dir() {
+            candidates.push(res_dir.join("_up_/scripts/code-graph.mjs"));
+            candidates.push(res_dir.join("scripts/code-graph.mjs"));
+            candidates.push(res_dir.join("code-graph.mjs"));
         }
-        let mut cmd = Command::new("node");
-        cmd.arg(&script).current_dir(&cwd_path);
-        if full.unwrap_or(false) {
-            cmd.arg("--full");
-        }
-        let out = cmd.output().map_err(|e| format!("impossible de lancer node : {e}"))?;
+        candidates.push(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../scripts/code-graph.mjs")));
+
+        let script = candidates
+            .into_iter()
+            .find(|p| p.exists())
+            .ok_or_else(|| "scripts/code-graph.mjs introuvable (ni dans le projet ni dans le bundle)".to_string())?;
+
+        let home = std::env::var("HOME").unwrap_or_default();
+        let path = format!(
+            "{home}/.local/bin:{home}/.nvm/current/bin:{home}/.volta/bin:/opt/homebrew/bin:/usr/local/bin:{}",
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let shell = if Path::new("/bin/zsh").exists() { "/bin/zsh" } else { "/bin/sh" };
+        let full_flag = if full.unwrap_or(false) { " --full" } else { "" };
+        let shell_cmd = format!(
+            "export PATH={}; exec node {}{}",
+            shell_quote(&path),
+            shell_quote(&script.to_string_lossy()),
+            full_flag
+        );
+
+        let out = Command::new(shell)
+            .arg("-lc")
+            .arg(shell_cmd)
+            .current_dir(&cwd_path)
+            .output()
+            .map_err(|e| format!("impossible de lancer node : {e}"))?;
         if !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
             return Err(if err.is_empty() { "échec de code-graph.mjs".into() } else { err });
@@ -1136,6 +1240,11 @@ pub fn run() {
             let id = event.id().as_ref();
             let _ = app.emit("menu-action", id);
         })
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                let _ = window.app_handle().emit("windows-changed", ());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             vault_init,
             list_md,
@@ -1151,6 +1260,7 @@ pub fn run() {
             github::gh_overview,
             github::gh_pr_detail,
             github::gh_pr_action,
+            github::gh_pr_comment,
             github::gh_open_pr,
             github::gh_delete_branch,
             github::gh_archive_branch,
@@ -1173,7 +1283,14 @@ pub fn run() {
             pty::pty_close,
             close_terminal,
             open_sessions_window,
-            run_code_graph
+            multiscreen::list_monitors,
+            multiscreen::list_open_windows,
+            multiscreen::open_panel_window,
+            multiscreen::move_window_to_monitor,
+            multiscreen::close_panel_window,
+            multiscreen::recall_all_windows,
+            run_code_graph,
+            mcp_reply
         ])
         .run(tauri::generate_context!())
         .expect("erreur au démarrage de PulseDeck");

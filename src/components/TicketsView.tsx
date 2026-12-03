@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
 import { needsPlanning, useStore } from "../lib/store";
-import type { LinkType, Project, SessionRecord, Ticket } from "../lib/types";
+import type { LinkType, Project, SessionRecord, Status, Ticket } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
-import { childrenOf, pulsesUnder, saveTicket } from "../lib/vault";
+import { childrenOf, pulsesUnder, rollupStatuses, saveTicket } from "../lib/vault";
 import { generateSessionPrompt, getPromptOverride, setPromptOverride } from "../lib/prompt";
 import { WORKFLOW_LABELS, workflowAllowed, workflowFor, workflowNotice } from "../lib/workflow";
 import { CarnetView } from "./CarnetView";
@@ -15,6 +15,7 @@ import { SessionLog } from "./SessionLog";
 
 /** Prompt qui sera envoyé + workflow choisi, modifiables avant le lancement (tickets feuilles). */
 function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: Ticket[]; project: Project }) {
+  const { settings } = useStore();
   const [text, setText] = useState("");
   const [custom, setCustom] = useState(false);
   const wf = workflowFor(project, ticket);
@@ -27,9 +28,9 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
       setText(o);
       return;
     }
-    generateSessionPrompt(project, tickets, ticket).then((p) => !off && setText(p)).catch((e) => !off && setText(`Erreur : ${e}`));
+    generateSessionPrompt(project, tickets, ticket, settings).then((p) => !off && setText(p)).catch((e) => !off && setText(`Erreur : ${e}`));
     return () => { off = true; };
-  }, [ticket, tickets, project]);
+  }, [ticket, tickets, project, settings]);
 
   const setWorkflow = async (v: string) => {
     setPromptOverride(ticket, null); // le prompt dépend du workflow : on le régénère
@@ -51,14 +52,14 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
         </div>
       )}
       <textarea className="tv-body tv-prompt" rows={14} value={text} spellCheck={false} onChange={(e) => { setText(e.target.value); setCustom(true); setPromptOverride(ticket, e.target.value); }} />
-      {custom && <button className="tv-chip" onClick={() => { setPromptOverride(ticket, null); setCustom(false); generateSessionPrompt(project, tickets, ticket).then(setText); }}>Réinitialiser le prompt généré</button>}
+      {custom && <button className="tv-chip" onClick={() => { setPromptOverride(ticket, null); setCustom(false); generateSessionPrompt(project, tickets, ticket, settings).then(setText); }}>Réinitialiser le prompt généré</button>}
     </div>
   );
 }
 
 /** Onglet Tickets : fiche du ticket choisi + parents, enfants, même parent et liens (cliquables). */
 export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEdit }: { ticket: Ticket | null; tickets: Ticket[]; sessions: SessionRecord[]; project: Project | null; onSelect: (id: string) => void; onEdit: (t: Ticket) => void }) {
-  const { run, planning, settings, launch, plan, openInTerminal } = useStore();
+  const { run, planning, settings, launch, plan, openInTerminal, reloadTickets } = useStore();
   const gh = useGhOverview(project?.repo);
   // Sessions du ticket (et, pour un cycle ou une feature, de ses pulses), la plus récente d'abord.
   const mine = useMemo(() => {
@@ -104,13 +105,32 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
   const engineLabel = settings.engine === "agy" ? "AGY" : "Claude";
   const hasWorkflowChoice = ticket.type !== "feature" && ticket.type !== "cycle";
   const canSplitCycle = ticket.type === "cycle" && needsPlanning(tickets, ticket);
+  const setStatus = async (status: Status) => {
+    if (ticket.status === status) return;
+    const next = tickets.map((x) => (x.id === ticket.id ? { ...x, status } : x));
+    await saveTicket(next.find((x) => x.id === ticket.id)!);
+    for (const p of rollupStatuses(next)) await saveTicket(p);
+    await reloadTickets();
+  };
 
   return (
     <div className="tv">
       <div className={`tv-head ${ticket.type}`}>
         <div className="tv-kicker">
           <span className={`dot ${ticket.status}`} />
-          {TYPE_LABELS[ticket.type]} {ticket.id} · {STATUS_LABELS[ticket.status]}
+          <span>{TYPE_LABELS[ticket.type]} {ticket.id}</span>
+          <div className="tv-status-pills" role="group" aria-label="Statut du ticket">
+            {(["todo", "running", "testing", "done", "failed"] as Status[]).map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={`tv-st-pill ${st} ${ticket.status === st ? "on" : ""}`}
+                onClick={() => void setStatus(st)}
+              >
+                {STATUS_LABELS[st]}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="tv-title" title="Modifier la fiche" onClick={() => onEdit(ticket)}>{ticket.title}</div>
         <div className="tv-meta">

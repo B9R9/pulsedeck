@@ -3,10 +3,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "../lib/api";
 import { useStore } from "../lib/store";
-import type { Project, Ticket, TicketType } from "../lib/types";
+import type { AiEngine, Project, Ticket, TicketType } from "../lib/types";
+import { cliWarningFor, type CliWarning } from "../lib/configCheck";
 import { childrenOf, draftFromDetection, pulsesUnder, saveProject, saveSettings, slugify } from "../lib/vault";
 import { setVoiceEnabled, voiceEnabled } from "../lib/voice";
 import { NewTicketModal, ProjectModal, SettingsModal, TicketModal, TicketsMapModal } from "./Modals";
+import { MultiscreenModal } from "./MultiscreenModal";
+import { detachPanel, useMultiscreen, type HudActionPayload, type PanelId } from "../lib/multiscreen";
 import { Graph, fileConflicts } from "./Graph";
 import { DEMO_TICKETS, FileViewer, collectFiles, demoSession } from "./FilesView";
 import { Reactor, type ReactorState } from "./Reactor";
@@ -16,9 +19,11 @@ import { WorkflowTrack } from "./WorkflowTrack";
 import { WorkflowMap } from "./WorkflowMap";
 import { Tree } from "./Tree";
 import { TicketsView } from "./TicketsView";
+import { TicketsBoardView } from "./TicketsBoardView";
 import { TerminalsView } from "./TerminalsView";
 import { GithubView } from "./GithubView";
 import { CodeMapView } from "./CodeMapView";
+import { PageTutorialModal, type TutorialPageId } from "./PageTutorialModal";
 import { activeNodes, applyJournal, inferActive, workflowFor, workflowState } from "../lib/workflow";
 import { TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
@@ -65,9 +70,12 @@ export function Hud() {
   const [input, setInput] = useState("");
   const [editing, setEditing] = useState<Ticket | null>(null);
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
-  const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "map" | null>(null);
+  const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "settings-engine" | "map" | "multiscreen" | "tutorial" | null>(null);
+  const ms = useMultiscreen();
+  const [dismissedCliWarnKey, setDismissedCliWarnKey] = useState<string | null>(null);
+  const cliWarn = cliWarningFor(s.cliStatus, s.settings);
   const [voice, setVoice] = useState(voiceEnabled());
-  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "github" | "tickets" | "map">("files");
+  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "ticket" | "board" | "github" | "map">("files");
   const [demo, setDemo] = useState<TicketType | null>(null);
   const [demoMenu, setDemoMenu] = useState(false);
   const [openFile, setOpenFile] = useState<string | null>(null);
@@ -98,9 +106,19 @@ export function Hud() {
 
   // Un terminal intégré vient de s'ouvrir : on affiche la vue Terminaux.
   useEffect(() => {
-    const un = listen("pty-opened", () => setStageView("terminals"));
+    const un1 = listen("pty-opened", () => setStageView("terminals"));
+    const un2 = listen<HudActionPayload>("hud-action", (e) => {
+      const a = e.payload;
+      if (a.type === "select-ticket") {
+        setTicketSel(a.ticketId);
+        setStageView("ticket");
+      } else if (a.type === "open-stage") {
+        setStageView(a.stage);
+      }
+    });
     return () => {
-      un.then((f) => f());
+      un1.then((f) => f());
+      un2.then((f) => f());
     };
   }, []);
 
@@ -216,6 +234,8 @@ export function Hud() {
     else if (id === "map" && project) setModal("map");
     else if (id === "obsidian") s.openInObsidian();
     else if (id === "sessions") api.openSessionsWindow();
+    else if (id === "multiscreen") setModal("multiscreen");
+    else if (id === "recall-windows") api.recallAllWindows().catch((e) => s.setError(String(e)));
     else if (id === "toggle-voice") {
       setVoiceEnabled(!voice);
       setVoice(!voice);
@@ -232,15 +252,22 @@ export function Hud() {
 
   const cycleIndex = cycle ? cycles.findIndex((c) => c.id === cycle.id) : -1;
 
+  const isGeneralTab = stageView === "board" || stageView === "github" || stageView === "map";
+
   return (
-    <div className={`hud ${drawerOpen ? "" : "drawer-closed"}`}>
+    <div className={`hud ${drawerOpen ? "" : "drawer-closed"} ${isGeneralTab ? "general-full" : ""}`}>
       <div className="hud-grid" />
 
       <header className="hud-top">
-        <div className="logo">
+        <div
+          className="logo"
+          style={{ cursor: isGeneralTab ? "pointer" : undefined }}
+          title={isGeneralTab ? "Revenir à la vue principale" : undefined}
+          onClick={() => isGeneralTab && setStageView("files")}
+        >
           PULSE<span>DECK</span>
         </div>
-        <select className="project-switch" value={project.slug} onChange={(e) => (e.target.value === "+" ? setModal("new-project") : e.target.value === "#" ? openFolder() : s.selectProject(e.target.value))}>
+        <select data-tuto="project-switch" className="project-switch" value={project.slug} onChange={(e) => (e.target.value === "+" ? setModal("new-project") : e.target.value === "#" ? openFolder() : s.selectProject(e.target.value))}>
           {projects.map((p) => (
             <option key={p.slug} value={p.slug}>
               {p.prefix} · {p.name}
@@ -250,8 +277,32 @@ export function Hud() {
           <option value="+">+ Nouveau projet…</option>
         </select>
         <span className={`status-tag ${state}`}>{status}</span>
+        <nav data-tuto="nav-views" className="top-general-nav" aria-label="Vues générales du projet">
+          <button
+            className={stageView === "board" ? "on" : ""}
+            onClick={() => setStageView(stageView === "board" ? "files" : "board")}
+            title="Vue globale des tickets et de leurs statuts (recliquer pour fermer)"
+          >
+            Tickets
+          </button>
+          <button
+            className={stageView === "github" ? "on" : ""}
+            onClick={() => setStageView(stageView === "github" ? "files" : "github")}
+            title="Veille GitHub : PRs et branches du dépôt (recliquer pour fermer)"
+          >
+            GitHub
+          </button>
+          <button
+            className={stageView === "map" ? "on" : ""}
+            onClick={() => setStageView(stageView === "map" ? "files" : "map")}
+            title="Carte 3D du code, exploration et fonctions clefs (recliquer pour fermer)"
+          >
+            Carte
+          </button>
+        </nav>
         <span className="spacer" />
         <button
+          data-tuto="engine-toggle"
           className={`toggle ${s.settings.engine === "agy" ? "on" : ""}`}
           title={`Moteur IA : ${s.settings.engine === "agy" ? "Antigravity (agy)" : "Claude Code (claude)"} — cliquer pour basculer`}
           onClick={() => {
@@ -266,6 +317,7 @@ export function Hud() {
           </span>
         </button>
         <button
+          data-tuto="auto-toggle"
           className={`toggle ${project.mode === "auto" ? "on" : ""}`}
           title="Auto : les pulses s'enchaînent. Désactivé : je m'arrête après chaque pulse pour ta validation."
           onClick={async () => {
@@ -277,17 +329,34 @@ export function Hud() {
         >
           <span className="knob" /> AUTO
         </button>
+        <button
+          data-tuto="multiscreen-btn"
+          className={`hud-btn ms-top-btn ${ms.detachedCount > 0 ? "on" : ""}`}
+          onClick={() => setModal("multiscreen")}
+          title={`Gestion multi-écran (${ms.monitors.length} ${ms.monitors.length > 1 ? "écrans" : "écran"}, ${ms.detachedCount} détachée${ms.detachedCount > 1 ? "s" : ""})`}
+        >
+          ⊞ Écrans{ms.monitors.length > 1 ? ` (${ms.monitors.length})` : ""}
+          {ms.detachedCount > 0 ? ` · ${ms.detachedCount}` : ""}
+        </button>
+        <button
+          className={`hud-btn ${modal === "tutorial" ? "on" : ""}`}
+          onClick={() => setModal("tutorial")}
+          title="Tutoriel pas-à-pas de la page active"
+        >
+          ? Tuto
+        </button>
         <span className="clock">{clock}</span>
       </header>
 
-      <aside className="hud-left">
+      {!isGeneralTab && (
+      <aside data-tuto="left-tickets" className="hud-left">
         <Tree
           focus={feature?.id ?? null}
           onEdit={setEditing}
-          selected={stageView === "tickets" ? ticketSel : null}
+          selected={stageView === "ticket" ? ticketSel : null}
           onSelect={(t) => {
             setTicketSel(t.id);
-            setStageView("tickets");
+            setStageView("ticket");
           }}
           onCreate={(parent, type) => setCreating({ parent, type })}
           terminals={termByTicket}
@@ -301,13 +370,15 @@ export function Hud() {
           {project.repo ? project.repo.split("/").slice(-2).join("/") : "aucun dossier de code"}
         </div>
       </aside>
+      )}
 
-      <main className="hud-center">
-        {!drawerOpen && (
+      <main data-tuto="stage-center" className="hud-center">
+        {!isGeneralTab && !drawerOpen && (
           <button className="hud-btn drawer-open" onClick={toggleDrawer} title="Afficher le flux et le carnet">
             ◂ FLUX / CARNET
           </button>
         )}
+        {!isGeneralTab && (
         <div className="focus">
           {current ? (
             <>
@@ -330,9 +401,11 @@ export function Hud() {
           ) : null}
           <div className="assistant-line">{line}</div>
         </div>
+        )}
 
         <div className="stage-area">
-          <div className="stage-switch" role="tablist" aria-label="Vue de la toile">
+          {!isGeneralTab ? (
+          <div className="stage-switch" role="tablist" aria-label="Vues spécifiques au ticket">
             <button
               role="tab"
               aria-selected={stageView === "files"}
@@ -362,32 +435,47 @@ export function Hud() {
             </button>
             <button
               role="tab"
-              aria-selected={stageView === "tickets"}
-              className={stageView === "tickets" ? "on" : ""}
-              onClick={() => setStageView("tickets")}
-              title="Détail du ticket choisi, parents et tickets liés"
+              aria-selected={stageView === "ticket"}
+              className={stageView === "ticket" ? "on" : ""}
+              onClick={() => setStageView("ticket")}
+              title="Fiche du ticket sélectionné, parents, liens et session"
             >
-              Tickets
+              Ticket
             </button>
-            <button
-              role="tab"
-              aria-selected={stageView === "github"}
-              className={stageView === "github" ? "on" : ""}
-              onClick={() => setStageView("github")}
-              title="PRs et branches du dépôt"
-            >
-              GitHub
-            </button>
-            <button
-              role="tab"
-              aria-selected={stageView === "map"}
-              className={stageView === "map" ? "on" : ""}
-              onClick={() => setStageView("map")}
-              title="Carte 3D du code, exploration et fonctions clefs"
-            >
-              Carte
-            </button>
+            {(stageView === "workflow" || stageView === "terminals") && (
+              <button
+                className="stage-detach-btn"
+                title="Détacher cette vue dans une fenêtre séparée (multi-écran)"
+                onClick={() => {
+                  const id = stageView as PanelId;
+                  detachPanel(id).catch((e) => s.setError(String(e)));
+                }}
+              >
+                ↗
+              </button>
+            )}
           </div>
+          ) : (
+            <div className="stage-switch general-detach">
+              <button
+                className="stage-detach-btn"
+                title="Détacher cette vue dans une fenêtre séparée (multi-écran)"
+                onClick={() => {
+                  const id = stageView as PanelId;
+                  detachPanel(id).catch((e) => s.setError(String(e)));
+                }}
+              >
+                ↗
+              </button>
+              <button
+                className="stage-close-btn"
+                title="Fermer cette vue et revenir à la page principale"
+                onClick={() => setStageView("files")}
+              >
+                ✕ Fermer
+              </button>
+            </div>
+          )}
 
           {stageView === "files" && feature && (
             <div className="files-demo-wrap">
@@ -428,7 +516,7 @@ export function Hud() {
                   onOpen={(t) => {
                     if (demo) return;
                     setTicketSel(t.id);
-                    setStageView("tickets");
+                    setStageView("ticket");
                   }}
                   onOpenFile={setOpenFile}
                   core={
@@ -437,7 +525,7 @@ export function Hud() {
                 onClick={() => {
                   if (!feature || demo) return;
                   setTicketSel(feature.id);
-                  setStageView("tickets");
+                  setStageView("ticket");
                 }}
               >
                 <Reactor
@@ -481,10 +569,21 @@ export function Hud() {
             </>
           ) : stageView === "terminals" ? (
             <TerminalsView sessions={sessions} tickets={tickets} selected={termSel} engine={s.settings.engine} onSelect={setTermSel} onOpen={s.openBlankTerminal} />
-          ) : stageView === "tickets" ? (
+          ) : stageView === "ticket" ? (
             <TicketsView ticket={tickets.find((t) => t.id === ticketSel) ?? null} tickets={tickets} sessions={sessions} project={project} onSelect={setTicketSel} onEdit={setEditing} />
+          ) : stageView === "board" ? (
+            <TicketsBoardView
+              tickets={tickets}
+              onSelectTicket={(id) => {
+                setTicketSel(id);
+                setStageView("ticket");
+              }}
+              onEditTicket={setEditing}
+              onOpenMap={() => setModal("map")}
+              onCreateTicket={(type) => setCreating({ parent: null, type })}
+            />
           ) : stageView === "github" ? (
-            <GithubView repo={project?.repo ?? ""} />
+            <GithubView repo={project?.repo ?? ""} project={project} settings={s.settings} />
           ) : stageView === "map" ? (
             <CodeMapView project={project} settings={s.settings} />
           ) : (
@@ -498,7 +597,8 @@ export function Hud() {
           )}
         </div>
 
-        <div className="command-zone">
+        {!isGeneralTab && (
+        <div data-tuto="command-bar" className="command-zone">
           {stageView !== "terminals" && wf && wf.steps.length + wf.extras.length > 0 && (
             <WorkflowTrack wf={wf} notes={lastNote} awaiting={!!run.awaiting} validated={current?.status === "done"} />
           )}
@@ -558,10 +658,11 @@ export function Hud() {
           </div>
           )}
         </div>
+        )}
       </main>
 
-      {drawerOpen && (
-      <aside className="hud-right">
+      {!isGeneralTab && drawerOpen && (
+      <aside data-tuto="right-panel" className="hud-right">
         <div className="hud-title tabs">
           <button onClick={toggleDrawer} title="Masquer le flux et le carnet">▸</button>
           <button className={panel === "flux" ? "on" : ""} onClick={() => setPanel("flux")}>
@@ -571,6 +672,20 @@ export function Hud() {
             CARNET {notebook.entries.length ? `· ${notebook.entries.length}` : ""}
           </button>
           {session?.running && <span className="live-dot" />}
+          <span className="spacer" />
+          <button
+            className="drawer-detach-btn"
+            title="Détacher Flux & Carnet sur un autre écran"
+            onClick={() => {
+              detachPanel("flux")
+                .then(() => {
+                  if (drawerOpen) toggleDrawer();
+                })
+                .catch((e) => s.setError(String(e)));
+            }}
+          >
+            ↗
+          </button>
         </div>
         {panel === "flux" ? (
           session ? (
@@ -587,6 +702,19 @@ export function Hud() {
       </aside>
       )}
 
+      {cliWarn && dismissedCliWarnKey !== cliWarn.key && !s.error && (
+        <CliWarningBanner
+          warning={cliWarn}
+          onOpenSettings={() => setModal("settings-engine")}
+          onRecheck={() => s.recheckCli()}
+          onSwitchEngine={(eng) => {
+            const next = { ...s.settings, engine: eng };
+            s.setSettings(next);
+            saveSettings(next).catch((e) => s.setError(String(e)));
+          }}
+          onDismiss={() => setDismissedCliWarnKey(cliWarn.key)}
+        />
+      )}
       {s.info && !s.error && (
         <div className="hud-info" onClick={() => s.setInfo(null)}>
           <span className="pre">{s.info}</span>
@@ -621,8 +749,64 @@ export function Hud() {
           }}
         />
       )}
-      {modal === "settings" && <SettingsModal onClose={() => setModal(null)} />}
+      {(modal === "settings" || modal === "settings-engine") && (
+        <SettingsModal initialTab={modal === "settings-engine" ? "engine" : "vault"} onClose={() => setModal(null)} />
+      )}
       {modal === "map" && <TicketsMapModal onClose={() => setModal(null)} onFocusFeature={(id) => s.setFocus(id)} onOpenTicket={setEditing} />}
+      {modal === "multiscreen" && <MultiscreenModal onClose={() => setModal(null)} />}
+      {modal === "tutorial" && (
+        <PageTutorialModal
+          initialPage={
+            (stageView === "board" || stageView === "github" || stageView === "map"
+              ? stageView
+              : "main") as TutorialPageId
+          }
+          onClose={() => setModal(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function CliWarningBanner({
+  warning,
+  onOpenSettings,
+  onRecheck,
+  onSwitchEngine,
+  onDismiss,
+  inline = false,
+}: {
+  warning: CliWarning;
+  onOpenSettings: () => void;
+  onRecheck: () => void;
+  onSwitchEngine?: (engine: AiEngine) => void;
+  onDismiss?: () => void;
+  inline?: boolean;
+}) {
+  return (
+    <div className={inline ? "hud-warn inline" : "hud-warn"} role="alert">
+      <div className="hud-warn-head">
+        <strong>⚠ {warning.title}</strong>
+        {onDismiss && (
+          <button type="button" className="hud-warn-close" onClick={onDismiss} title="Masquer cet avertissement">
+            ✕
+          </button>
+        )}
+      </div>
+      <div className="hud-warn-detail">{warning.detail}</div>
+      <div className="hud-warn-actions">
+        {warning.fallbackEngine && onSwitchEngine && (
+          <button type="button" onClick={() => onSwitchEngine(warning.fallbackEngine!)}>
+            Basculer vers {warning.fallbackEngine === "agy" ? "Antigravity (agy)" : "Claude Code (claude)"}
+          </button>
+        )}
+        <button type="button" onClick={onOpenSettings}>
+          ⚙ Réglages CLI
+        </button>
+        <button type="button" onClick={onRecheck}>
+          Recontrôler
+        </button>
+      </div>
     </div>
   );
 }
@@ -633,6 +817,8 @@ function Onboarding() {
   const [name, setName] = useState("");
   const [draft, setDraft] = useState<{ project: Project; summary: string[] } | null>(null);
   const [repo, setRepo] = useState("");
+  const [showSettings, setShowSettings] = useState(false);
+  const cliWarn = cliWarningFor(s.cliStatus, s.settings);
   const pick = async () => {
     try {
       const dir = await api.pickFolder("Choisis le dossier de ton projet");
@@ -665,6 +851,19 @@ function Onboarding() {
         <div className="focus-title">Sur quel projet travaille-t-on ?</div>
       </div>
       <div className="onboard-form">
+        {cliWarn && (
+          <CliWarningBanner
+            inline
+            warning={cliWarn}
+            onOpenSettings={() => setShowSettings(true)}
+            onRecheck={() => s.recheckCli()}
+            onSwitchEngine={(eng) => {
+              const next = { ...s.settings, engine: eng };
+              s.setSettings(next);
+              saveSettings(next).catch((e) => s.setError(String(e)));
+            }}
+          />
+        )}
         <button className="hud-btn primary" onClick={pick}>
           📁 CHOISIR LE DOSSIER DANS LE FINDER
         </button>
@@ -686,6 +885,7 @@ function Onboarding() {
           INITIALISER
         </button>
       </div>
+      {showSettings && <SettingsModal initialTab="engine" onClose={() => setShowSettings(false)} />}
     </div>
   );
 }

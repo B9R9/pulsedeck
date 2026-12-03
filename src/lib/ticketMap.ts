@@ -63,7 +63,7 @@ export function analyzeTickets(tickets: Ticket[]): TicketMapAnalysis {
     .map((f) => {
       const desc = descendantsOf(f.id);
       const leaves = desc.filter(isLeaf);
-      const counts: Record<Status, number> = { todo: 0, running: 0, review: 0, done: 0, failed: 0 };
+      const counts: Record<Status, number> = { todo: 0, running: 0, testing: 0, done: 0, failed: 0 };
       for (const t of desc) counts[t.status]++;
       const pct = leaves.length ? Math.round((leaves.filter((t) => t.status === "done").length / leaves.length) * 100) : 0;
       return {
@@ -115,7 +115,7 @@ export function analyzeTickets(tickets: Ticket[]): TicketMapAnalysis {
     .slice(0, 8)
     .map(([id, count]) => ({ ticket: byId.get(id)!, count }));
 
-  const byStatus: Record<Status, number> = { todo: 0, running: 0, review: 0, done: 0, failed: 0 };
+  const byStatus: Record<Status, number> = { todo: 0, running: 0, testing: 0, done: 0, failed: 0 };
   for (const t of tickets) byStatus[t.status]++;
 
   return {
@@ -163,7 +163,7 @@ ${analysis.featureStats
   .map((fs) => {
     const flex = Math.max(1, Math.round((fs.total / maxTotal) * 6));
     const t = Math.max(fs.total, 1);
-    return `<div class="fcard" style="flex:${flex} 1 240px"><div class="fhead"><strong>${esc(fs.feature.id)} · ${esc(fs.feature.title)}</strong><span>${fs.total} tickets · ${fs.pct}%</span></div><div class="bar"><i class="s-done" style="width:${(fs.counts.done / t) * 100}%"></i><i class="s-running" style="width:${(fs.counts.running / t) * 100}%"></i><i class="s-review" style="width:${(fs.counts.review / t) * 100}%"></i><i class="s-failed" style="width:${(fs.counts.failed / t) * 100}%"></i><i class="s-todo" style="width:${(fs.counts.todo / t) * 100}%"></i></div><div style="font-size:11px;color:var(--muted)">${fs.cycles} cycles · ${fs.leaves} pulses/fix (${fs.bugs} fix)</div></div>`;
+    return `<div class="fcard" style="flex:${flex} 1 240px"><div class="fhead"><strong>${esc(fs.feature.id)} · ${esc(fs.feature.title)}</strong><span>${fs.total} tickets · ${fs.pct}%</span></div><div class="bar"><i class="s-done" style="width:${(fs.counts.done / t) * 100}%"></i><i class="s-running" style="width:${(fs.counts.running / t) * 100}%"></i><i class="s-review" style="width:${(fs.counts.testing / t) * 100}%"></i><i class="s-failed" style="width:${(fs.counts.failed / t) * 100}%"></i><i class="s-todo" style="width:${(fs.counts.todo / t) * 100}%"></i></div><div style="font-size:11px;color:var(--muted)">${fs.cycles} cycles · ${fs.leaves} pulses/fix (${fs.bugs} fix)</div></div>`;
   })
   .join("")}
 </div>

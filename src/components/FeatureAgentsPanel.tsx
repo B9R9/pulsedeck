@@ -61,9 +61,9 @@ export function FeatureAgentsPanel({
     : needsPlanning(tickets, ticket, { withPulses });
   const fullPrompt = isSplit
     ? isCycle
-      ? buildProposePulsesPrompt(project, parentTicket, ticket, children)
-      : buildProposeCyclesPrompt(project, ticket, withPulses)
-    : buildFeatureAgentPrompt(agent, project, ticket, children, undefined, parentTicket);
+      ? buildProposePulsesPrompt(project, parentTicket, ticket, children, settings)
+      : buildProposeCyclesPrompt(project, ticket, withPulses, settings)
+    : buildFeatureAgentPrompt(agent, project, ticket, children, undefined, parentTicket, settings);
 
   const runAgent = async () => {
     setRunningId(agent.id);

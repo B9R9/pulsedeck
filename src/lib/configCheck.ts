@@ -1,8 +1,71 @@
-import { api } from "./api";
+import { api, type CliCheck } from "./api";
 import { parseCsv } from "./csv";
 import { DEFAULT_NOTEBOOK } from "./notebook";
-import type { Project, Settings } from "./types";
+import type { AiEngine, Project, Settings } from "./types";
 import { csvPathFor } from "./vault";
+
+export interface CliStatus {
+  checked: boolean;
+  claude: CliCheck | null;
+  agy: CliCheck | null;
+}
+
+export interface CliWarning {
+  /** Clé stable pour mémoriser un éventuel masquage tant que l'état ne change pas. */
+  key: string;
+  /** "neither" si aucun CLI n'est trouvé, "active" si seul le moteur actif manque. */
+  kind: "neither" | "active";
+  title: string;
+  detail: string;
+  /** Moteur de repli disponible si l'autre CLI est installé. */
+  fallbackEngine?: AiEngine;
+}
+
+/** Vérifie la disponibilité des deux CLI (Claude Code et Antigravity) en parallèle. */
+export async function checkAllClis(claudePath: string, agyPath: string): Promise<CliStatus> {
+  const safe = (bin: string): CliCheck => ({ bin, found: false, resolvedPath: null });
+  const [claude, agy] = await Promise.all([
+    api.checkCli(claudePath, "claude").catch(() => safe(claudePath.trim() || "claude")),
+    api.checkCli(agyPath, "agy").catch(() => safe(agyPath.trim() || "agy")),
+  ]);
+  return { checked: true, claude, agy };
+}
+
+/**
+ * Construit un avertissement si le CLI du moteur actif (ou les deux CLI) est introuvable.
+ * Retourne null tant que le contrôle initial n'a pas fini ou si le moteur actif est opérationnel.
+ */
+export function cliWarningFor(status: CliStatus, settings: Pick<Settings, "engine">): CliWarning | null {
+  if (!status.checked) return null;
+  const claudeOk = !!status.claude?.found;
+  const agyOk = !!status.agy?.found;
+  const activeOk = settings.engine === "agy" ? agyOk : claudeOk;
+  if (activeOk) return null;
+
+  const key = `${settings.engine}:${claudeOk ? 1 : 0}:${agyOk ? 1 : 0}`;
+  if (!claudeOk && !agyOk) {
+    return {
+      key,
+      kind: "neither",
+      title: "Aucun CLI IA détecté (Claude Code ou Antigravity)",
+      detail:
+        "Ni « claude » ni « agy » n'est installé ou accessible dans le PATH. PulseDeck ne fonctionnera pas au mieux : les sessions, la planification et les actions IA seront indisponibles.",
+    };
+  }
+
+  const missingLabel = settings.engine === "agy" ? "Antigravity" : "Claude Code";
+  const missingBin = settings.engine === "agy" ? (status.agy?.bin ?? "agy") : (status.claude?.bin ?? "claude");
+  const fallbackEngine: AiEngine = settings.engine === "agy" ? "claude" : "agy";
+  const fallbackLabel = fallbackEngine === "agy" ? "Antigravity (agy)" : "Claude Code (claude)";
+
+  return {
+    key,
+    kind: "active",
+    title: `CLI ${missingLabel} (« ${missingBin} ») introuvable`,
+    detail: `Le moteur actif ne fonctionnera pas au mieux sans son CLI installé. ${fallbackLabel} est en revanche disponible.`,
+    fallbackEngine,
+  };
+}
 
 export type CheckStatus = "ok" | "warn" | "ko";
 

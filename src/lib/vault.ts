@@ -3,6 +3,7 @@ import { api, type DetectedProject } from "./api";
 import type { LinkType, Project, Settings, Status, Ticket, TicketType } from "./types";
 import { LINK_TYPES, isLeaf } from "./types";
 import { STD_COLS, normType, normStatus, normalizeHeader, normalizeRow, parseCsv, toCsv } from "./csv";
+import { cleanPromptTemplates } from "./promptsConfig";
 
 // Le vault est la source de vérité : un fichier Markdown + frontmatter YAML par élément.
 //
@@ -67,13 +68,15 @@ export async function loadSettings(): Promise<Settings> {
   const raw = await api.readText(SETTINGS_PATH);
   if (!raw) return { ...DEFAULT_SETTINGS };
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    return { ...DEFAULT_SETTINGS, ...parsed, prompts: cleanPromptTemplates(parsed.prompts) };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
 }
 
-export const saveSettings = (s: Settings) => api.writeText(SETTINGS_PATH, JSON.stringify(s, null, 2) + "\n");
+export const saveSettings = (s: Settings) =>
+  api.writeText(SETTINGS_PATH, JSON.stringify({ ...s, prompts: cleanPromptTemplates(s.prompts) }, null, 2) + "\n");
 
 // ---------- projets ----------
 
@@ -118,6 +121,7 @@ export async function loadProjects(): Promise<Project[]> {
       notebook: String(data.notebook ?? ""),
       ticketsCsv: String(data.tickets_csv ?? ""),
       ticketCodes: ticketCodes && Object.keys(ticketCodes).length ? ticketCodes : undefined,
+      prompts: cleanPromptTemplates(data.prompts),
       body,
     });
   }
@@ -132,6 +136,7 @@ export async function saveProject(p: Project): Promise<void> {
     const v = p.ticketCodes?.[t]?.trim().toUpperCase();
     if (v) cleanCodes[t] = v;
   }
+  const cleanPrompts = cleanPromptTemplates(p.prompts);
   const content = serializeMd(
     {
       type: "project",
@@ -145,8 +150,9 @@ export async function saveProject(p: Project): Promise<void> {
       notebook: p.notebook,
       tickets_csv: p.ticketsCsv,
       ticket_codes: Object.keys(cleanCodes).length ? cleanCodes : undefined,
+      prompts: cleanPrompts,
     },
-    p.body || `# ${p.name}\n\nDescription du projet, conventions, liens vers les notes du [[README|cerveau]].`,
+    p.body,
   );
   await api.writeText(`projects/${p.slug}/project.md`, content);
   projectIndex.set(p.slug, p);
@@ -325,7 +331,7 @@ export function rollupStatuses(all: Ticket[]): Ticket[] {
     if (kids.every((k) => k.status === "done")) return "done";
     if (kids.some((k) => k.status === "failed")) return "failed";
     if (kids.some((k) => k.status === "running")) return "running";
-    if (kids.some((k) => k.status === "review")) return "review";
+    if (kids.some((k) => k.status === "testing")) return "testing";
     if (kids.some((k) => k.status === "done")) return "running";
     return "todo";
   };

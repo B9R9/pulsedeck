@@ -16,7 +16,23 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
-import ts from "typescript";
+import { pathToFileURL } from "node:url";
+
+let ts = null;
+try {
+  const mod = await import("typescript");
+  ts = mod.default ?? mod;
+} catch {
+  try {
+    const localTs = path.join(process.cwd(), "node_modules", "typescript", "lib", "typescript.js");
+    if (fs.existsSync(localTs)) {
+      const mod = await import(pathToFileURL(localTs).href);
+      ts = mod.default ?? mod;
+    }
+  } catch {
+    ts = null;
+  }
+}
 
 const ROOT = process.cwd();
 const DEFAULT_OUT = path.join(ROOT, ".pulsesdeck", "code-graph.json");
@@ -138,7 +154,42 @@ function measureFunctionSignals(name, bodyText) {
   return { lines, complexity, sensitiveTags };
 }
 
+function analyzeTypeScriptFallback(relPath, content, allFilesSet) {
+  const imports = [];
+  const exports = new Set();
+  const functions = {};
+  const lines = content.split("\n");
+
+  const importRe = /^\s*(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
+  let m;
+  while ((m = importRe.exec(content)) !== null) {
+    const target = resolveLocalImport(relPath, m[1], allFilesSet);
+    if (target && !imports.some((i) => i.target === target)) {
+      imports.push({ target, symbols: [] });
+    }
+  }
+
+  const fnRe = /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/;
+  const arrowRe = /^\s*(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(/;
+  lines.forEach((line, idx) => {
+    const fm = fnRe.exec(line) || arrowRe.exec(line);
+    if (fm) {
+      functions[fm[1]] = { line: idx + 1, calls: [], lines: 1, complexity: 1, sensitiveTags: [] };
+      if (/^\s*export\b/.test(line)) exports.add(fm[1]);
+    }
+  });
+
+  return {
+    lang: "ts",
+    exports: Array.from(exports),
+    imports,
+    functions,
+    importedSymbolSource: new Map(),
+  };
+}
+
 function analyzeTypeScriptFile(relPath, content, allFilesSet) {
+  if (!ts) return analyzeTypeScriptFallback(relPath, content, allFilesSet);
   const kind = relPath.endsWith(".tsx") || relPath.endsWith(".jsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(relPath, content, ts.ScriptTarget.Latest, true, kind);
 

@@ -86,17 +86,63 @@ export interface GhOverview {
 
 export interface GhPrDetail {
   body: string;
+  mergeable: string;
+  mergeStateStatus: string;
+  reviewDecision: string;
+  labels: string[];
+  reviewers: { author: string; state: string }[];
+  commitsCount: number;
+  files: { path: string; additions: number; deletions: number }[];
   checks: { name: string; state: string }[];
   comments: { author: string; body: string; createdAt: string }[];
 }
 
 export type GhPrAction = "ready" | "merge" | "squash" | "rebase" | "close";
 
+export interface MonitorWorkArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface MonitorInfo {
+  index: number;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scaleFactor: number;
+  isPrimary: boolean;
+  workArea: MonitorWorkArea;
+}
+
+export interface OpenWindowInfo {
+  label: string;
+  title: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  monitorIndex: number;
+  isMaximized: boolean;
+}
+
+export interface WindowBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export const api = {
   ghOverview: (repo: string) => invoke<GhOverview>("gh_overview", { repo }),
   ghPrDetail: (repo: string, number: number) => invoke<GhPrDetail>("gh_pr_detail", { repo, number }),
-  ghPrAction: (repo: string, number: number, action: GhPrAction) =>
-    invoke<void>("gh_pr_action", { repo, number, action }),
+  ghPrAction: (repo: string, number: number, action: GhPrAction, deleteBranch = true) =>
+    invoke<void>("gh_pr_action", { repo, number, action, deleteBranch }),
+  ghPrComment: (repo: string, number: number, body: string) =>
+    invoke<void>("gh_pr_comment", { repo, number, body }),
   ghOpenPr: (repo: string, number: number) => invoke<void>("gh_open_pr", { repo, number }),
   ghDeleteBranch: (repo: string, name: string) => invoke<void>("gh_delete_branch", { repo, name }),
   ghArchiveBranch: (repo: string, name: string, archived: boolean) =>
@@ -157,5 +203,27 @@ export const api = {
   ptyResize: (sessionId: string, cols: number, rows: number) => invoke<void>("pty_resize", { sessionId, cols, rows }),
   ptyClose: (sessionId: string) => invoke<void>("pty_close", { sessionId }),
   openSessionsWindow: () => invoke<void>("open_sessions_window"),
+  listMonitors: () => invoke<MonitorInfo[]>("list_monitors"),
+  listOpenWindows: () => invoke<OpenWindowInfo[]>("list_open_windows"),
+  openPanelWindow: (a: {
+    label: string;
+    hash: string;
+    title: string;
+    monitorIndex?: number;
+    maximize?: boolean;
+    bounds?: WindowBounds;
+  }) =>
+    invoke<void>("open_panel_window", {
+      label: a.label,
+      hash: a.hash,
+      title: a.title,
+      monitorIndex: a.monitorIndex ?? null,
+      maximize: a.maximize ?? null,
+      bounds: a.bounds ?? null,
+    }),
+  moveWindowToMonitor: (label: string, monitorIndex: number, maximize = false) =>
+    invoke<void>("move_window_to_monitor", { label, monitorIndex, maximize }),
+  closePanelWindow: (label: string) => invoke<void>("close_panel_window", { label }),
+  recallAllWindows: () => invoke<void>("recall_all_windows"),
   runCodeGraph: (cwd: string, full = false) => invoke<string>("run_code_graph", { cwd, full }),
 };

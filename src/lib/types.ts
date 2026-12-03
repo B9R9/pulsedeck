@@ -1,5 +1,5 @@
 export type TicketType = "feature" | "cycle" | "pulse" | "bug";
-export type Status = "todo" | "running" | "review" | "done" | "failed";
+export type Status = "todo" | "running" | "testing" | "done" | "failed";
 export type RunMode = "auto" | "human";
 export type PermissionMode = "default" | "acceptEdits" | "plan" | "bypassPermissions";
 
@@ -16,7 +16,7 @@ export const LINK_LABELS: Record<LinkType, string> = {
 export const STATUS_LABELS: Record<Status, string> = {
   todo: "À faire",
   running: "En cours",
-  review: "À valider",
+  testing: "Testing",
   done: "Terminé",
   failed: "Échec",
 };
@@ -38,6 +38,25 @@ export type BugCause = "known" | "unknown";
 /** Ticket feuille : une session Claude Code travaille dessus (pulse ou bug). */
 export const isLeaf = (t: { type: TicketType }) => t.type === "pulse" || t.type === "bug";
 
+/** Déclencheurs dont les consignes/prompts sont configurables (globalement ou par projet). */
+export type PromptTrigger =
+  | "session_feature"
+  | "session_cycle_plan"
+  | "session_cycle_run"
+  | "session_pulse"
+  | "session_bug"
+  | "ai_propose_cycles"
+  | "ai_propose_pulses"
+  | "ai_suggest_ticket"
+  | "agent_architecture"
+  | "agent_security"
+  | "agent_limits"
+  | "agent_strengths_weaknesses"
+  | "agent_audit"
+  | "agent_tests_impact";
+
+export type PromptTemplates = Partial<Record<PromptTrigger, string>>;
+
 export interface Project {
   slug: string;
   name: string;
@@ -56,6 +75,8 @@ export interface Project {
   ticketsCsv: string;
   /** Codes d'identifiant personnalisés par type de ticket (ex. FEAT, CYCL, PULS). */
   ticketCodes?: Partial<Record<TicketType, string>>;
+  /** Surcharges de prompts par déclencheur (prioritaires sur les réglages globaux). */
+  prompts?: PromptTemplates;
   body: string;
 }
 
@@ -90,6 +111,8 @@ export interface Settings {
   terminalFocus: boolean;
   /** Ferme l'onglet quand la session se termine. */
   terminalAutoClose: boolean;
+  /** Prompts par défaut par déclencheur (surchargeables par projet). */
+  prompts?: PromptTemplates;
 }
 
 export interface SessionMeta {

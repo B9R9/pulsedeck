@@ -56,6 +56,20 @@ PRs ouvertes (prêtes à relire, changements demandés, CI en échec, approuvée
 - Garde-fous : la branche par défaut, la branche courante et toute branche avec une PR ouverte ne peuvent être ni supprimées ni archivées (vérifié côté Rust). Supprimer, merger et fermer demandent un second clic « Confirmer ? ».
 - Rafraîchissement manuel et toutes les 60 s.
 
+## Carte du code & Analyse d'impact
+
+La vue **Carte** explore `.pulsesdeck/code-graph.json` à travers **7 approches visuelles** complémentaires, avec historique de navigation (`←`/`→`), fil d'Ariane (`◈ P1/P2`, `⌖ Impact`), guide de lecture contextuel (`? GUIDE`) et diagnostic automatique (« Comprendre ce graphe ») :
+
+- **◎ Gravité** : graphe orienté où le rayon des nœuds et l'épaisseur des liens reflètent le *fan-in* (dépendants entrants) ; repère les hubs critiques, goulots et cycles d'imports (`↺ Cycles`).
+- **▥ Couches** : vue hiérarchique DAG de bas en haut (`C0 Fondations` → `Entrées / UI`) ; détecte les imports « à contresens » (`⚠ Contresens`).
+- **▦ Heatmap** : treemap par domaine croisant une métrique de surface (lignes, fonctions, fan-in) et une métrique de risque (criticité structurelle, orchestration, complexité, tags sensibles `🛡`).
+- **⌖ Focus+** : graphe global fixe mettant en surbrillance les ancêtres (ambre) et descendants (cyan) du fichier cliqué sans tout recentrer, avec bascule **Criticité structurelle (fan-in)** vs **Criticité d'orchestration (fan-out)**.
+- **❖ 3D** : sphère 3D interactive regroupée par domaines.
+- **◈ Domaines** : grille par dossiers + fiche 3 colonnes **P1 / P2** (Appelants · Cible · Dépendances).
+- **⇶ Flux** : traceur pas-à-pas d'exécution d'une fonctionnalité de fonction en fonction.
+
+Voir la documentation complète des cartes : [docs/code-map.md](docs/code-map.md).
+
 ## Couleurs
 
 Toute la palette est dans `src/theme.css` (bleu nuit, toile blanc bleuté, bleu électrique, rouge pour l'agent actif).
@@ -80,7 +94,8 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh   # Rust
 brew install node                                                # Node 20+ (ou via nvm)
 ```
 
-Claude Code doit marcher dans ton terminal (`claude --version`). PulseDeck utilise ton abonnement via la commande `claude`, aucune clé API.
+Claude Code (`claude --version`) ou Antigravity (`agy`) doit marcher dans ton terminal. PulseDeck utilise ton abonnement via la commande locale, aucune clé API.
+> ⚠ **Sans Claude CLI ni Antigravity CLI, les actions IA ne fonctionneront pas** (lancement de pulses/features, ✨ Suggestion IA, ✨ Analyse IA). Les vues locales (tickets CSV, Carte du code hors Analyse IA, GitHub) restent accessibles.
 
 ## Lancer
 
@@ -142,4 +157,11 @@ laisse aussi Claude lancer des commandes (tests, build). Pour une session où tu
 - `src/lib/store.tsx` : état de l'app et moteur d'exécution (file de pulses, modes auto / humain, journal).
 - `src/lib/prompt.ts` : construction du prompt injecté (projet, feature, cycle, pulse, liens, notes du cerveau).
 - `src/lib/ai.ts` : propositions de cycles / pulses.
+- `src/lib/codeMapMetrics.ts` & `src/components/CodeMap*.tsx` : calcul des métriques de criticité, cycles, couches DAG, treemap et vues de la carte du code.
 - `src/components/` : tableau, modales, sessions (panneau latéral + fenêtre séparée).
+
+## Documentation & Runbook
+
+- **Runbook global (exploitation, procédures, dépannage)** : [docs/runbook.md](docs/runbook.md)
+- **Carte du code & Analyse d'impact** : [docs/code-map.md](docs/code-map.md)
+- **Serveur MCP (pilotage externe)** : [docs/mcp-server.md](docs/mcp-server.md) (`scripts/mcp-server.mjs`)

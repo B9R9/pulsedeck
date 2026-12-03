@@ -4,6 +4,15 @@ import { findFlowCandidates, traceExecutionFlow } from "../lib/codeFlow";
 import type { Project, Settings } from "../lib/types";
 import { engineBin, projectCwd } from "../lib/vault";
 import { CodeMap3D } from "./CodeMap3D";
+import { CodeMapFocusContext } from "./CodeMapFocusContext";
+import { CodeMapGravity } from "./CodeMapGravity";
+import { CodeMapHeatmap } from "./CodeMapHeatmap";
+import { CodeMapLayers } from "./CodeMapLayers";
+import {
+  computeDagLayers,
+  computeFileMetrics,
+  findImportCycles,
+} from "../lib/codeMapMetrics";
 
 interface GraphFunctionInfo {
   line: number;
@@ -79,14 +88,57 @@ function domainOf(file: string): string {
   return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : parts[0];
 }
 
+type ViewMode = "domains" | "flow" | "3d" | "gravity" | "layers" | "heatmap" | "focus";
+
+const VIEW_GUIDES: Record<ViewMode, { title: string; read: string; ideal: string }> = {
+  "3d": {
+    title: "Carte 3D par domaines",
+    read: "Les sphères sont regroupées par dossier/domaine ; leur taille reflète le nombre total de connexions.",
+    ideal: "Explorer visuellement les clusters de fichiers et naviguer autour d'un nœud.",
+  },
+  gravity: {
+    title: "Graphe orienté avec gravité / taille",
+    read: "La taille des nœuds et l'épaisseur des flèches reflètent le fan-in (dépendants entrants). Les plus lourds gravitent au centre ; le rouge signale les cycles.",
+    ideal: "Repérer les hubs critiques, les goulots d'étranglement et les cycles d'imports.",
+  },
+  layers: {
+    title: "Vue hiérarchique / couches (DAG)",
+    read: "De bas en haut : C0 = fondations (types, utils) jusqu'aux couches hautes (UI, entrées). Les flèches rouges pointillées sont des imports à contresens.",
+    ideal: "Comprendre l'architecture en couches et détecter les dépendances inversées.",
+  },
+  heatmap: {
+    title: "Treemap / Carte de chaleur",
+    read: "La surface représente la taille (lignes, fonctions ou fan-in) et la couleur chaude (rouge/ambre) indique le risque ou la complexité.",
+    ideal: "Voir d'un coup d'œil les zones sensibles ou à risque d'un module.",
+  },
+  focus: {
+    title: "Vue hybride « Focus + Contexte »",
+    read: "Le graphe reste fixe : cliquer un fichier éclaire ses ancêtres (ambre : qui l'utilise) et ses descendants (cyan : ce qu'il utilise).",
+    ideal: "Combiner vision globale et analyse d'impact ciblée avant modification.",
+  },
+  domains: {
+    title: "Domaines & Fiche P1 / P2",
+    read: "Classement par dossier avec appelants (↙) et imports (↗). Cliquer un fichier ouvre sa fiche 3 colonnes (Appelants · Cible · Dépendances).",
+    ideal: "Inspecter en détail les fonctions, exports et voisins directs d'un fichier.",
+  },
+  flow: {
+    title: "Traceur de flux d'exécution",
+    read: "Suit la chaîne d'appels de fonction en fonction depuis un point d'entrée, avec profondeur et détection de cycles.",
+    ideal: "Comprendre l'ordre exact d'exécution d'une fonctionnalité (ex: login, saveTicket).",
+  },
+};
+
 export function CodeMapView({ project, settings }: Props) {
   const cwd = project ? projectCwd(project) : "";
   const [graph, setGraph] = useState<FullCodeGraph | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<string>("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [history, setHistory] = useState<(string | null)[]>([null]);
+  const [histIdx, setHistIdx] = useState(0);
   const [filter, setFilter] = useState("");
   const [domainFilter, setDomainFilter] = useState<string>("all");
-  const [viewMode, setViewMode] = useState<"domains" | "flow" | "3d">("3d");
+  const [viewMode, setViewMode] = useState<ViewMode>("gravity");
+  const [showGuide, setShowGuide] = useState(true);
   const [flowQuery, setFlowQuery] = useState("");
   const [flowEntry, setFlowEntry] = useState<string | null>(null);
   const [busyGraph, setBusyGraph] = useState(false);
@@ -111,8 +163,38 @@ export function CodeMapView({ project, settings }: Props) {
 
   useEffect(() => {
     setSelectedId(null);
+    setHistory([null]);
+    setHistIdx(0);
     void loadFiles();
   }, [loadFiles]);
+
+  const selectFile = useCallback(
+    (id: string | null) => {
+      if (id === selectedId) return;
+      setSelectedId(id);
+      setHistory((prev) => {
+        const next = prev.slice(0, histIdx + 1);
+        next.push(id);
+        setHistIdx(next.length - 1);
+        return next;
+      });
+    },
+    [selectedId, histIdx],
+  );
+
+  const goBack = () => {
+    if (histIdx <= 0) return;
+    const nextIdx = histIdx - 1;
+    setHistIdx(nextIdx);
+    setSelectedId(history[nextIdx] ?? null);
+  };
+
+  const goForward = () => {
+    if (histIdx >= history.length - 1) return;
+    const nextIdx = histIdx + 1;
+    setHistIdx(nextIdx);
+    setSelectedId(history[nextIdx] ?? null);
+  };
 
   const runExploration = async (full: boolean) => {
     if (!cwd) return;
@@ -226,6 +308,56 @@ export function CodeMapView({ project, settings }: Props) {
   }, [graph, domainFilter, filter]);
 
   const selectedNode = selectedId && graph ? graph.nodes[selectedId] : null;
+  const fileMetrics = useMemo(() => (graph ? computeFileMetrics(graph.nodes) : null), [graph]);
+  const selectedMetrics = selectedId && fileMetrics ? fileMetrics.get(selectedId) ?? null : null;
+
+  const graphInsights = useMemo(() => {
+    if (!graph || !fileMetrics) return null;
+    const cycles = findImportCycles(graph.nodes);
+    const dag = computeDagLayers(graph.nodes);
+    const all = Array.from(fileMetrics.values());
+    const topStructural = [...all]
+      .filter((m) => m.fanIn > 0)
+      .sort((a, b) => b.structuralCriticality - a.structuralCriticality || b.fanIn - a.fanIn)
+      .slice(0, 3);
+    const topOrchestrators = [...all]
+      .filter((m) => m.fanOut > 0)
+      .sort((a, b) => b.orchestrationCriticality - a.orchestrationCriticality || b.fanOut - a.fanOut)
+      .slice(0, 3);
+    const sensitiveCount = all.filter((m) => m.sensitiveTags.length > 0).length;
+    return {
+      cycleCount: cycles.sccs.length,
+      cycleNodes: cycles.cycleNodes,
+      reverseCount: dag.reverseEdges.size,
+      sensitiveCount,
+      topStructural,
+      topOrchestrators,
+      layerOf: dag.layerOf,
+    };
+  }, [graph, fileMetrics]);
+
+  const selectedRoleSummary = useMemo(() => {
+    if (!selectedMetrics || !graphInsights) return null;
+    const roles: string[] = [];
+    if (selectedMetrics.fanIn >= 4) {
+      roles.push("Pivot structurel (fort fan-in) : modifier ce fichier impacte de nombreux dépendants.");
+    }
+    if (selectedMetrics.isEntryPoint) {
+      roles.push("Point d'entrée : aucun appelant local, orchestre le reste du module.");
+    } else if (selectedMetrics.fanOut >= 4) {
+      roles.push("Orchestrateur (fort fan-out) : coordonne plusieurs dépendances.");
+    }
+    if (selectedMetrics.fanOut === 0 && selectedMetrics.fanIn > 0) {
+      roles.push("Fondation (couche C0) : aucune dépendance locale, pur socle réutilisé.");
+    }
+    if (graphInsights.cycleNodes.has(selectedMetrics.id)) {
+      roles.push("Impliqué dans un cycle d'imports : à surveiller pour le découplage.");
+    }
+    if (!roles.length) {
+      roles.push("Module intermédiaire : relie les fondations aux couches supérieures.");
+    }
+    return roles;
+  }, [selectedMetrics, graphInsights]);
 
   const flowCandidates = useMemo(() => {
     if (!graph || viewMode !== "flow") return [];
@@ -251,17 +383,17 @@ export function CodeMapView({ project, settings }: Props) {
   return (
     <div className="cm-root">
       <div className="cm-toolbar">
-        <button className="hud-btn primary" onClick={() => runExploration(false)} disabled={!cwd || busyGraph}>
+        <button data-tuto="cm-explore" className="hud-btn primary" onClick={() => runExploration(false)} disabled={!cwd || busyGraph}>
           {busyGraph ? "EXPLORATION…" : "↺ EXPLORER (GRAPHE)"}
         </button>
         <button className="hud-btn" onClick={() => runExploration(true)} disabled={!cwd || busyGraph} title="Ré-analyse complète de tous les fichiers">
           ⟳ COMPLET
         </button>
-        <button className="hud-btn" onClick={runAiAnalysis} disabled={!graph || busyAi} title="Génère une synthèse architecturale via l'IA à partir du graphe">
+        <button data-tuto="cm-ai" className="hud-btn" onClick={runAiAnalysis} disabled={!graph || busyAi} title="Génère une synthèse architecturale via l'IA à partir du graphe">
           {busyAi ? "ANALYSE IA…" : "✨ ANALYSE IA"}
         </button>
 
-        <div className="cm-search-wrap">
+        <div data-tuto="cm-search" className="cm-search-wrap">
           <input
             className="cm-search"
             placeholder="Rechercher un fichier par nom…"
@@ -269,7 +401,7 @@ export function CodeMapView({ project, settings }: Props) {
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && fileMatches.length > 0) {
-                setSelectedId(fileMatches[0]);
+                selectFile(fileMatches[0]);
                 setFilter("");
               } else if (e.key === "Escape") {
                 setFilter("");
@@ -283,7 +415,7 @@ export function CodeMapView({ project, settings }: Props) {
                   key={f}
                   className="cm-search-item"
                   onClick={() => {
-                    setSelectedId(f);
+                    selectFile(f);
                     setFilter("");
                   }}
                 >
@@ -304,34 +436,115 @@ export function CodeMapView({ project, settings }: Props) {
           ))}
         </select>
 
-        <button
-          className={`hud-btn ${viewMode === "domains" ? "on" : ""}`}
-          onClick={() => setViewMode("domains")}
-          title="Carte par Domaines et Focus P1/P2"
-        >
-          ◈ DOMAINES
-        </button>
-        <button
-          className={`hud-btn ${viewMode === "flow" ? "on" : ""}`}
-          onClick={() => setViewMode("flow")}
-          title="Tracer l'ordre d'exécution d'un flux (ex: login, saveTicket)"
-        >
-          ⇶ FLUX
-        </button>
-        <button
-          className={`hud-btn ${viewMode === "3d" ? "on" : ""}`}
-          onClick={() => setViewMode("3d")}
-          title="Carte 3D interactive"
-        >
-          ❖ 3D
-        </button>
-
-        {selectedId && viewMode === "domains" && (
-          <button className="hud-btn on" onClick={() => setSelectedId(null)}>
-            ← TOUS LES DOMAINES
+        <div className="cm-nav-hist">
+          <button className="hud-btn" onClick={goBack} disabled={histIdx <= 0} title="Fichier précédent">
+            ←
           </button>
+          <button className="hud-btn" onClick={goForward} disabled={histIdx >= history.length - 1} title="Fichier suivant">
+            →
+          </button>
+        </div>
+
+        <button
+          className={`hud-btn ${showGuide ? "on" : ""}`}
+          onClick={() => setShowGuide((v) => !v)}
+          title="Afficher ou masquer le guide de lecture de la carte active"
+        >
+          ? GUIDE
+        </button>
+      </div>
+
+      {/* Barre d'onglets des vues + fil d'Ariane du fichier sélectionné */}
+      <div className="cm-nav-bar">
+        <div data-tuto="cm-tabs" className="cm-tabs">
+          <button
+            className={`cm-tab ${viewMode === "gravity" ? "on" : ""}`}
+            onClick={() => setViewMode("gravity")}
+            title="Graphe orienté avec gravité / taille (fan-in, hubs, cycles)"
+          >
+            ◎ Gravité
+          </button>
+          <button
+            className={`cm-tab ${viewMode === "layers" ? "on" : ""}`}
+            onClick={() => setViewMode("layers")}
+            title="Vue hiérarchique par couches DAG et imports à contresens"
+          >
+            ▥ Couches
+          </button>
+          <button
+            className={`cm-tab ${viewMode === "heatmap" ? "on" : ""}`}
+            onClick={() => setViewMode("heatmap")}
+            title="Treemap / carte de chaleur (surface & métrique de risque)"
+          >
+            ▦ Heatmap
+          </button>
+          <button
+            className={`cm-tab ${viewMode === "focus" ? "on" : ""}`}
+            onClick={() => setViewMode("focus")}
+            title="Vue hybride Focus + Contexte (ancêtres & descendants sans recentrer)"
+          >
+            ⌖ Focus+
+          </button>
+          <button
+            className={`cm-tab ${viewMode === "3d" ? "on" : ""}`}
+            onClick={() => setViewMode("3d")}
+            title="Carte 3D interactive"
+          >
+            ❖ 3D
+          </button>
+          <button
+            className={`cm-tab ${viewMode === "domains" ? "on" : ""}`}
+            onClick={() => setViewMode("domains")}
+            title="Carte par Domaines et Focus P1/P2"
+          >
+            ◈ Domaines
+          </button>
+          <button
+            className={`cm-tab ${viewMode === "flow" ? "on" : ""}`}
+            onClick={() => setViewMode("flow")}
+            title="Tracer l'ordre d'exécution d'un flux (ex: login, saveTicket)"
+          >
+            ⇶ Flux
+          </button>
+        </div>
+
+        {selectedId && (
+          <div className="cm-crumb">
+            <span>Cible :</span>
+            <code title={selectedId}>{selectedId}</code>
+            {viewMode !== "domains" && (
+              <button className="hud-btn" onClick={() => setViewMode("domains")} title="Ouvrir la fiche détaillée P1/P2">
+                ◈ P1/P2
+              </button>
+            )}
+            {viewMode !== "focus" && (
+              <button className="hud-btn" onClick={() => setViewMode("focus")} title="Voir le rayon d'impact ancêtres/descendants">
+                ⌖ Impact
+              </button>
+            )}
+            <button className="hud-btn" onClick={() => selectFile(null)} title="Effacer la sélection">
+              ✕
+            </button>
+          </div>
         )}
       </div>
+
+      {showGuide && (
+        <div className="cm-guide">
+          <div className="cm-guide-body">
+            <b>{VIEW_GUIDES[viewMode].title}</b>
+            <span>
+              <em>Lire :</em> {VIEW_GUIDES[viewMode].read}
+            </span>
+            <span>
+              <em>Idéal pour :</em> {VIEW_GUIDES[viewMode].ideal}
+            </span>
+          </div>
+          <button className="cm-guide-close" onClick={() => setShowGuide(false)} title="Masquer le guide">
+            ✕
+          </button>
+        </div>
+      )}
 
       {statusMsg && <div className="cm-status">{statusMsg}</div>}
 
@@ -339,7 +552,7 @@ export function CodeMapView({ project, settings }: Props) {
         <div className="cm-empty">
           <div>
             <p>Aucune carte de code trouvée pour ce projet (<code>.pulsesdeck/code-graph.json</code>).</p>
-            <button className="hud-btn primary" onClick={() => runExploration(false)} disabled={!cwd || busyGraph}>
+            <button data-tuto="cm-explore" className="hud-btn primary" onClick={() => runExploration(false)} disabled={!cwd || busyGraph}>
               ↺ LANCER LA PREMIÈRE EXPLORATION
             </button>
           </div>
@@ -354,7 +567,39 @@ export function CodeMapView({ project, settings }: Props) {
                 selectedId={selectedId}
                 filter={filter}
                 domainFilter={domainFilter}
-                onSelect={setSelectedId}
+                onSelect={selectFile}
+              />
+            ) : viewMode === "gravity" ? (
+              <CodeMapGravity
+                nodes={graph.nodes}
+                selectedId={selectedId}
+                filter={filter}
+                domainFilter={domainFilter}
+                onSelect={selectFile}
+              />
+            ) : viewMode === "layers" ? (
+              <CodeMapLayers
+                nodes={graph.nodes}
+                selectedId={selectedId}
+                filter={filter}
+                domainFilter={domainFilter}
+                onSelect={selectFile}
+              />
+            ) : viewMode === "heatmap" ? (
+              <CodeMapHeatmap
+                nodes={graph.nodes}
+                selectedId={selectedId}
+                filter={filter}
+                domainFilter={domainFilter}
+                onSelect={selectFile}
+              />
+            ) : viewMode === "focus" ? (
+              <CodeMapFocusContext
+                nodes={graph.nodes}
+                selectedId={selectedId}
+                filter={filter}
+                domainFilter={domainFilter}
+                onSelect={selectFile}
               />
             ) : viewMode === "flow" ? (
               <div className="cm-flow">
@@ -411,7 +656,7 @@ export function CodeMapView({ project, settings }: Props) {
                         key={f}
                         className="cm-flow-file-chip"
                         onClick={() => {
-                          setSelectedId(f);
+                          selectFile(f);
                           setViewMode("domains");
                         }}
                         title={f}
@@ -448,7 +693,7 @@ export function CodeMapView({ project, settings }: Props) {
                           <button
                             className="cm-flow-file"
                             onClick={() => {
-                              setSelectedId(st.file);
+                              selectFile(st.file);
                               setViewMode("domains");
                             }}
                             title="Ouvrir ce fichier dans la vue Focus P1/P2"
@@ -470,7 +715,7 @@ export function CodeMapView({ project, settings }: Props) {
                     <span className="cm-focus-tag">FOCUS PROXIMITÉ P1 / P2</span>
                     <code>{selectedId}</code>
                   </div>
-                  <button className="tv-prox-btn" onClick={() => setSelectedId(null)}>← Vue Domaines</button>
+                  <button className="tv-prox-btn" onClick={() => selectFile(null)}>← Vue Domaines</button>
                 </div>
 
                 <div className="cm-focus-cols">
@@ -482,7 +727,7 @@ export function CodeMapView({ project, settings }: Props) {
                     </div>
                     <div className="cm-col-list">
                       {(selectedNode.importedBy ?? []).map((by) => (
-                        <button key={by} className="cm-node-card p2-in" onClick={() => setSelectedId(by)} title={by}>
+                        <button key={by} className="cm-node-card p2-in" onClick={() => selectFile(by)} title={by}>
                           <b>{by.split("/").pop()}</b>
                           <span>{by}</span>
                         </button>
@@ -546,7 +791,7 @@ export function CodeMapView({ project, settings }: Props) {
                     </div>
                     <div className="cm-col-list">
                       {(selectedNode.imports ?? []).map((imp) => (
-                        <button key={imp} className="cm-node-card p2-out" onClick={() => setSelectedId(imp)} title={imp}>
+                        <button key={imp} className="cm-node-card p2-out" onClick={() => selectFile(imp)} title={imp}>
                           <b>{imp.split("/").pop()}</b>
                           <span>{imp}</span>
                         </button>
@@ -570,7 +815,7 @@ export function CodeMapView({ project, settings }: Props) {
                         <button
                           key={f.file}
                           className="cm-file-pill"
-                          onClick={() => setSelectedId(f.file)}
+                          onClick={() => selectFile(f.file)}
                           title={`${f.file} (${f.callers} appelants, ${f.calls} imports)`}
                         >
                           <span className="cm-file-name">
@@ -588,7 +833,7 @@ export function CodeMapView({ project, settings }: Props) {
           </div>
 
           {/* Panneau latéral : KPIs + Fonctions clefs + Hubs + Analyse IA */}
-          <div className="cm-side">
+          <div data-tuto="cm-side" className="cm-side">
             <div className="cm-kpis">
               <div><b>{graph.stats?.totalFiles ?? Object.keys(graph.nodes).length}</b><span>Fichiers</span></div>
               <div><b>{graph.analysis?.totalFunctions ?? 0}</b><span>Fonctions</span></div>
@@ -597,13 +842,120 @@ export function CodeMapView({ project, settings }: Props) {
             </div>
 
             <div className="cm-panel">
+              {selectedMetrics && (
+                <div className="cm-sec cm-crit-card">
+                  <div className="tv-h">
+                    <span>Criticité · {selectedMetrics.label}</span>
+                    <span>
+                      C{graphInsights?.layerOf.get(selectedMetrics.id) ?? 0} · {selectedMetrics.fanIn}↙ {selectedMetrics.fanOut}↗
+                    </span>
+                  </div>
+                  {selectedRoleSummary && (
+                    <div className="cm-role-notes">
+                      {selectedRoleSummary.map((r) => (
+                        <p key={r}>{r}</p>
+                      ))}
+                    </div>
+                  )}
+                  <div className="cm-crit-row">
+                    <div>
+                      <b>1. Structurelle (fan-in)</b>
+                      <span>{selectedMetrics.structuralCriticality}/100</span>
+                    </div>
+                    <div className="cm-crit-bar">
+                      <i style={{ width: `${selectedMetrics.structuralCriticality}%`, background: "#f59e0b" }} />
+                    </div>
+                    <small>Dépendants directs : {selectedMetrics.fanIn} (impact si cassé)</small>
+                  </div>
+                  <div className="cm-crit-row">
+                    <div>
+                      <b>2. Orchestration (fan-out)</b>
+                      <span>{selectedMetrics.orchestrationCriticality}/100</span>
+                    </div>
+                    <div className="cm-crit-bar">
+                      <i style={{ width: `${selectedMetrics.orchestrationCriticality}%`, background: "#38bdf8" }} />
+                    </div>
+                    <small>
+                      Imports : {selectedMetrics.fanOut} · Exports : {selectedMetrics.exportCount}
+                      {selectedMetrics.isEntryPoint ? " · Point d'entrée" : ""}
+                    </small>
+                  </div>
+                </div>
+              )}
+
+              {graphInsights && (
+                <div className="cm-sec cm-insights">
+                  <div className="tv-h">
+                    <span>Comprendre ce graphe</span>
+                    <span>Diagnostic</span>
+                  </div>
+                  <div className="cm-insight-badges">
+                    <button
+                      className={`cm-ins-pill ${graphInsights.cycleCount > 0 ? "warn" : "ok"}`}
+                      onClick={() => setViewMode("gravity")}
+                      title="Ouvrir la vue Gravité pour voir les cycles"
+                    >
+                      ↺ {graphInsights.cycleCount} cycle{graphInsights.cycleCount > 1 ? "s" : ""}
+                    </button>
+                    <button
+                      className={`cm-ins-pill ${graphInsights.reverseCount > 0 ? "warn" : "ok"}`}
+                      onClick={() => setViewMode("layers")}
+                      title="Ouvrir la vue Couches pour voir les imports à contresens"
+                    >
+                      ⚠ {graphInsights.reverseCount} contresens
+                    </button>
+                    <button
+                      className="cm-ins-pill"
+                      onClick={() => setViewMode("heatmap")}
+                      title="Ouvrir la Heatmap pour voir les zones sensibles"
+                    >
+                      🛡 {graphInsights.sensitiveCount} sensibles
+                    </button>
+                  </div>
+
+                  {graphInsights.topStructural.length > 0 && (
+                    <div className="cm-ins-group">
+                      <small>Piliers structurels (ne pas casser) :</small>
+                      {graphInsights.topStructural.map((m) => (
+                        <button
+                          key={`st-${m.id}`}
+                          className={`tv-chip ${selectedId === m.id ? "on" : ""}`}
+                          onClick={() => selectFile(m.id)}
+                          title={m.id}
+                        >
+                          <span>{m.label}</span>
+                          <i>{m.fanIn}↙</i>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {graphInsights.topOrchestrators.length > 0 && (
+                    <div className="cm-ins-group">
+                      <small>Chefs d'orchestre (coordonnent le flux) :</small>
+                      {graphInsights.topOrchestrators.map((m) => (
+                        <button
+                          key={`or-${m.id}`}
+                          className={`tv-chip ${selectedId === m.id ? "on" : ""}`}
+                          onClick={() => selectFile(m.id)}
+                          title={m.id}
+                        >
+                          <span>{m.label}</span>
+                          <i>{m.fanOut}↗</i>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="cm-sec">
                 <div className="tv-h"><span>Fonctions clefs</span><span>{graph.analysis?.keyFunctions.length ?? 0}</span></div>
                 {(graph.analysis?.keyFunctions ?? []).slice(0, 12).map((kf) => (
                   <button
                     key={`${kf.file}#${kf.name}`}
                     className={`tv-chip cm-kf-chip ${selectedId === kf.file ? "on" : ""}`}
-                    onClick={() => (viewMode === "flow" ? openFlow(`${kf.file}#${kf.name}`) : setSelectedId(kf.file))}
+                    onClick={() => (viewMode === "flow" ? openFlow(`${kf.file}#${kf.name}`) : selectFile(kf.file))}
                     title={`${kf.file}:${kf.line}${kf.reasons?.length ? ` — ${kf.reasons.join(" · ")}` : ""}`}
                   >
                     <b>{kf.name}()</b>
@@ -619,7 +971,7 @@ export function CodeMapView({ project, settings }: Props) {
                   <button
                     key={hf.file}
                     className={`tv-chip ${selectedId === hf.file ? "on" : ""}`}
-                    onClick={() => setSelectedId(hf.file)}
+                    onClick={() => selectFile(hf.file)}
                   >
                     <span>{hf.file}</span>
                     <i>{hf.importedBy}↙ {hf.imports}↗</i>

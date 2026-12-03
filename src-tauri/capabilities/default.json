@@ -1,7 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions de la fenêtre principale et de la fenêtre Sessions",
-  "windows": ["main", "sessions"],
+  "description": "Permissions de la fenêtre principale et des fenêtres détachées (multi-écran)",
+  "windows": [
+    "main",
+    "sessions",
+    "panel-flux",
+    "panel-terminals",
+    "panel-workflow",
+    "panel-board",
+    "panel-github",
+    "panel-map"
+  ],
   "permissions": ["core:default"]
 }

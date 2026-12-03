@@ -1,8 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { api } from "./api";
+import { checkAllClis, type CliStatus } from "./configCheck";
 import { buildSessionPrompt } from "./prompt";
+import type { HudActionPayload, HudSyncPayload } from "./multiscreen";
 import { proposeCycles, proposePulses } from "./ai";
+import { attachMcpBridge } from "./mcpBridge";
 import { say } from "./voice";
 import type { Project, RunMode, Settings, Ticket } from "./types";
 import { isLeaf } from "./types";
@@ -21,6 +24,13 @@ import {
   saveTicket,
   writeJournal,
 } from "./vault";
+
+function appendFailureNote(body: string, reason: string): string {
+  const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+  const clean = reason.trim().slice(0, 400) || "Session terminée en erreur.";
+  const note = `## Note d'échec (${stamp})\n\n${clean}`;
+  return body.trim() ? `${body.trim()}\n\n${note}` : note;
+}
 
 export interface RunState {
   project: string | null;
@@ -69,6 +79,9 @@ interface Store {
   setInfo: (m: string | null) => void;
   /** Ouvre le vault, ou une note (chemin relatif au vault), dans Obsidian. */
   openInObsidian: (path?: string) => Promise<void>;
+  /** Disponibilité des CLI IA (claude / agy). */
+  cliStatus: CliStatus;
+  recheckCli: () => Promise<CliStatus>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -148,6 +161,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState<string | null>(null);
   const [planning, setPlanning] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
+  const [cliStatus, setCliStatus] = useState<CliStatus>({ checked: false, claude: null, agy: null });
 
   // Références pour les callbacks d'événements (évite les closures périmées).
   const runRef = useRef(run);
@@ -177,6 +191,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTickets(await loadTickets(slugRef.current));
   }, []);
 
+  const recheckCli = useCallback(async () => {
+    const s = settingsRef.current;
+    const status = await checkAllClis(s.claudePath, s.agyPath);
+    setCliStatus(status);
+    return status;
+  }, []);
+
   useEffect(() => {
     (async () => {
       try {
@@ -195,6 +216,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
+    recheckCli().catch(() => {});
+  }, [ready, settings.claudePath, settings.agyPath, recheckCli]);
+
+  useEffect(() => {
     if (slug) localStorage.setItem("pulsedeck.project", slug);
     reloadTickets().catch((e) => setError(errMsg(e)));
   }, [slug, reloadTickets]);
@@ -205,6 +231,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return watchTickets(slug, () => reloadTickets().catch((e) => setError(errMsg(e))));
   }, [slug, reloadTickets]);
 
+  // Bridge MCP local (pilotage des tickets depuis un client MCP externe).
+  useEffect(() => {
+    return attachMcpBridge({
+      getProjects: () => projectsRef.current,
+      getActiveSlug: () => slugRef.current,
+      onTicketsChanged: (projectSlug, next) => {
+        if (slugRef.current === projectSlug) setTickets(next);
+      },
+    });
+  }, []);
+
   // ---------- exécution ----------
 
   const startPulse = useCallback(
@@ -214,7 +251,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const all = await loadTickets(p.slug);
       const pulse = all.find((t) => t.id === pulseId);
       if (!pulse) throw new Error(`pulse ${pulseId} introuvable`);
-      const prompt = await buildSessionPrompt(p, all, pulse);
+      const prompt = await buildSessionPrompt(p, all, pulse, settingsRef.current);
       const sessionId = crypto.randomUUID();
       pulse.status = "running";
       await saveTicket(pulse);
@@ -289,7 +326,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const all = await loadTickets(r.project!);
       const pulse = all.find((t) => t.id === r.current!.ticketId);
       if (pulse) {
-        pulse.status = success ? (r.mode === "auto" ? "done" : "review") : "failed";
+        pulse.status = success ? (r.mode === "auto" ? "done" : "testing") : "failed";
+        if (!success) pulse.body = appendFailureNote(pulse.body, String(res?.result ?? "") || `Code de sortie ${code ?? "inconnu"}.`);
         await saveTicket(pulse);
         for (const t of rollupStatuses(all)) await saveTicket(t);
         const byId = new Map(all.map((t) => [t.id, t]));
@@ -330,7 +368,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const all = await loadTickets(rec.meta.project);
     const t = all.find((x) => x.id === rec.meta.ticketId);
     if (!t || t.status === "done") return;
-    t.status = success ? "review" : "failed";
+    const p = projectsRef.current.find((x) => x.slug === rec.meta.project);
+    t.status = success ? (p?.mode === "auto" ? "done" : "testing") : "failed";
+    if (!success) t.body = appendFailureNote(t.body, String(lastResult?.result ?? "") || `Session terminal terminée en échec (code ${code ?? "inconnu"}).`);
     await saveTicket(t);
     for (const x of rollupStatuses(all)) await saveTicket(x);
     if (slugRef.current === rec.meta.project) setTickets(all);
@@ -427,7 +467,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const p = projectsRef.current.find((x) => x.slug === ticket.project);
     if (!p) return;
     const all = await loadTickets(p.slug);
-    const prompt = await buildSessionPrompt(p, all, all.find((t) => t.id === ticket.id) ?? ticket);
+    const prompt = await buildSessionPrompt(p, all, all.find((t) => t.id === ticket.id) ?? ticket, settingsRef.current);
     await api.openInTerminal({
       sessionId: crypto.randomUUID(),
       ticketId: ticket.id,
@@ -462,7 +502,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  // Événements du backend et de la fenêtre Sessions.
+  const syncRef = useRef<HudSyncPayload>({
+    project,
+    tickets,
+    focus,
+    settings,
+    run,
+    planning,
+  });
+  syncRef.current = { project, tickets, focus, settings, run, planning };
+
+  useEffect(() => {
+    emit("hud-sync", syncRef.current).catch(() => {});
+  }, [project, tickets, focus, settings, run, planning]);
+
+  // Événements du backend et des fenêtres détachées.
   useEffect(() => {
     const un = [
       listen<{ sessionId: string; line: string }>("session-event", (e) => {
@@ -485,9 +539,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       listen("runner-state-request", () => {
         emit("runner-state", runRef.current).catch(() => {});
       }),
+      listen("hud-sync-request", () => {
+        emit("hud-sync", syncRef.current).catch(() => {});
+      }),
+      listen<HudActionPayload>("hud-action", (e) => {
+        const a = e.payload;
+        if (a.type === "runner-command") command(a.command).catch((err) => setError(errMsg(err)));
+        else if (a.type === "open-blank-terminal") openBlankTerminal(a.launch).catch((err) => setError(errMsg(err)));
+        else if (a.type === "reload-tickets") reloadTickets().catch((err) => setError(errMsg(err)));
+        else if (a.type === "focus-feature") setFocus(a.featureId);
+      }),
     ];
     return () => un.forEach((p) => p.then((f) => f()));
-  }, [finishPulse, finishTerminal, command]);
+  }, [finishPulse, finishTerminal, command, openBlankTerminal, reloadTickets]);
 
   const value: Store = {
     ready,
@@ -521,6 +585,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setError(errMsg(e));
       }
     },
+    cliStatus,
+    recheckCli,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

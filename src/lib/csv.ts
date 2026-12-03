@@ -123,10 +123,10 @@ export function normType(v: string): "feature" | "cycle" | "pulse" | "bug" {
   return "pulse";
 }
 
-export function normStatus(v: string): "todo" | "running" | "review" | "done" | "failed" {
+export function normStatus(v: string): "todo" | "running" | "testing" | "done" | "failed" {
   const s = v.trim().toLowerCase().replace(/[_-]/g, " ");
   if (["running", "in progress", "doing", "started", "en cours", "wip"].includes(s)) return "running";
-  if (["review", "in review", "à valider", "a valider", "qa"].includes(s)) return "review";
+  if (["testing", "test", "à tester", "a tester", "review", "in review", "à valider", "a valider", "qa"].includes(s)) return "testing";
   if (["done", "closed", "resolved", "terminé", "termine", "complete", "completed"].includes(s)) return "done";
   if (["failed", "échec", "echec", "blocked"].includes(s)) return "failed";
   return "todo";

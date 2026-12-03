@@ -1,15 +1,118 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type VaultStatus } from "../lib/api";
-import { verifyProjectConfig, type ConfigCheckItem } from "../lib/configCheck";
+import { checkAllClis, cliWarningFor, verifyProjectConfig, type CliStatus, type ConfigCheckItem } from "../lib/configCheck";
 import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
 import { suggestTicket, type CycleProposal, type PulseProposal, type TicketSuggestion } from "../lib/ai";
 import { useStore } from "../lib/store";
 import { analyzeTickets, exportTicketMapHtml } from "../lib/ticketMap";
 import { TicketsMapCanvas } from "./TicketsMapCanvas";
-import type { LinkType, PermissionMode, Project, RunMode, Status, Ticket, TicketType } from "../lib/types";
+import type { LinkType, PermissionMode, Project, PromptTemplates, PromptTrigger, RunMode, Status, Ticket, TicketType } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
+import { PROMPT_TRIGGERS } from "../lib/promptsConfig";
 import { WORKFLOW_LABELS, workflowAllowed } from "../lib/workflow";
 import { addLink, deleteTicket, newTicket, draftFromDetection, saveProject, saveSettings, saveTicket, slugify } from "../lib/vault";
+
+/** Éditeur réutilisable des prompts par déclencheur (global ou surcharge projet) en vue maître-détail. */
+function PromptsEditor({
+  value,
+  fallback,
+  resetLabel,
+  onChange,
+}: {
+  value: PromptTemplates | undefined;
+  fallback?: PromptTemplates | undefined;
+  resetLabel: string;
+  onChange: (next: PromptTemplates | undefined) => void;
+}) {
+  const [selected, setSelected] = useState<PromptTrigger>(PROMPT_TRIGGERS[0].key);
+  const active = PROMPT_TRIGGERS.find((t) => t.key === selected) ?? PROMPT_TRIGGERS[0];
+  const cur = value?.[active.key] ?? "";
+  const ph = fallback?.[active.key]?.trim() || active.defaultValue;
+
+  const setOne = (key: PromptTrigger, v: string) => {
+    const next: PromptTemplates = { ...(value ?? {}) };
+    if (v) next[key] = v;
+    else delete next[key];
+    onChange(Object.keys(next).length ? next : undefined);
+  };
+
+  const groups: { title: string; items: typeof PROMPT_TRIGGERS }[] = [
+    { title: "Sessions d'exécution", items: PROMPT_TRIGGERS.filter((t) => t.key.startsWith("session_")) },
+    { title: "Actions IA", items: PROMPT_TRIGGERS.filter((t) => t.key.startsWith("ai_")) },
+    { title: "Actions & Agents", items: PROMPT_TRIGGERS.filter((t) => t.key.startsWith("agent_")) },
+  ];
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 14, alignItems: "start" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, borderRight: "1px solid var(--line)", paddingRight: 12 }}>
+        {groups.map((g) => (
+          <div key={g.title} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 2 }}>
+              {g.title}
+            </div>
+            {g.items.map((t) => {
+              const isOn = t.key === active.key;
+              const isCustom = !!value?.[t.key]?.trim();
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setSelected(t.key)}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    textAlign: "left",
+                    padding: "7px 9px",
+                    borderRadius: 6,
+                    border: isOn ? "1px solid var(--accent)" : "1px solid transparent",
+                    background: isOn ? "var(--bg-2, rgba(255,255,255,0.06))" : "transparent",
+                    color: isOn ? "var(--text)" : "var(--muted)",
+                    cursor: "pointer",
+                    fontSize: 12,
+                  }}
+                >
+                  <span>{t.label}</span>
+                  {isCustom && <span style={{ color: "var(--accent)", fontSize: 10 }}>●</span>}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <strong>{active.label}</strong>
+            <div className="muted" style={{ fontSize: 12 }}>{active.hint}</div>
+          </div>
+          {cur ? (
+            <button type="button" onClick={() => setOne(active.key, "")}>
+              {resetLabel}
+            </button>
+          ) : (
+            <button type="button" onClick={() => setOne(active.key, ph)}>
+              Modifier ce modèle
+            </button>
+          )}
+        </div>
+        <textarea
+          rows={active.key.startsWith("session_") ? 18 : 12}
+          style={{
+            minHeight: active.key.startsWith("session_") ? 340 : 230,
+            lineHeight: 1.45,
+            fontFamily: active.key.startsWith("session_") ? "var(--mono, monospace)" : undefined,
+            fontSize: active.key.startsWith("session_") ? 12 : undefined,
+          }}
+          value={cur}
+          placeholder={ph}
+          onChange={(e) => setOne(active.key, e.target.value)}
+        />
+      </div>
+    </div>
+  );
+}
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -46,7 +149,8 @@ export function ProjectModal({
   onSettings?: () => void;
 }) {
   const { projects, settings, reloadProjects, reloadTickets, selectProject, setError } = useStore();
-  const [tab, setTab] = useState<"general" | "context" | "tracking" | "run" | "diag">(autoCheck ? "diag" : "general");
+  const [tab, setTab] = useState<"general" | "prompts" | "tracking" | "run" | "diag">(autoCheck ? "diag" : "general");
+  const [promptSubTab, setPromptSubTab] = useState<"triggers" | "context">("triggers");
   const [summary, setSummary] = useState<string[]>(detected ?? []);
   const [checks, setChecks] = useState<ConfigCheckItem[] | null>(null);
   const [checking, setChecking] = useState(false);
@@ -118,12 +222,12 @@ export function ProjectModal({
     }
   };
   return (
-    <Modal title={initial ? "Modifier le projet" : "Nouveau projet"} onClose={onClose}>
+    <Modal title={initial ? "Modifier le projet" : "Nouveau projet"} onClose={onClose} wide={tab === "prompts"}>
       <div className="modal-tabs" role="tablist" aria-label="Thèmes des réglages du projet">
         {(
           [
             ["general", "Projet"],
-            ["context", "Contexte"],
+            ["prompts", "Prompts"],
             ["tracking", "Tickets & Carnet"],
             ["run", "Exécution"],
             ["diag", "Diagnostic"],
@@ -184,11 +288,41 @@ export function ProjectModal({
         </>
       )}
 
-      {tab === "context" && (
-        <label>
-          Contexte du projet (injecté dans chaque session, Markdown, [[liens]] vers le cerveau)
-          <textarea rows={14} value={p.body} onChange={(e) => set({ body: e.target.value })} />
-        </label>
+      {tab === "prompts" && (
+        <>
+          <div className="row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <div className="row" style={{ gap: 6 }}>
+              <button type="button" className={promptSubTab === "triggers" ? "primary" : ""} onClick={() => setPromptSubTab("triggers")}>
+                Prompts par déclencheur
+              </button>
+              <button type="button" className={promptSubTab === "context" ? "primary" : ""} onClick={() => setPromptSubTab("context")}>
+                Contexte & Notes [[liées]]
+              </button>
+            </div>
+            <span className="muted" style={{ fontSize: 12 }}>
+              {promptSubTab === "triggers" ? "Vide = hérite du réglage global" : "Facultatif (CLAUDE.md reste prioritaire)"}
+            </span>
+          </div>
+          {promptSubTab === "triggers" ? (
+            <PromptsEditor
+              value={p.prompts}
+              fallback={settings.prompts}
+              resetLabel="Hériter du global"
+              onChange={(prompts) => set({ prompts })}
+            />
+          ) : (
+            <label>
+              Contexte additionnel du projet (facultatif, Markdown, [[liens]] vers le cerveau)
+              <textarea
+                rows={12}
+                style={{ minHeight: 230, lineHeight: 1.45 }}
+                value={p.body}
+                onChange={(e) => set({ body: e.target.value })}
+                placeholder="Vide = s'appuie uniquement sur CLAUDE.md / les notes [[liées]]"
+              />
+            </label>
+          )}
+        </>
       )}
 
       {tab === "tracking" && (
@@ -599,9 +733,9 @@ export function ProposalModal({
 
 // ---------------------------------------------------------------------------
 
-export function SettingsModal({ onClose }: { onClose: () => void }) {
-  const { settings, setSettings, vaultRoot, openInObsidian, setError } = useStore();
-  const [tab, setTab] = useState<"vault" | "engine">("vault");
+export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () => void; initialTab?: "vault" | "engine" | "prompts" }) {
+  const { settings, setSettings, vaultRoot, openInObsidian, setError, cliStatus } = useStore();
+  const [tab, setTab] = useState<"vault" | "engine" | "prompts">(initialTab);
   const [engine, setEngine] = useState(settings.engine);
   const [claudePath, setClaudePath] = useState(settings.claudePath);
   const [agyPath, setAgyPath] = useState(settings.agyPath);
@@ -609,25 +743,43 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const [terminalGroup, setTerminalGroup] = useState(settings.terminalGroup);
   const [terminalFocus, setTerminalFocus] = useState(settings.terminalFocus);
   const [terminalAutoClose, setTerminalAutoClose] = useState(settings.terminalAutoClose);
+  const [prompts, setPrompts] = useState<PromptTemplates | undefined>(settings.prompts);
   const [vault, setVault] = useState(vaultRoot);
   const [status, setStatus] = useState<VaultStatus | null>(null);
+  const [cliDiag, setCliDiag] = useState<CliStatus>(cliStatus);
+  const [checkingCli, setCheckingCli] = useState(false);
   const refresh = () => api.vaultStatus().then(setStatus).catch(() => setStatus(null));
+  const refreshCli = async (cPath = claudePath, aPath = agyPath) => {
+    setCheckingCli(true);
+    try {
+      setCliDiag(await checkAllClis(cPath, aPath));
+    } finally {
+      setCheckingCli(false);
+    }
+  };
   useEffect(() => {
     refresh();
   }, []);
+  useEffect(() => {
+    if (tab === "engine") refreshCli();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
   const ok = (v: boolean) => <span className={v ? "ok" : "ko"}>{v ? "✓" : "✗"}</span>;
   const pickVault = async () => {
     const dir = await api.pickFolder("Choisis le dossier du vault (cerveau)", vault || undefined).catch((e) => (setError(String(e)), null));
     if (dir) setVault(dir);
   };
   return (
-    <Modal title="Réglages" onClose={onClose}>
+    <Modal title="Réglages" onClose={onClose} wide={tab === "prompts"}>
       <div className="modal-tabs" role="tablist" aria-label="Thèmes des réglages">
         <button type="button" role="tab" aria-selected={tab === "vault"} className={tab === "vault" ? "on" : ""} onClick={() => setTab("vault")}>
           Vault Obsidian
         </button>
         <button type="button" role="tab" aria-selected={tab === "engine"} className={tab === "engine" ? "on" : ""} onClick={() => setTab("engine")}>
           Moteur IA
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "prompts"} className={tab === "prompts" ? "on" : ""} onClick={() => setTab("prompts")}>
+          Prompts
         </button>
       </div>
 
@@ -706,6 +858,23 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               </p>
             </>
           )}
+          <div className="diag">
+            <div>
+              {ok(!!cliDiag.claude?.found)} Claude Code (<code>{cliDiag.claude?.bin ?? (claudePath.trim() || "claude")}</code>) :{" "}
+              {cliDiag.claude?.found ? cliDiag.claude.resolvedPath ?? "trouvé" : "introuvable dans le PATH"}
+            </div>
+            <div>
+              {ok(!!cliDiag.agy?.found)} Antigravity (<code>{cliDiag.agy?.bin ?? (agyPath.trim() || "agy")}</code>) :{" "}
+              {cliDiag.agy?.found ? cliDiag.agy.resolvedPath ?? "trouvé" : "introuvable dans le PATH"}
+            </div>
+            {(() => {
+              const warn = cliWarningFor(cliDiag, { engine });
+              return warn ? <div className="warn">⚠ {warn.title} — {warn.detail}</div> : null;
+            })()}
+            <button type="button" disabled={checkingCli} onClick={() => refreshCli()}>
+              {checkingCli ? "Vérification…" : "🔍 Recontrôler les CLI"}
+            </button>
+          </div>
           <label>
             Application terminal
             <select value={terminalApp} onChange={(e) => setTerminalApp(e.target.value as "integrated" | "terminal" | "iterm")}>
@@ -732,6 +901,15 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           </label>
         </>
       )}
+
+      {tab === "prompts" && (
+        <>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Prompts globaux par défaut selon ce qui est déclenché. Chaque projet peut ensuite les surcharger dans ses réglages.
+          </p>
+          <PromptsEditor value={prompts} resetLabel="Réinitialiser" onChange={setPrompts} />
+        </>
+      )}
       <div className="actions">
         <button onClick={onClose}>Annuler</button>
         <button
@@ -746,6 +924,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               terminalGroup,
               terminalFocus,
               terminalAutoClose,
+              prompts,
             };
             await saveSettings(s);
             setSettings(s);
@@ -1053,7 +1232,7 @@ export function TicketsMapModal({
                   <div className="map-bar">
                     <i className="s-done" style={{ width: `${(fs.counts.done / t) * 100}%` }} />
                     <i className="s-running" style={{ width: `${(fs.counts.running / t) * 100}%` }} />
-                    <i className="s-review" style={{ width: `${(fs.counts.review / t) * 100}%` }} />
+                    <i className="s-review" style={{ width: `${(fs.counts.testing / t) * 100}%` }} />
                     <i className="s-failed" style={{ width: `${(fs.counts.failed / t) * 100}%` }} />
                   </div>
                   <div className="faint" style={{ fontSize: 11 }}>

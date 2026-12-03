@@ -1,4 +1,6 @@
-import type { Ticket } from "./types";
+import { api } from "./api";
+import type { Project, Ticket } from "./types";
+import { projectCwd } from "./vault";
 
 export type ProximityLevel = "p1" | "p2" | "p3" | "create";
 
@@ -236,6 +238,45 @@ export function formatProximityMarkdown(scope: ProximityScope): string {
 
   if (scope.p4Note) lines.push(`- **P4 (Hors périmètre)** : ${scope.p4Note}`);
   return lines.join("\n");
+}
+
+/**
+ * Retourne le bloc Markdown « Périmètre & Proximité » agrégé depuis les descendants
+ * (uniquement si le ticket ne contient pas déjà sa propre section).
+ */
+export function resolveAggregatedProximity(ticket: Ticket, allTickets: Ticket[]): string {
+  const { scope, inheritedFromCount } = resolveTicketProximity(ticket, allTickets);
+  if (!scope || inheritedFromCount === 0) return "";
+  return formatProximityMarkdown(scope);
+}
+
+/**
+ * Résout le bloc « Périmètre & Proximité » à injecter dans un prompt :
+ * - si le ticket a déjà sa propre section, retourne "" (déjà présente dans `ticket.body`) ;
+ * - sinon, retourne le périmètre agrégé depuis les sous-tickets ;
+ * - sinon, tente de le calculer à la volée depuis `.pulsesdeck/code-graph.json` à partir des chemins mentionnés.
+ */
+export async function resolvePromptProximity(
+  project: Project,
+  ticket: Ticket,
+  allTickets: Ticket[],
+  extraText = "",
+): Promise<string> {
+  const { scope, inheritedFromCount } = resolveTicketProximity(ticket, allTickets);
+  if (scope) return inheritedFromCount > 0 ? formatProximityMarkdown(scope) : "";
+
+  const seeds = extractMentionedPaths(`${ticket.title}\n${ticket.body}\n${extraText}`);
+  if (!seeds.length) return "";
+  try {
+    const raw = await api.readAbs(`${projectCwd(project)}/.pulsesdeck/code-graph.json`, 2_000_000);
+    if (!raw) return "";
+    const graph = JSON.parse(raw) as CodeGraphJson;
+    const computed = computeProximityFromGraph(graph, seeds, 2);
+    if (!computed.p1.length && !computed.create.length) return "";
+    return formatProximityMarkdown(computed);
+  } catch {
+    return "";
+  }
 }
 
 /** Insère ou remplace la section `## Périmètre & Proximité` dans le corps d'un ticket. */

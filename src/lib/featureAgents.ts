@@ -1,7 +1,9 @@
 import { api } from "./api";
-import type { Project, Settings, Ticket } from "./types";
+import type { Project, PromptTrigger, Settings, Ticket } from "./types";
 import { STATUS_LABELS, TYPE_LABELS } from "./types";
 import { engineBin, projectCwd } from "./vault";
+import { resolvePrompt } from "./promptsConfig";
+import { resolveAggregatedProximity, resolvePromptProximity } from "./proximity";
 
 export interface FeatureAgent {
   id: string;
@@ -109,16 +111,21 @@ export function buildFeatureAgentPrompt(
   children: Ticket[],
   customInstruction?: string,
   parent?: Ticket,
+  settings?: Settings | null,
+  proximityOverride?: string,
 ): string {
   const isCycle = ticket.type === "cycle";
   const isPulse = ticket.type === "pulse";
-  let instruction = (customInstruction ?? agent.defaultPrompt).trim();
-  if (isCycle && !customInstruction) {
+  const trigger = `agent_${agent.id}` as PromptTrigger;
+  const resolved = customInstruction ?? resolvePrompt(trigger, project, settings, { ticketId: ticket.id });
+  const hasOverride = !!(customInstruction || project.prompts?.[trigger]?.trim() || settings?.prompts?.[trigger]?.trim());
+  let instruction = resolved.trim();
+  if (isCycle && !hasOverride) {
     instruction = instruction
       .replace(/cette feature telle que décrite/g, "ce cycle tel que décrit")
       .replace(/cette feature/g, "ce cycle")
       .replace(/en étapes \(cycles\)/g, "en étapes (pulses)");
-  } else if (isPulse && !customInstruction) {
+  } else if (isPulse && !hasOverride) {
     instruction = instruction
       .replace(/cette feature telle que décrite/g, "cette pulse telle que décrite")
       .replace(/cette feature/g, "cette pulse")
@@ -133,6 +140,7 @@ export function buildFeatureAgentPrompt(
       ? `${TYPE_LABELS[parent.type]} parent ${parent.id} — ${parent.title}\n${parent.body || "(pas de description)"}`
       : null;
   const ticketHeader = `${TYPE_LABELS[ticket.type]} ${ticket.id} — ${ticket.title}`;
+  const proximityBlock = proximityOverride ?? resolveAggregatedProximity(ticket, children);
 
   return [
     GROUNDING,
@@ -140,6 +148,7 @@ export function buildFeatureAgentPrompt(
     `Projet : ${project.name}\n${project.body || "(pas de description projet)"}`,
     ...(parentBlock ? [parentBlock] : []),
     `${ticketHeader}\n${ticket.body || "(pas de description)"}${childrenBlock}`,
+    ...(proximityBlock ? [proximityBlock] : []),
     "Réponds en français, de façon structurée, concise et actionnable (listes courtes, fichiers exacts si trouvés).",
   ].join("\n\n");
 }
@@ -175,7 +184,8 @@ export async function runFeatureAgent(
   customInstruction?: string,
   parent?: Ticket,
 ): Promise<string> {
-  const prompt = buildFeatureAgentPrompt(agent, project, ticket, children, customInstruction, parent);
+  const proximity = await resolvePromptProximity(project, ticket, children, parent?.body ?? "");
+  const prompt = buildFeatureAgentPrompt(agent, project, ticket, children, customInstruction, parent, settings, proximity);
   const out = await api.aiAsk(projectCwd(project), prompt, engineBin(settings), settings.engine);
   const trimmed = out.trim();
   setFeatureAgentResult(project.slug, ticket.id, agent.id, trimmed);
