@@ -1,0 +1,51 @@
+[
+  {
+    "id": "skill-ts-strict",
+    "slug": "skill-ts-strict",
+    "name": "TypeScript Strict & Engine",
+    "description": "Conventions TypeScript strict, zéro any, fonctions pures et tests unitaires Node.",
+    "instructionsMd": "- Respecter `strict: true` dans `tsconfig.json` (aucun `any` implicite ou explicite).\n- Extraire la logique métier pure dans `src/lib/`.\n- Vérifier avec `npm run build` et `node --test scripts/pulseEngine.test.mjs`.",
+    "allowedFilePatterns": [
+      "src/lib/**/*.ts",
+      "scripts/**/*.mjs"
+    ],
+    "verificationCommand": "npm run build",
+    "maturity": "VERIFIED",
+    "usageCount": 4,
+    "avgRetryRate": 0.25,
+    "updatedAt": "2026-12-06"
+  },
+  {
+    "id": "skill-react-ui",
+    "slug": "skill-react-ui",
+    "name": "Composants UI React & Modales",
+    "description": "Création de composants React réutilisables avec les classes HUD/Modal de PulseDeck.",
+    "instructionsMd": "- Réutiliser `Modal` depuis `src/components/Modals.tsx` et le store `useStore()`.\n- Respecter les variables CSS du thème (`--line`, `--accent`, `.btn`, `.btn-primary`, `.field`).\n- Ne pas dupliquer la logique d'état entre composants.",
+    "allowedFilePatterns": [
+      "src/components/**/*.tsx",
+      "src/styles.css"
+    ],
+    "verificationCommand": "npm run build",
+    "maturity": "VERIFIED",
+    "usageCount": 3,
+    "avgRetryRate": 0.5,
+    "updatedAt": "2026-12-06"
+  },
+  {
+    "id": "skill-ai-agents",
+    "slug": "skill-ai-agents",
+    "name": "Agents IA & Prompts Structurés",
+    "description": "Orchestration des agents locaux/Claude, sorties JSON strictes et garde-fous de contexte.",
+    "instructionsMd": "- Toujours définir un schéma JSON strict pour les réponses d'agents.\n- Limiter le contexte injecté aux fichiers du `promptContract`.",
+    "allowedFilePatterns": [
+      "src/lib/ai.ts",
+      "src/lib/prompt.ts",
+      "src/lib/promptsConfig.ts"
+    ],
+    "verificationCommand": "npm run build",
+    "maturity": "DRAFT",
+    "usageCount": 3,
+    "avgRetryRate": 0.33,
+    "updatedAt": "2026-12-06"
+  }
+]

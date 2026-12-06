@@ -7,13 +7,15 @@ import type { HudActionPayload, HudSyncPayload } from "./multiscreen";
 import { proposeCycles, proposePulses } from "./ai";
 import { attachMcpBridge } from "./mcpBridge";
 import { say } from "./voice";
-import type { Project, RunMode, Settings, Ticket } from "./types";
+import type { Project, ProjectSkill, PulseRitual, RunMode, Settings, Ticket } from "./types";
 import { isLeaf } from "./types";
 import {
   childrenOf,
   engineBin,
   initVault,
   loadProjects,
+  loadProjectSkills,
+  loadPulseRituals,
   loadSettings,
   loadTickets,
   watchTickets,
@@ -21,6 +23,8 @@ import {
   pulsesUnder,
   rollupStatuses,
   newTicket,
+  saveProjectSkills,
+  savePulseRituals,
   saveTicket,
   writeJournal,
 } from "./vault";
@@ -58,6 +62,13 @@ interface Store {
   reloadProjects: () => Promise<void>;
   tickets: Ticket[];
   reloadTickets: () => Promise<void>;
+  skills: ProjectSkill[];
+  reloadSkills: () => Promise<void>;
+  saveSkill: (skill: ProjectSkill) => Promise<void>;
+  deleteSkill: (id: string) => Promise<void>;
+  rituals: PulseRitual[];
+  reloadRituals: () => Promise<void>;
+  saveRitual: (ritual: PulseRitual) => Promise<void>;
   run: RunState;
   launch: (ticket: Ticket, mode: RunMode) => Promise<void>;
   command: (c: RunnerCommand) => Promise<void>;
@@ -112,20 +123,37 @@ export const needsPlanning = (all: Ticket[], t: Ticket, opts: PlanOptions = {}) 
 };
 
 /** Demande à Claude les cycles et/ou pulses manquants sous un ticket, et les crée. */
-async function planInto(p: Project, all: Ticket[], t: Ticket, settings: Settings, opts: PlanOptions = {}): Promise<Ticket[]> {
+async function planInto(
+  p: Project,
+  all: Ticket[],
+  t: Ticket,
+  settings: Settings,
+  opts: PlanOptions = {},
+  skills: ProjectSkill[] = [],
+): Promise<Ticket[]> {
   const withPulses = opts.withPulses ?? true;
-  const add = async (type: "cycle" | "pulse", title: string, body: string, parent: string) => {
-    const x = newTicket(p, all, type, { title, body, parent });
+  const add = async (type: "cycle" | "pulse", title: string, body: string, parent: string, extra: Partial<Ticket> = {}) => {
+    const x: Ticket = { ...newTicket(p, all, type, { title, body, parent }), ...extra };
     await saveTicket(x);
     all.push(x);
     return x;
   };
   const feature = t.type === "feature" ? t : all.find((x) => x.id === t.parent);
   if (t.type === "feature" && !childrenOf(all, t.id).some((x) => x.type === "cycle")) {
-    for (const c of await proposeCycles(p, t, settings, withPulses)) {
-      const ct = await add("cycle", c.title, c.description, t.id);
+    for (const c of await proposeCycles(p, t, settings, withPulses, skills)) {
+      const ct = await add("cycle", c.title, c.description, t.id, {
+        ...(c.retryBudget !== undefined ? { retryBudget: c.retryBudget } : {}),
+        ...(c.humanReviewMinutes !== undefined ? { humanReviewMinutes: c.humanReviewMinutes } : {}),
+      });
       if (withPulses) {
-        for (const ps of c.pulses) await add("pulse", ps.title, ps.description, ct.id);
+        for (const ps of c.pulses) {
+          await add("pulse", ps.title, ps.description, ct.id, {
+            ...(ps.weight ? { weight: ps.weight } : {}),
+            ...(ps.executionMode ? { executionMode: ps.executionMode } : {}),
+            ...(ps.skillIds?.length ? { skillIds: ps.skillIds } : {}),
+            ...(ps.promptContract ? { promptContract: ps.promptContract } : {}),
+          });
+        }
       }
     }
   }
@@ -133,7 +161,14 @@ async function planInto(p: Project, all: Ticket[], t: Ticket, settings: Settings
     const cycles = t.type === "feature" ? childrenOf(all, t.id).filter((x) => x.type === "cycle") : [t];
     for (const c of cycles) {
       if (childrenOf(all, c.id).some(isLeaf)) continue;
-      for (const ps of await proposePulses(p, feature, c, [], settings)) await add("pulse", ps.title, ps.description, c.id);
+      for (const ps of await proposePulses(p, feature, c, [], settings, skills)) {
+        await add("pulse", ps.title, ps.description, c.id, {
+          ...(ps.weight ? { weight: ps.weight } : {}),
+          ...(ps.executionMode ? { executionMode: ps.executionMode } : {}),
+          ...(ps.skillIds?.length ? { skillIds: ps.skillIds } : {}),
+          ...(ps.promptContract ? { promptContract: ps.promptContract } : {}),
+        });
+      }
     }
   }
   return loadTickets(p.slug);
@@ -156,6 +191,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [slug, setSlug] = useState<string | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [skills, setSkills] = useState<ProjectSkill[]>([]);
+  const [rituals, setRituals] = useState<PulseRitual[]>([]);
   const [run, setRunState] = useState<RunState>(IDLE);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -167,10 +204,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const runRef = useRef(run);
   const projectsRef = useRef(projects);
   const settingsRef = useRef(settings);
+  const skillsRef = useRef(skills);
   const slugRef = useRef(slug);
   const results = useRef(new Map<string, any>());
   projectsRef.current = projects;
   settingsRef.current = settings;
+  skillsRef.current = skills;
   slugRef.current = slug;
 
   const setRun = useCallback((r: RunState) => {
@@ -191,6 +230,42 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTickets(await loadTickets(slugRef.current));
   }, []);
 
+  const reloadSkills = useCallback(async () => {
+    if (!slugRef.current) return setSkills([]);
+    setSkills(await loadProjectSkills(slugRef.current));
+  }, []);
+
+  const saveSkill = useCallback(async (skill: ProjectSkill) => {
+    if (!slugRef.current) return;
+    const current = await loadProjectSkills(slugRef.current);
+    const idx = current.findIndex((s) => s.id === skill.id);
+    const next = idx >= 0 ? current.map((s) => (s.id === skill.id ? skill : s)) : [...current, skill];
+    await saveProjectSkills(slugRef.current, next);
+    setSkills(next);
+  }, []);
+
+  const deleteSkill = useCallback(async (id: string) => {
+    if (!slugRef.current) return;
+    const current = await loadProjectSkills(slugRef.current);
+    const next = current.filter((s) => s.id !== id);
+    await saveProjectSkills(slugRef.current, next);
+    setSkills(next);
+  }, []);
+
+  const reloadRituals = useCallback(async () => {
+    if (!slugRef.current) return setRituals([]);
+    setRituals(await loadPulseRituals(slugRef.current));
+  }, []);
+
+  const saveRitual = useCallback(async (ritual: PulseRitual) => {
+    if (!slugRef.current) return;
+    const current = await loadPulseRituals(slugRef.current);
+    const idx = current.findIndex((r) => r.id === ritual.id);
+    const next = idx >= 0 ? current.map((r) => (r.id === ritual.id ? ritual : r)) : [ritual, ...current];
+    await savePulseRituals(slugRef.current, next);
+    setRituals(next);
+  }, []);
+
   const recheckCli = useCallback(async () => {
     const s = settingsRef.current;
     const status = await checkAllClis(s.claudePath, s.agyPath);
@@ -202,7 +277,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         setVaultRoot(await initVault());
-        setSettings(await loadSettings());
+        const loadedSettings = await loadSettings();
+        setSettings(loadedSettings);
+        if (loadedSettings.llamaAutoStart !== false) {
+          api
+            .startLlamaServer(loadedSettings.llamaModelPath ?? "", loadedSettings.llamaPort ?? 8080, loadedSettings.llamaExtraArgs)
+            .catch(() => {});
+        }
         const ps = await loadProjects();
         setProjects(ps);
         const last = localStorage.getItem("pulsedeck.project");
@@ -223,7 +304,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (slug) localStorage.setItem("pulsedeck.project", slug);
     reloadTickets().catch((e) => setError(errMsg(e)));
-  }, [slug, reloadTickets]);
+    reloadSkills().catch((e) => setError(errMsg(e)));
+    reloadRituals().catch((e) => setError(errMsg(e)));
+  }, [slug, reloadTickets, reloadSkills, reloadRituals]);
 
   // Synchro : le CSV du projet peut changer hors de l'app (agent, git pull, éditeur).
   useEffect(() => {
@@ -236,6 +319,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return attachMcpBridge({
       getProjects: () => projectsRef.current,
       getActiveSlug: () => slugRef.current,
+      getSettings: () => settingsRef.current,
       onTicketsChanged: (projectSlug, next) => {
         if (slugRef.current === projectSlug) setTickets(next);
       },
@@ -244,6 +328,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // ---------- exécution ----------
 
+  const forgejoEnv = (p: Project, s: Settings): Record<string, string> => {
+    const env: Record<string, string> = {};
+    const fjUrl = (p.forgejoUrl || s.forgejoUrl || "http://localhost:3000").trim().replace(/\/+$/, "");
+    const fjToken = (p.forgejoToken || s.forgejoToken || "").trim();
+    if (fjUrl) env.FORGEJO_URL = fjUrl;
+    if (fjToken) env.FORGEJO_TOKEN = fjToken;
+    if (p.forgejoRepos?.length) env.FORGEJO_REPOS = p.forgejoRepos.join(",");
+    return env;
+  };
+
   const startPulse = useCallback(
     async (pulseId: string, base: RunState) => {
       const p = projectsRef.current.find((x) => x.slug === base.project);
@@ -251,7 +345,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const all = await loadTickets(p.slug);
       const pulse = all.find((t) => t.id === pulseId);
       if (!pulse) throw new Error(`pulse ${pulseId} introuvable`);
-      const prompt = await buildSessionPrompt(p, all, pulse, settingsRef.current);
+      const prompt = await buildSessionPrompt(p, all, pulse, settingsRef.current, skillsRef.current);
       const sessionId = crypto.randomUUID();
       pulse.status = "running";
       await saveTicket(pulse);
@@ -269,6 +363,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         permissionMode: p.permissionMode,
         claudePath: engineBin(settingsRef.current),
         engine: settingsRef.current.engine,
+        env: forgejoEnv(p, settingsRef.current),
+        localAiUrl: settingsRef.current.localAiUrl,
+        localAiModel: settingsRef.current.localAiModel,
       });
     },
     [setRun],
@@ -300,7 +397,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setPlanning(t.id);
         say("J'analyse le code et je découpe le travail en pulses.");
         try {
-          all = await planInto(p, all, t, settingsRef.current);
+          all = await planInto(p, all, t, settingsRef.current, {}, skillsRef.current);
         } finally {
           setPlanning(null);
         }
@@ -430,7 +527,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setPlanning(t.id);
     say("Je découpe le travail.");
     try {
-      const next = await planInto(p, all, t, settingsRef.current, opts);
+      const next = await planInto(p, all, t, settingsRef.current, opts, skillsRef.current);
       if (slugRef.current === p.slug) setTickets(next);
       if (t.type === "feature" && opts.withPulses === false) {
         const cycles = childrenOf(next, t.id).filter((x) => x.type === "cycle").length;
@@ -467,7 +564,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const p = projectsRef.current.find((x) => x.slug === ticket.project);
     if (!p) return;
     const all = await loadTickets(p.slug);
-    const prompt = await buildSessionPrompt(p, all, all.find((t) => t.id === ticket.id) ?? ticket, settingsRef.current);
+    const prompt = await buildSessionPrompt(
+      p,
+      all,
+      all.find((t) => t.id === ticket.id) ?? ticket,
+      settingsRef.current,
+      skillsRef.current,
+    );
+    if (settingsRef.current.engine === "local") {
+      setError("Le moteur Local gère les actions IA directes. Bascule vers Claude ou AGY pour ouvrir une session CLI.");
+      return;
+    }
     await api.openInTerminal({
       sessionId: crypto.randomUUID(),
       ticketId: ticket.id,
@@ -480,12 +587,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       terminalApp: settingsRef.current.terminalApp,
       terminalGroup: settingsRef.current.terminalGroup,
       terminalFocus: settingsRef.current.terminalFocus,
+      env: forgejoEnv(p, settingsRef.current),
     });
   }, []);
 
   const openBlankTerminal = useCallback(async (launch: "shell" | "claude") => {
     const p = projectsRef.current.find((x) => x.slug === slugRef.current);
     if (!p) return;
+    if (launch !== "shell" && settingsRef.current.engine === "local") {
+      setError("Le moteur Local gère les actions IA directes. Bascule vers Claude ou AGY pour ouvrir un terminal CLI.");
+      return;
+    }
     await api.openInTerminal({
       sessionId: crypto.randomUUID(),
       ticketId: "terminal",
@@ -499,6 +611,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       terminalGroup: settingsRef.current.terminalGroup,
       terminalFocus: settingsRef.current.terminalFocus,
       launch,
+      env: forgejoEnv(p, settingsRef.current),
     });
   }, []);
 
@@ -564,13 +677,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     reloadProjects,
     tickets,
     reloadTickets,
+    skills,
+    reloadSkills,
+    saveSkill,
+    deleteSkill,
+    rituals,
+    reloadRituals,
+    saveRitual,
     run,
     launch: (t, m) => launch(t, m).catch((e) => setError(errMsg(e))),
     command,
     openInTerminal: (t) => openInTerminal(t).catch((e) => setError(errMsg(e))),
     openBlankTerminal: (l) => openBlankTerminal(l).catch((e) => setError(errMsg(e))),
     build: (r) => build(r).catch((e) => setError(errMsg(e))),
-    plan: (t) => plan(t).catch((e) => setError(errMsg(e))),
+    plan: (t, opts) => plan(t, opts).catch((e) => setError(errMsg(e))),
     planning,
     focus,
     setFocus,

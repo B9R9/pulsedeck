@@ -1,6 +1,6 @@
 import { api, type GhPrDetail, type GhPrRow } from "./api";
 import type { Project, Settings } from "./types";
-import { engineBin } from "./vault";
+import { askAi, engineBin } from "./vault";
 
 export interface PrAiAction {
   id: string;
@@ -146,7 +146,7 @@ export async function runPrAiAction(
   settings: Settings,
 ): Promise<string> {
   const prompt = buildPrAiPrompt(action, pr, detail);
-  const out = await api.aiAsk(repo, prompt, engineBin(settings), settings.engine);
+  const out = await askAi(repo, prompt, settings);
   setPrAiResult(repo, pr.number, action.id, out);
   return out;
 }

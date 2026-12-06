@@ -107,6 +107,53 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "forgejo_list_project_repos",
+    description: "Liste les dépôts Forgejo attribués à un projet PulseDeck et l'URL de l'instance.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string", description: "Slug, nom ou préfixe du projet (optionnel, défaut: projet actif)." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "forgejo_publish",
+    description:
+      "Publie des fichiers (création/mise à jour/suppression), commite, pousse et ouvre optionnellement une PR sur n'importe quel dépôt Forgejo attribué au projet, sans toucher au dossier local courant ni manipuler de token.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string", description: "Slug du projet (optionnel, défaut: projet actif)." },
+        targetRepo: { type: "string", description: "Dépôt cible au format owner/repo (ex: baptiste/PulsesDeck-Documentation)." },
+        branch: { type: "string", description: "Branche cible (optionnel, défaut: branche par défaut du dépôt)." },
+        commitMessage: { type: "string", description: "Message de commit." },
+        files: {
+          type: "array",
+          description: "Fichiers à créer ou mettre à jour dans le dépôt cible.",
+          items: {
+            type: "object",
+            properties: {
+              path: { type: "string", description: "Chemin relatif dans le dépôt (ex: docs/api.md)." },
+              content: { type: "string", description: "Contenu UTF-8 complet du fichier." },
+            },
+            required: ["path", "content"],
+            additionalProperties: false,
+          },
+        },
+        deletePaths: {
+          type: "array",
+          description: "Chemins relatifs à supprimer dans le dépôt cible (optionnel).",
+          items: { type: "string" },
+        },
+        prTitle: { type: "string", description: "Si fourni (et branch != default_branch), ouvre une Pull Request avec ce titre." },
+        prBody: { type: "string", description: "Description de la Pull Request (optionnel)." },
+      },
+      required: ["targetRepo", "commitMessage", "files"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 function readRuntimePort() {

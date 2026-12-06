@@ -2,11 +2,28 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type VaultStatus } from "../lib/api";
 import { checkAllClis, cliWarningFor, verifyProjectConfig, type CliStatus, type ConfigCheckItem } from "../lib/configCheck";
 import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
-import { suggestTicket, type CycleProposal, type PulseProposal, type TicketSuggestion } from "../lib/ai";
+import { calibrateFeatureFriction, suggestTicket, type CycleProposal, type PulseProposal, type TicketSuggestion } from "../lib/ai";
+import { computePulseAlerts, computeTicketEstimate } from "../lib/pulseEngine";
 import { useStore } from "../lib/store";
 import { analyzeTickets, exportTicketMapHtml } from "../lib/ticketMap";
 import { TicketsMapCanvas } from "./TicketsMapCanvas";
-import type { LinkType, PermissionMode, Project, PromptTemplates, PromptTrigger, RunMode, Status, Ticket, TicketType } from "../lib/types";
+import type {
+  AiEngine,
+  CycleGateStatus,
+  FrictionScore,
+  LinkType,
+  PermissionMode,
+  Project,
+  PromptContract,
+  PromptTemplates,
+  PromptTrigger,
+  PulseExecutionMode,
+  PulseWeight,
+  RunMode,
+  Status,
+  Ticket,
+  TicketType,
+} from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
 import { PROMPT_TRIGGERS } from "../lib/promptsConfig";
 import { WORKFLOW_LABELS, workflowAllowed } from "../lib/workflow";
@@ -434,7 +451,7 @@ export function ProjectModal({
 // ---------------------------------------------------------------------------
 
 export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () => void }) {
-  const { project, tickets, run, planning, settings, reloadTickets, setError, launch, openInTerminal, openInObsidian } = useStore();
+  const { project, tickets, skills, run, planning, settings, reloadTickets, setError, launch, openInTerminal, openInObsidian } = useStore();
   const gh = useGhOverview(project?.repo);
   const { branch, pr } = matchTicketGit(ticket.id, gh);
   const [t, setT] = useState<Ticket>({ ...ticket, links: { ...ticket.links } });
@@ -462,14 +479,57 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
   };
 
   const [busy, setBusy] = useState(false);
+  const [calibrating, setCalibrating] = useState(false);
+  const [calibReason, setCalibReason] = useState<string | null>(null);
   const [before, setBefore] = useState<{ title: string; body: string } | null>(null);
+
+  const estimate = useMemo(
+    () => computeTicketEstimate(t, tickets.map((x) => (x.id === t.id ? t : x)), skills),
+    [t, tickets, skills],
+  );
+  const ticketAlerts = useMemo(
+    () =>
+      computePulseAlerts(tickets.map((x) => (x.id === t.id ? t : x)), skills, project).filter(
+        (a) => a.ticketId === t.id || a.featureId === t.id || a.cycleId === t.id,
+      ),
+    [t, tickets, skills, project],
+  );
+
+  const calibrateWithAi = async () => {
+    if (!project || t.type !== "feature") return;
+    setCalibrating(true);
+    try {
+      const cycles = tickets.filter((x) => x.type === "cycle" && x.parent === t.id);
+      const cycleIds = new Set(cycles.map((c) => c.id));
+      const pulses = tickets.filter((x) => (x.type === "pulse" || x.type === "bug") && x.parent && cycleIds.has(x.parent));
+      const res = await calibrateFeatureFriction(project, t, cycles, pulses, settings);
+      set({ frictionScore: res.frictionScore, appetiteMaxCycles: res.appetiteMaxCycles });
+      setCalibReason(res.justification || `Friction F${res.frictionScore}, Appetite ${res.appetiteMaxCycles} cycles.`);
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setCalibrating(false);
+    }
+  };
   const improve = async () => {
     if (!project) return;
     setBusy(true);
     try {
-      const r = await suggestTicket(project, tickets, t.type, t.title, t.body, tickets.find((x) => x.id === t.parent), settings);
+      const r = await suggestTicket(project, tickets, t.type, t.title, t.body, tickets.find((x) => x.id === t.parent), settings, skills);
       setBefore({ title: t.title, body: t.body });
-      set({ title: r.title, body: r.description, ...(r.cause && t.type === "bug" ? { cause: r.cause } : {}) });
+      set({
+        title: r.title,
+        body: r.description,
+        ...(r.cause && t.type === "bug" ? { cause: r.cause } : {}),
+        ...(r.frictionScore !== undefined ? { frictionScore: r.frictionScore } : {}),
+        ...(r.appetiteMaxCycles !== undefined ? { appetiteMaxCycles: r.appetiteMaxCycles } : {}),
+        ...(r.retryBudget !== undefined ? { retryBudget: r.retryBudget } : {}),
+        ...(r.humanReviewMinutes !== undefined ? { humanReviewMinutes: r.humanReviewMinutes } : {}),
+        ...(r.weight ? { weight: r.weight } : {}),
+        ...(r.executionMode ? { executionMode: r.executionMode } : {}),
+        ...(r.skillIds?.length ? { skillIds: r.skillIds } : {}),
+        ...(r.promptContract ? { promptContract: r.promptContract } : {}),
+      });
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));
     } finally {
@@ -499,6 +559,61 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
             {busy ? "…" : "✨ Améliorer avec l'IA"}
           </button>
         </div>
+
+        {/* Estimation temporelle PULSE + Friction (Feature) + Alertes */}
+        <div style={{ border: "1px solid var(--line)", borderRadius: 6, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
+            <span>
+              ⏱ <b>Estimation :</b> 🤖 {estimate.agentMinutes}m Agent{" "}
+              <span className="muted">(init {estimate.agentInitialMinutes}m)</span> · 🧠 {estimate.humanMinutes}m Humain
+              {estimate.driftMinutes !== 0 && (
+                <span style={{ color: estimate.driftMinutes > 0 ? "#f59e0b" : undefined }}>
+                  {" "}· Dérive {estimate.driftMinutes > 0 ? `+${estimate.driftMinutes}m` : `${estimate.driftMinutes}m`}
+                </span>
+              )}
+            </span>
+            {t.type === "feature" && (
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <select
+                  aria-label="Indice de Friction"
+                  value={t.frictionScore ?? 2}
+                  onChange={(e) => set({ frictionScore: Number(e.target.value) as FrictionScore })}
+                >
+                  <option value={1}>F1 (×1.0)</option>
+                  <option value={2}>F2 (×1.2)</option>
+                  <option value={3}>F3 (×1.5)</option>
+                  <option value={4}>F4 (×1.9)</option>
+                  <option value={5}>F5 (×2.5)</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={calibrating}
+                  onClick={calibrateWithAi}
+                  title="Demander à l'agent Calibrator d'évaluer la Friction (1–5) et l'Appetite"
+                >
+                  {calibrating ? "Calibration…" : "✨ Friction IA"}
+                </button>
+              </div>
+            )}
+          </div>
+          {calibReason && <div className="muted">Calibrator : {calibReason}</div>}
+          {ticketAlerts.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              {ticketAlerts.map((a) => (
+                <div
+                  key={a.id}
+                  style={{
+                    color: a.severity === "alert" ? "#f59e0b" : "var(--accent, #818cf8)",
+                    fontSize: 11,
+                  }}
+                >
+                  {a.severity === "alert" ? "⚠" : "⚡"} <b>{a.title}</b> — {a.detail}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <details className="nt-opts">
           <summary>Options · {STATUS_LABELS[t.status]}</summary>
           <div className="row">
@@ -535,6 +650,176 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
               </select>
             </label>
           )}
+        </details>
+        <details className="nt-opts">
+          <summary>
+            PULSE Shaping
+            {t.type === "feature" && ` · Friction F${t.frictionScore ?? 2}`}
+            {t.type === "cycle" && ` · Gate ${t.gateStatus ?? "PENDING"}`}
+            {(t.type === "pulse" || t.type === "bug") && ` · ${t.weight ?? "STANDARD"} · ${t.executionMode ?? "AUTOPILOT"}`}
+          </summary>
+          {t.type === "feature" && (
+            <div className="row">
+              <label>
+                Indice de Friction (1–5)
+                <select
+                  value={t.frictionScore ?? 2}
+                  onChange={(e) => set({ frictionScore: Number(e.target.value) as FrictionScore })}
+                >
+                  <option value={1}>F1 — Déterministe (×1.0)</option>
+                  <option value={2}>F2 — Structurée (×1.2)</option>
+                  <option value={3}>F3 — Exploratoire (×1.5)</option>
+                  <option value={4}>F4 — Complexe (×1.9)</option>
+                  <option value={5}>F5 — R&D / Inconnue (×2.5)</option>
+                </select>
+              </label>
+              <label>
+                Appetite (max Cycles)
+                <input
+                  type="number"
+                  min={1}
+                  value={t.appetiteMaxCycles ?? ""}
+                  placeholder="ex: 3"
+                  onChange={(e) => set({ appetiteMaxCycles: e.target.value ? Math.max(1, Number(e.target.value)) : undefined })}
+                />
+              </label>
+            </div>
+          )}
+          {t.type === "cycle" && (
+            <div className="row">
+              <label>
+                Statut de Gate
+                <select
+                  value={t.gateStatus ?? "PENDING"}
+                  onChange={(e) => set({ gateStatus: e.target.value as CycleGateStatus })}
+                >
+                  {(["PENDING", "SHAPING", "IN_FLOW", "GATE_READY", "APPROVED", "PATCH_REQUIRED"] as CycleGateStatus[]).map((gs) => (
+                    <option key={gs} value={gs}>
+                      {gs}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Budget Retries
+                <input
+                  type="number"
+                  min={0}
+                  value={t.retryBudget ?? 5}
+                  onChange={(e) => set({ retryBudget: Math.max(0, Number(e.target.value) || 0) })}
+                />
+              </label>
+              <label>
+                Temps Gate (min)
+                <input
+                  type="number"
+                  min={0}
+                  value={t.humanReviewMinutes ?? 20}
+                  onChange={(e) => set({ humanReviewMinutes: Math.max(0, Number(e.target.value) || 0) })}
+                />
+              </label>
+            </div>
+          )}
+          {(t.type === "pulse" || t.type === "bug") && (() => {
+            const contract: PromptContract = t.promptContract ?? {
+              contextFiles: [],
+              objective: "",
+              constraints: [],
+              doneCriteria: "",
+            };
+            const updateContract = (patch: Partial<PromptContract>) => {
+              const next = { ...contract, ...patch };
+              const empty = !next.contextFiles.length && !next.constraints.length && !next.objective.trim() && !next.doneCriteria.trim();
+              set({ promptContract: empty ? undefined : next });
+            };
+            return (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
+                <div className="row">
+                  <label>
+                    Poids
+                    <select value={t.weight ?? "STANDARD"} onChange={(e) => set({ weight: e.target.value as PulseWeight })}>
+                      <option value="LIGHT">LIGHT (5 min)</option>
+                      <option value="STANDARD">STANDARD (15 min)</option>
+                      <option value="HEAVY">HEAVY (35 min)</option>
+                    </select>
+                  </label>
+                  <label>
+                    Mode
+                    <select value={t.executionMode ?? "AUTOPILOT"} onChange={(e) => set({ executionMode: e.target.value as PulseExecutionMode })}>
+                      <option value="AUTOPILOT">AUTOPILOT</option>
+                      <option value="COPILOT">COPILOT (+10 min humain)</option>
+                    </select>
+                  </label>
+                </div>
+                {skills.length > 0 && (
+                  <div>
+                    <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Skills attachés</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      {skills.map((sk) => {
+                        const checked = (t.skillIds ?? []).includes(sk.id) || (t.skillIds ?? []).includes(sk.slug);
+                        return (
+                          <label key={sk.id} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12 }}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                const cur = (t.skillIds ?? []).filter((x) => x !== sk.id && x !== sk.slug);
+                                const next = e.target.checked ? [...cur, sk.slug] : cur;
+                                set({ skillIds: next.length ? next : undefined });
+                              }}
+                            />
+                            {sk.slug} ({sk.maturity})
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                <label>
+                  Objectif du Contrat
+                  <input
+                    value={contract.objective}
+                    placeholder="Livrable précis attendu…"
+                    onChange={(e) => updateContract({ objective: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Fichiers de contexte autorisés (1 par ligne)
+                  <textarea
+                    rows={2}
+                    value={contract.contextFiles.join("\n")}
+                    placeholder={"src/lib/pulseEngine.ts\nsrc/lib/types.ts"}
+                    onChange={(e) =>
+                      updateContract({
+                        contextFiles: e.target.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Contraintes strictes (1 par ligne)
+                  <textarea
+                    rows={2}
+                    value={contract.constraints.join("\n")}
+                    placeholder="Pas de breaking change sur tickets.csv"
+                    onChange={(e) =>
+                      updateContract({
+                        constraints: e.target.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Critère de sortie déterministe (Done Criteria)
+                  <input
+                    value={contract.doneCriteria}
+                    placeholder="ex: npm run build && node --test scripts/pulseEngine.test.mjs"
+                    onChange={(e) => updateContract({ doneCriteria: e.target.value })}
+                  />
+                </label>
+              </div>
+            );
+          })()}
         </details>
       </div>
       {gh && (
@@ -626,9 +911,9 @@ export function TicketModal({ ticket, onClose }: { ticket: Ticket; onClose: () =
             onClose();
             launch(t, project.mode);
           }}
-          title={`Lancer le moteur IA (${settings.engine === "agy" ? "AGY" : "Claude"}) sur ce ticket`}
+          title={`Lancer le moteur IA (${settings.engine === "agy" ? "AGY" : settings.engine === "local" ? "Local" : "Claude"}) sur ce ticket`}
         >
-          ⚡ Lancer ({settings.engine === "agy" ? "AGY" : "Claude"})
+          ⚡ Lancer ({settings.engine === "agy" ? "AGY" : settings.engine === "local" ? "Local" : "Claude"})
         </button>
         <button onClick={() => openInTerminal(t)} title="Session interactive dans le Terminal, suivie en direct dans PulseDeck">
           ⌨ Terminal
@@ -733,12 +1018,40 @@ export function ProposalModal({
 
 // ---------------------------------------------------------------------------
 
-export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () => void; initialTab?: "vault" | "engine" | "prompts" }) {
+const LOCAL_PROVIDERS = [
+  { id: "ollama", label: "Ollama", url: "http://localhost:11434/v1/chat/completions", model: "qwen2.5-coder:7b" },
+  { id: "lmstudio", label: "LM Studio", url: "http://localhost:1234/v1/chat/completions", model: "local-model" },
+  { id: "llamacpp", label: "llama.cpp (llama-server)", url: "http://localhost:8080/v1/chat/completions", model: "local-model" },
+  { id: "vllm", label: "vLLM", url: "http://localhost:8000/v1/chat/completions", model: "Qwen/Qwen2.5-Coder-7B-Instruct" },
+  { id: "localai", label: "LocalAI", url: "http://localhost:8080/v1/chat/completions", model: "gpt-4" },
+  { id: "custom", label: "Autre (API compatible OpenAI)", url: "", model: "" },
+] as const;
+
+export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () => void; initialTab?: "vault" | "engine" | "local" | "forge" | "prompts" }) {
   const { settings, setSettings, vaultRoot, openInObsidian, setError, cliStatus } = useStore();
-  const [tab, setTab] = useState<"vault" | "engine" | "prompts">(initialTab);
+  const [tab, setTab] = useState<"vault" | "engine" | "local" | "forge" | "prompts">(initialTab);
   const [engine, setEngine] = useState(settings.engine);
   const [claudePath, setClaudePath] = useState(settings.claudePath);
   const [agyPath, setAgyPath] = useState(settings.agyPath);
+  const [localAiProvider, setLocalAiProvider] = useState(settings.localAiProvider ?? "ollama");
+  const [localAiUrl, setLocalAiUrl] = useState(settings.localAiUrl ?? "http://localhost:11434/v1/chat/completions");
+  const [localAiModel, setLocalAiModel] = useState(settings.localAiModel ?? "qwen2.5-coder:7b");
+  const [llamaAutoStart, setLlamaAutoStart] = useState(settings.llamaAutoStart ?? true);
+  const [llamaModelPath, setLlamaModelPath] = useState(settings.llamaModelPath ?? "~/.config/llama-server/start-router.sh");
+  const [llamaPort, setLlamaPort] = useState(settings.llamaPort ?? 8080);
+  const [llamaExtraArgs, setLlamaExtraArgs] = useState(settings.llamaExtraArgs ?? "");
+  const [llamaStatusMsg, setLlamaStatusMsg] = useState<string | null>(null);
+  const [llamaBusy, setLlamaBusy] = useState(false);
+  const [ggufList, setGgufList] = useState<string[]>([]);
+  const [localModels, setLocalModels] = useState<string[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [customModelMode, setCustomModelMode] = useState(false);
+  const [localTestMsg, setLocalTestMsg] = useState<string | null>(null);
+  const [testingLocal, setTestingLocal] = useState(false);
+  const [forgejoUrl, setForgejoUrl] = useState(settings.forgejoUrl ?? "http://localhost:3000");
+  const [forgejoToken, setForgejoToken] = useState(settings.forgejoToken ?? "");
+  const [forgeTestMsg, setForgeTestMsg] = useState<string | null>(null);
+  const [testingForge, setTestingForge] = useState(false);
   const [terminalApp, setTerminalApp] = useState(settings.terminalApp);
   const [terminalGroup, setTerminalGroup] = useState(settings.terminalGroup);
   const [terminalFocus, setTerminalFocus] = useState(settings.terminalFocus);
@@ -764,6 +1077,29 @@ export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () =
     if (tab === "engine") refreshCli();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
+
+  const fetchLocalModels = async (urlToUse = localAiUrl) => {
+    setLoadingModels(true);
+    try {
+      const list = await api.listLocalModels(urlToUse);
+      setLocalModels(list);
+      if (list.length > 0 && !list.includes(localAiModel)) {
+        setLocalAiModel(list[0]);
+      }
+    } catch {
+      setLocalModels([]);
+    } finally {
+      setLoadingModels(false);
+    }
+  };
+
+  useEffect(() => {
+    if (tab !== "local") return;
+    api.listLlamaGgufModels().then(setGgufList).catch(() => setGgufList([]));
+    const t = setTimeout(() => void fetchLocalModels(localAiUrl), 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, localAiUrl]);
   const ok = (v: boolean) => <span className={v ? "ok" : "ko"}>{v ? "✓" : "✗"}</span>;
   const pickVault = async () => {
     const dir = await api.pickFolder("Choisis le dossier du vault (cerveau)", vault || undefined).catch((e) => (setError(String(e)), null));
@@ -777,6 +1113,12 @@ export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () =
         </button>
         <button type="button" role="tab" aria-selected={tab === "engine"} className={tab === "engine" ? "on" : ""} onClick={() => setTab("engine")}>
           Moteur IA
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "local"} className={tab === "local" ? "on" : ""} onClick={() => setTab("local")}>
+          Modèle local
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "forge"} className={tab === "forge" ? "on" : ""} onClick={() => setTab("forge")}>
+          Forgejo
         </button>
         <button type="button" role="tab" aria-selected={tab === "prompts"} className={tab === "prompts" ? "on" : ""} onClick={() => setTab("prompts")}>
           Prompts
@@ -830,9 +1172,10 @@ export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () =
         <>
           <label>
             Moteur IA
-            <select value={engine} onChange={(e) => setEngine(e.target.value as "claude" | "agy")}>
+            <select value={engine} onChange={(e) => setEngine(e.target.value as AiEngine)}>
               <option value="claude">Claude Code (claude)</option>
               <option value="agy">Antigravity (agy)</option>
+              <option value="local">Local (Ollama / llama-server)</option>
             </select>
           </label>
           {engine === "agy" ? (
@@ -846,6 +1189,14 @@ export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () =
                 <code>which agy</code>).
               </p>
             </>
+          ) : engine === "local" ? (
+            <p className="muted">
+              Utilise le modèle local configuré dans l'onglet{" "}
+              <button type="button" className="ghost" onClick={() => setTab("local")} style={{ padding: 0, textDecoration: "underline" }}>
+                Local
+              </button>{" "}
+              ({localAiModel || "qwen2.5-coder:7b"}) pour les actions IA directes.
+            </p>
           ) : (
             <>
               <label>
@@ -902,6 +1253,264 @@ export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () =
         </>
       )}
 
+      {tab === "local" && (
+        <>
+          <label>
+            Provider local
+            <select
+              value={localAiProvider}
+              onChange={(e) => {
+                const pid = e.target.value;
+                setLocalAiProvider(pid);
+                setCustomModelMode(false);
+                const preset = LOCAL_PROVIDERS.find((p) => p.id === pid);
+                if (preset && preset.url) {
+                  setLocalAiUrl(preset.url);
+                  if (preset.model) setLocalAiModel(preset.model);
+                }
+              }}
+            >
+              {LOCAL_PROVIDERS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            URL API du modèle local (OpenAI-compatible)
+            <input value={localAiUrl} onChange={(e) => setLocalAiUrl(e.target.value)} placeholder="http://localhost:11434/v1/chat/completions" />
+          </label>
+          <label>
+            Nom du modèle local
+            <div className="row" style={{ alignItems: "center", gap: 6 }}>
+              {!customModelMode ? (
+                <select
+                  style={{ flex: 1 }}
+                  value={localAiModel}
+                  onChange={(e) => {
+                    if (e.target.value === "__custom__") {
+                      setCustomModelMode(true);
+                    } else {
+                      setLocalAiModel(e.target.value);
+                    }
+                  }}
+                >
+                  {localModels.length === 0 && (
+                    <option value={localAiModel}>{localAiModel} (serveur non détecté)</option>
+                  )}
+                  {localModels.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                  {localModels.length > 0 && !localModels.includes(localAiModel) && localAiModel && (
+                    <option value={localAiModel}>{localAiModel}</option>
+                  )}
+                  <option value="__custom__">✎ Saisir un nom manuellement…</option>
+                </select>
+              ) : (
+                <input
+                  style={{ flex: 1 }}
+                  value={localAiModel}
+                  onChange={(e) => setLocalAiModel(e.target.value)}
+                  placeholder="qwen2.5-coder:7b"
+                />
+              )}
+              <button
+                type="button"
+                disabled={loadingModels}
+                onClick={() => {
+                  setCustomModelMode(false);
+                  void fetchLocalModels(localAiUrl);
+                }}
+                title="Rafraîchir la liste des modèles disponibles"
+              >
+                {loadingModels ? "…" : "↻"}
+              </button>
+            </div>
+          </label>
+          <div className="diag">
+            <button
+              type="button"
+              disabled={testingLocal}
+              onClick={async () => {
+                setTestingLocal(true);
+                setLocalTestMsg(null);
+                try {
+                  const res = await api.localAiAsk(
+                    localAiUrl.trim() || "http://localhost:11434/v1/chat/completions",
+                    localAiModel.trim() || "qwen2.5-coder:7b",
+                    "Réponds uniquement par: OK",
+                  );
+                  setLocalTestMsg(`✓ Modèle local prêt (${res.slice(0, 40)})`);
+                } catch (e) {
+                  setLocalTestMsg(`✗ ${e instanceof Error ? e.message : String(e)}`);
+                } finally {
+                  setTestingLocal(false);
+                }
+              }}
+            >
+              {testingLocal ? "Test en cours…" : "🔍 Tester le modèle local"}
+            </button>
+            {localTestMsg && (
+              <div className={localTestMsg.startsWith("✓") ? "ok" : "warn"}>{localTestMsg}</div>
+            )}
+          </div>
+          <div className="diag">
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <input type="checkbox" checked={llamaAutoStart} onChange={(e) => setLlamaAutoStart(e.target.checked)} />
+                Démarrer <code>llama-server</code> automatiquement au lancement de PulseDeck
+              </label>
+              <label>
+                Modèle <code>llama-server</code> (chemin <code>.gguf</code> ou dépôt HuggingFace <code>owner/repo</code>)
+                <div className="row" style={{ gap: 6 }}>
+                  <input
+                    style={{ flex: 1 }}
+                    value={llamaModelPath}
+                    onChange={(e) => setLlamaModelPath(e.target.value)}
+                    placeholder="ex: ~/models/qwen2.5-coder-7b.gguf ou Qwen/Qwen2.5-Coder-7B-Instruct-GGUF"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const picked = await api.pickFile("Choisir un fichier .gguf").catch(() => null);
+                      if (picked) setLlamaModelPath(picked);
+                    }}
+                  >
+                    📁 Parcourir
+                  </button>
+                </div>
+                {ggufList.length > 0 && (
+                  <select
+                    value={ggufList.includes(llamaModelPath) ? llamaModelPath : ""}
+                    onChange={(e) => e.target.value && setLlamaModelPath(e.target.value)}
+                    style={{ marginTop: 4 }}
+                  >
+                    <option value="">Modèles .gguf détectés ({ggufList.length})…</option>
+                    {ggufList.map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </label>
+              <div className="row" style={{ gap: 8 }}>
+                <label style={{ width: 110 }}>
+                  Port
+                  <input
+                    type="number"
+                    min={1024}
+                    max={65535}
+                    value={llamaPort}
+                    onChange={(e) => setLlamaPort(Number(e.target.value) || 8080)}
+                  />
+                </label>
+                <label style={{ flex: 1 }}>
+                  Options CLI supplémentaires
+                  <input
+                    value={llamaExtraArgs}
+                    onChange={(e) => setLlamaExtraArgs(e.target.value)}
+                    placeholder="ex: -ngl 99 -c 8192"
+                  />
+                </label>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <button
+                  type="button"
+                  disabled={llamaBusy}
+                  onClick={async () => {
+                    setLlamaBusy(true);
+                    try {
+                      const msg = await api.startLlamaServer(llamaModelPath, llamaPort, llamaExtraArgs);
+                      setLlamaStatusMsg(`✓ ${msg}`);
+                    } catch (e) {
+                      setLlamaStatusMsg(`✗ ${e instanceof Error ? e.message : String(e)}`);
+                    } finally {
+                      setLlamaBusy(false);
+                    }
+                  }}
+                >
+                  ▶ Démarrer llama-server
+                </button>
+                <button
+                  type="button"
+                  disabled={llamaBusy}
+                  onClick={async () => {
+                    setLlamaBusy(true);
+                    try {
+                      const msg = await api.stopLlamaServer();
+                      setLlamaStatusMsg(msg);
+                    } catch (e) {
+                      setLlamaStatusMsg(`✗ ${e instanceof Error ? e.message : String(e)}`);
+                    } finally {
+                      setLlamaBusy(false);
+                    }
+                  }}
+                >
+                  ■ Arrêter
+                </button>
+                <button
+                  type="button"
+                  disabled={llamaBusy}
+                  onClick={async () => {
+                    const st = await api.llamaServerStatus(llamaPort);
+                    setLlamaStatusMsg(st.running ? `✓ Actif sur le port ${st.port}${st.managedPid ? ` (PID ${st.managedPid})` : ""}` : `✗ Inactif sur le port ${st.port}`);
+                  }}
+                >
+                  Statut
+                </button>
+              </div>
+              {llamaStatusMsg && <div className={llamaStatusMsg.startsWith("✓") ? "ok" : "muted"}>{llamaStatusMsg}</div>}
+            </div>
+          </div>
+          <p className="muted">
+            Utilisé pour les audits de PRs, branches, commits, CI/CD, Doc Sync et Cerveau Obsidian sans consommer de quota Claude.
+          </p>
+        </>
+      )}
+
+      {tab === "forge" && (
+        <>
+          <label>
+            URL Forgejo (Docker local ou serveur)
+            <input value={forgejoUrl} onChange={(e) => setForgejoUrl(e.target.value)} placeholder="http://localhost:3000" />
+          </label>
+          <label>
+            Token API Forgejo
+            <input type="password" value={forgejoToken} onChange={(e) => setForgejoToken(e.target.value)} placeholder="Généré dans Forgejo → Paramètres → Applications" />
+          </label>
+          <div className="diag">
+            <button
+              type="button"
+              disabled={testingForge}
+              onClick={async () => {
+                setTestingForge(true);
+                setForgeTestMsg(null);
+                try {
+                  const list = await api.forgejoListRepos(forgejoUrl.trim() || "http://localhost:3000", forgejoToken.trim());
+                  setForgeTestMsg(`✓ Connecté à ${forgejoUrl.trim() || "http://localhost:3000"} (${list.length} dépôt${list.length > 1 ? "s" : ""})`);
+                } catch (e) {
+                  setForgeTestMsg(`✗ ${e instanceof Error ? e.message : String(e)}`);
+                } finally {
+                  setTestingForge(false);
+                }
+              }}
+            >
+              {testingForge ? "Test en cours…" : "🔍 Tester la connexion Forgejo"}
+            </button>
+            {forgeTestMsg && (
+              <div className={forgeTestMsg.startsWith("✓") ? "ok" : "warn"}>{forgeTestMsg}</div>
+            )}
+          </div>
+          <p className="muted">
+            Permissions requises pour le jeton : <code>repository</code> (lecture/écriture), <code>issue</code> (lecture/écriture) et <code>user</code> (lecture).
+          </p>
+        </>
+      )}
+
       {tab === "prompts" && (
         <>
           <p className="muted" style={{ marginTop: 0 }}>
@@ -925,6 +1534,15 @@ export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () =
               terminalFocus,
               terminalAutoClose,
               prompts,
+              localAiProvider,
+              localAiUrl: localAiUrl.trim() || "http://localhost:11434/v1/chat/completions",
+              localAiModel: localAiModel.trim() || "qwen2.5-coder:7b",
+              llamaAutoStart,
+              llamaModelPath: llamaModelPath.trim() || undefined,
+              llamaPort,
+              llamaExtraArgs: llamaExtraArgs.trim() || undefined,
+              forgejoUrl: forgejoUrl.trim() || "http://localhost:3000",
+              forgejoToken: forgejoToken.trim(),
             };
             await saveSettings(s);
             setSettings(s);
@@ -952,7 +1570,7 @@ export function NewTicketModal({
   onClose: () => void;
   onCreated: (t: Ticket) => void;
 }) {
-  const { project, tickets, settings, reloadTickets, setError, openInTerminal } = useStore();
+  const { project, tickets, skills, settings, reloadTickets, setError, openInTerminal } = useStore();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [parent, setParent] = useState<string>(parentId ?? "");
@@ -969,7 +1587,7 @@ export function NewTicketModal({
   const suggest = async () => {
     setBusy(true);
     try {
-      const r = await suggestTicket(project, tickets, type, title, body, tickets.find((t) => t.id === parent), settings);
+      const r = await suggestTicket(project, tickets, type, title, body, tickets.find((t) => t.id === parent), settings, skills);
       setBefore({ title, body });
       setTitle(r.title);
       setBody(r.description);
@@ -990,6 +1608,14 @@ export function NewTicketModal({
       const all = [...tickets];
       const t = newTicket(project, all, type, { title: name, body, parent: parent || null });
       if (type === "bug") t.cause = cause;
+      if (sugg?.frictionScore !== undefined) t.frictionScore = sugg.frictionScore;
+      if (sugg?.appetiteMaxCycles !== undefined) t.appetiteMaxCycles = sugg.appetiteMaxCycles;
+      if (sugg?.retryBudget !== undefined) t.retryBudget = sugg.retryBudget;
+      if (sugg?.humanReviewMinutes !== undefined) t.humanReviewMinutes = sugg.humanReviewMinutes;
+      if (sugg?.weight) t.weight = sugg.weight;
+      if (sugg?.executionMode) t.executionMode = sugg.executionMode;
+      if (sugg?.skillIds?.length) t.skillIds = sugg.skillIds;
+      if (sugg?.promptContract) t.promptContract = sugg.promptContract;
       for (const l of sugg?.links ?? []) {
         if ((LINK_TYPES as readonly string[]).includes(l.type)) {
           const lt = l.type as LinkType;
@@ -1001,10 +1627,16 @@ export function NewTicketModal({
       if (type === "feature" && withPlan) {
         for (const c of sugg?.cycles ?? []) {
           const ct = newTicket(project, all, "cycle", { title: c.title, body: c.description, parent: t.id });
+          if (c.retryBudget !== undefined) ct.retryBudget = c.retryBudget;
+          if (c.humanReviewMinutes !== undefined) ct.humanReviewMinutes = c.humanReviewMinutes;
           await saveTicket(ct);
           all.push(ct);
           for (const p of c.pulses) {
             const pt = newTicket(project, all, "pulse", { title: p.title, body: p.description, parent: ct.id });
+            if (p.weight) pt.weight = p.weight;
+            if (p.executionMode) pt.executionMode = p.executionMode;
+            if (p.skillIds?.length) pt.skillIds = p.skillIds;
+            if (p.promptContract) pt.promptContract = p.promptContract;
             await saveTicket(pt);
             all.push(pt);
           }

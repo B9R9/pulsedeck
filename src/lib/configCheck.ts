@@ -36,7 +36,7 @@ export async function checkAllClis(claudePath: string, agyPath: string): Promise
  * Retourne null tant que le contrôle initial n'a pas fini ou si le moteur actif est opérationnel.
  */
 export function cliWarningFor(status: CliStatus, settings: Pick<Settings, "engine">): CliWarning | null {
-  if (!status.checked) return null;
+  if (!status.checked || settings.engine === "local") return null;
   const claudeOk = !!status.claude?.found;
   const agyOk = !!status.agy?.found;
   const activeOk = settings.engine === "agy" ? agyOk : claudeOk;
@@ -285,11 +285,12 @@ export async function verifyProjectConfig(project: Project, settings: Settings):
   }
 
   // 4. Vault Obsidian + 5. Moteur IA (en parallèle)
+  const isLocal = settings.engine === "local";
   const bin = settings.engine === "agy" ? settings.agyPath : settings.claudePath;
   const defBin = settings.engine === "agy" ? "agy" : "claude";
   const [vault, cli] = await Promise.all([
     api.vaultStatus().catch(() => null),
-    api.checkCli(bin, defBin).catch(() => null),
+    isLocal ? Promise.resolve(null) : api.checkCli(bin, defBin).catch(() => null),
   ]);
 
   if (!vault) {
@@ -305,7 +306,16 @@ export async function verifyProjectConfig(project: Project, settings: Settings):
     });
   }
 
-  if (!cli) {
+  if (isLocal) {
+    const localUrl = settings.localAiUrl?.trim() || "http://127.0.0.1:11434";
+    const localModel = settings.localAiModel?.trim() || "qwen2.5-coder:7b";
+    items.push({
+      key: "cli",
+      label: "Moteur IA (local)",
+      status: "ok",
+      detail: `${localModel} @ ${localUrl}`,
+    });
+  } else if (!cli) {
     items.push({ key: "cli", label: `Moteur IA (${defBin})`, status: "ko", detail: "Impossible de vérifier la commande" });
   } else if (!cli.found) {
     items.push({

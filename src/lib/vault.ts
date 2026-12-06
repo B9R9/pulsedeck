@@ -1,6 +1,20 @@
 import YAML from "yaml";
 import { api, type DetectedProject } from "./api";
-import type { LinkType, Project, Settings, Status, Ticket, TicketType } from "./types";
+import type {
+  CycleGateStatus,
+  FrictionScore,
+  LinkType,
+  Project,
+  ProjectSkill,
+  PromptContract,
+  PulseExecutionMode,
+  PulseRitual,
+  PulseWeight,
+  Settings,
+  Status,
+  Ticket,
+  TicketType,
+} from "./types";
 import { LINK_TYPES, isLeaf } from "./types";
 import { STD_COLS, normType, normStatus, normalizeHeader, normalizeRow, parseCsv, toCsv } from "./csv";
 import { cleanPromptTemplates } from "./promptsConfig";
@@ -64,6 +78,25 @@ const DEFAULT_SETTINGS: Settings = {
 
 export const engineBin = (s: Settings): string => (s.engine === "agy" ? s.agyPath || "agy" : s.claudePath || "claude");
 
+export const engineLabel = (engine: Settings["engine"], short = false): string => {
+  if (engine === "agy") return short ? "AGY" : "Antigravity";
+  if (engine === "local") return short ? "LOCAL" : "Local";
+  return short ? "CLAUDE" : "Claude";
+};
+
+export const askAi = (cwd: string, prompt: string, s: Settings): Promise<string> => {
+  if (s.engine === "local") {
+    return api.localAiAsk(
+      s.localAiUrl?.trim() || "http://localhost:11434/v1/chat/completions",
+      s.localAiModel?.trim() || "qwen2.5-coder:7b",
+      prompt,
+      cwd,
+      true,
+    );
+  }
+  return api.aiAsk(cwd, prompt, engineBin(s), s.engine);
+};
+
 export async function loadSettings(): Promise<Settings> {
   const raw = await api.readText(SETTINGS_PATH);
   if (!raw) return { ...DEFAULT_SETTINGS };
@@ -122,6 +155,11 @@ export async function loadProjects(): Promise<Project[]> {
       ticketsCsv: String(data.tickets_csv ?? ""),
       ticketCodes: ticketCodes && Object.keys(ticketCodes).length ? ticketCodes : undefined,
       prompts: cleanPromptTemplates(data.prompts),
+      forgejoUrl: data.forgejo_url ? String(data.forgejo_url) : undefined,
+      forgejoRepos: Array.isArray(data.forgejo_repos) ? data.forgejo_repos.map(String).filter(Boolean) : undefined,
+      forgejoAutoSync: data.forgejo_auto_sync === true,
+      maxParallelAutopilotCycles: optInt(data.max_parallel_autopilot_cycles),
+      maxParallelCopilotCycles: optInt(data.max_parallel_copilot_cycles),
       body,
     });
   }
@@ -151,6 +189,11 @@ export async function saveProject(p: Project): Promise<void> {
       tickets_csv: p.ticketsCsv,
       ticket_codes: Object.keys(cleanCodes).length ? cleanCodes : undefined,
       prompts: cleanPrompts,
+      forgejo_url: p.forgejoUrl || undefined,
+      forgejo_repos: p.forgejoRepos?.length ? p.forgejoRepos : undefined,
+      forgejo_auto_sync: p.forgejoAutoSync || undefined,
+      max_parallel_autopilot_cycles: p.maxParallelAutopilotCycles,
+      max_parallel_copilot_cycles: p.maxParallelCopilotCycles,
     },
     p.body,
   );
@@ -197,6 +240,75 @@ export function draftFromDetection(d: DetectedProject): { project: Project; summ
 const FOLDER: Record<TicketType, string> = { feature: "features", cycle: "cycles", pulse: "pulses", bug: "bugs" };
 const TYPES = Object.keys(FOLDER) as TicketType[];
 
+const optInt = (v: unknown): number | undefined => {
+  if (v === undefined || v === null || v === "") return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.floor(n) : undefined;
+};
+
+const optFriction = (v: unknown): FrictionScore | undefined => {
+  const n = optInt(v);
+  return n !== undefined && n >= 1 && n <= 5 ? (n as FrictionScore) : undefined;
+};
+
+const optWeight = (v: unknown): PulseWeight | undefined => {
+  const s = String(v ?? "").trim().toUpperCase();
+  return s === "LIGHT" || s === "STANDARD" || s === "HEAVY" ? s : undefined;
+};
+
+const optMode = (v: unknown): PulseExecutionMode | undefined => {
+  const s = String(v ?? "").trim().toUpperCase();
+  return s === "AUTOPILOT" || s === "COPILOT" ? s : undefined;
+};
+
+const GATE_STATUSES = new Set<CycleGateStatus>(["PENDING", "SHAPING", "IN_FLOW", "GATE_READY", "APPROVED", "PATCH_REQUIRED"]);
+const optGateStatus = (v: unknown): CycleGateStatus | undefined => {
+  const s = String(v ?? "").trim().toUpperCase() as CycleGateStatus;
+  return GATE_STATUSES.has(s) ? s : undefined;
+};
+
+const optBool = (v: unknown): boolean | undefined => {
+  if (v === true || v === "true" || v === "1") return true;
+  if (v === false || v === "false" || v === "0") return false;
+  return undefined;
+};
+
+const optSkills = (v: unknown): string[] | undefined => {
+  if (Array.isArray(v)) {
+    const arr = v.map(String).map((s) => s.trim()).filter(Boolean);
+    return arr.length ? arr : undefined;
+  }
+  if (typeof v === "string" && v.trim()) {
+    const arr = v.split(/[;,]/).map((s) => s.trim()).filter(Boolean);
+    return arr.length ? arr : undefined;
+  }
+  return undefined;
+};
+
+const optContract = (v: unknown): PromptContract | undefined => {
+  let raw = v;
+  if (typeof raw === "string") {
+    if (!raw.trim()) return undefined;
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!raw || typeof raw !== "object") return undefined;
+  const o = raw as Record<string, unknown>;
+  const contextFiles = Array.isArray(o.contextFiles)
+    ? o.contextFiles.map(String)
+    : Array.isArray(o.context_files)
+      ? o.context_files.map(String)
+      : [];
+  const constraints = Array.isArray(o.constraints) ? o.constraints.map(String) : [];
+  const objective = String(o.objective ?? "");
+  const doneCriteria = String(o.doneCriteria ?? o.done_criteria ?? "");
+  if (!contextFiles.length && !constraints.length && !objective && !doneCriteria) return undefined;
+  return { contextFiles, objective, constraints, doneCriteria };
+};
+
 function toTicket(project: string, path: string, content: string): Ticket | null {
   const { data, body } = parseMd(content);
   const type = data.type as TicketType;
@@ -218,6 +330,19 @@ function toTicket(project: string, path: string, content: string): Ticket | null
     cause: type === "bug" ? (data.cause === "unknown" ? "unknown" : "known") : undefined,
     workflow: data.workflow ? String(data.workflow) : undefined,
     created: String(data.created ?? ""),
+    frictionScore: optFriction(data.friction_score),
+    appetiteMaxCycles: optInt(data.appetite_max_cycles),
+    initialHorizonMinutes: optInt(data.initial_horizon_minutes),
+    humanReviewMinutes: optInt(data.human_review_minutes),
+    retryBudget: optInt(data.retry_budget),
+    circuitBreakerTripped: optBool(data.circuit_breaker_tripped),
+    gateStatus: optGateStatus(data.gate_status),
+    weight: optWeight(data.weight),
+    executionMode: optMode(data.execution_mode),
+    skillIds: optSkills(data.skill_ids),
+    retryCount: optInt(data.retry_count),
+    actualDurationSeconds: optInt(data.actual_duration_seconds),
+    promptContract: optContract(data.prompt_contract),
     body,
     path,
   };
@@ -273,6 +398,19 @@ async function saveTicketMd(t: Ticket): Promise<void> {
     created: t.created,
     cause: t.type === "bug" ? (t.cause ?? "known") : undefined,
     workflow: t.workflow || undefined,
+    friction_score: t.frictionScore,
+    appetite_max_cycles: t.appetiteMaxCycles,
+    initial_horizon_minutes: t.initialHorizonMinutes,
+    human_review_minutes: t.humanReviewMinutes,
+    retry_budget: t.retryBudget,
+    circuit_breaker_tripped: t.circuitBreakerTripped,
+    gate_status: t.gateStatus,
+    weight: t.weight,
+    execution_mode: t.executionMode,
+    skill_ids: t.skillIds?.length ? t.skillIds : undefined,
+    retry_count: t.retryCount,
+    actual_duration_seconds: t.actualDurationSeconds,
+    prompt_contract: t.promptContract,
     // Pour Obsidian : titre lisible dans la recherche et les [[liens]], filtre par étiquette.
     aliases: [t.title],
     tags: [`pulsedeck/${t.type}`],
@@ -476,6 +614,19 @@ function rowToTicket(p: Project, row: Record<string, string>, id: string): Ticke
     cause: type === "bug" ? (row.cause === "unknown" ? "unknown" : "known") : undefined,
     workflow: row.workflow?.trim() || undefined,
     created: row.created ?? "",
+    frictionScore: optFriction(row.pulse_friction),
+    appetiteMaxCycles: optInt(row.pulse_appetite),
+    initialHorizonMinutes: optInt(row.pulse_horizon),
+    humanReviewMinutes: optInt(row.pulse_review_min),
+    retryBudget: optInt(row.pulse_retry_budget),
+    circuitBreakerTripped: optBool(row.pulse_cb_tripped),
+    gateStatus: optGateStatus(row.pulse_gate_status),
+    weight: optWeight(row.pulse_weight),
+    executionMode: optMode(row.pulse_mode),
+    skillIds: optSkills(row.pulse_skills),
+    retryCount: optInt(row.pulse_retries),
+    actualDurationSeconds: optInt(row.pulse_duration_s),
+    promptContract: optContract(row.pulse_contract),
     body: row.description ?? "",
     path: `projects/${p.slug}/${FOLDER[type]}/${id}.md`,
   };
@@ -496,6 +647,19 @@ function ticketToRow(t: Ticket, base: Record<string, string> = {}): Record<strin
     workflow: t.workflow ?? "",
     created: t.created,
     updated: base.updated ?? "",
+    pulse_friction: t.frictionScore !== undefined ? String(t.frictionScore) : "",
+    pulse_appetite: t.appetiteMaxCycles !== undefined ? String(t.appetiteMaxCycles) : "",
+    pulse_horizon: t.initialHorizonMinutes !== undefined ? String(t.initialHorizonMinutes) : "",
+    pulse_review_min: t.humanReviewMinutes !== undefined ? String(t.humanReviewMinutes) : "",
+    pulse_retry_budget: t.retryBudget !== undefined ? String(t.retryBudget) : "",
+    pulse_cb_tripped: t.circuitBreakerTripped !== undefined ? String(t.circuitBreakerTripped) : "",
+    pulse_gate_status: t.gateStatus ?? "",
+    pulse_weight: t.weight ?? "",
+    pulse_mode: t.executionMode ?? "",
+    pulse_skills: t.skillIds?.length ? t.skillIds.join(";") : "",
+    pulse_retries: t.retryCount !== undefined ? String(t.retryCount) : "",
+    pulse_duration_s: t.actualDurationSeconds !== undefined ? String(t.actualDurationSeconds) : "",
+    pulse_contract: t.promptContract ? JSON.stringify(t.promptContract) : "",
   };
 }
 
@@ -630,3 +794,33 @@ export function watchTickets(slug: string, onChange: () => void): () => void {
     clearInterval(id);
   };
 }
+
+// ---------- PULSE Skills & Rituels ----------
+
+async function readProjectJson<T>(slug: string, filename: string, fallback: T): Promise<T> {
+  const p = projectIndex.get(slug);
+  const raw = p?.repo.trim()
+    ? await api.readAbs(`${p.repo.replace(/\/+$/, "")}/.pulsesdeck/${filename}`)
+    : await api.readText(`projects/${slug}/${filename}`);
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+async function writeProjectJson<T>(slug: string, filename: string, data: T): Promise<void> {
+  const p = projectIndex.get(slug);
+  const json = JSON.stringify(data, null, 2) + "\n";
+  if (p?.repo.trim()) {
+    await api.writeAbs(`${p.repo.replace(/\/+$/, "")}/.pulsesdeck/${filename}`, json);
+  } else {
+    await api.writeText(`projects/${slug}/${filename}`, json);
+  }
+}
+
+export const loadProjectSkills = (slug: string) => readProjectJson<ProjectSkill[]>(slug, "skills.json", []);
+export const saveProjectSkills = (slug: string, skills: ProjectSkill[]) => writeProjectJson(slug, "skills.json", skills);
+export const loadPulseRituals = (slug: string) => readProjectJson<PulseRitual[]>(slug, "rituals.json", []);
+export const savePulseRituals = (slug: string, rituals: PulseRitual[]) => writeProjectJson(slug, "rituals.json", rituals);

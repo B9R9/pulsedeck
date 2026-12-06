@@ -5,6 +5,7 @@ import { useStore } from "../lib/store";
 import type { LinkType, Ticket, TicketType } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS, isLeaf } from "../lib/types";
 import { childrenOf, pulsesUnder, saveTicket, sameKind } from "../lib/vault";
+import { AutoModeToggle } from "./AutoModeToggle";
 
 /** Types qu'on peut ajouter sous chaque type. La hiérarchie est facultative : tout peut aussi être posé à la racine. */
 const CHILD_TYPES: Record<TicketType, TicketType[]> = { feature: ["cycle"], cycle: ["pulse", "bug"], pulse: [], bug: [] };
@@ -186,7 +187,7 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
             )}
             <button title="Modifier la fiche" onClick={() => onEdit(t)}>✎</button>
             <button
-              title={`Lancer le moteur IA (${s.settings.engine === "agy" ? "AGY" : "Claude"})`}
+              title={`Lancer le moteur IA (${s.settings.engine === "agy" ? "AGY" : s.settings.engine === "local" ? "Local" : "Claude"})`}
               className="go"
               disabled={busy}
               onClick={() => {
@@ -232,7 +233,10 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
   const sections = ROOT_ORDER.map((type) => ({ type, items: roots.filter((r) => r.type === type).sort((a, b) => a.order - b.order) }));
   return (
     <div className="tree">
-      <div className="hud-title">À FAIRE</div>
+      <div className="tree-head">
+        <div className="hud-title">À FAIRE</div>
+        <AutoModeToggle compact />
+      </div>
       <div className="tree-new">
         {ROOT_ORDER.map((type) => (
           <button key={type} className="tree-add" title={`Nouveau : ${TYPE_LABELS[type]} (seul, sans parent)`} onClick={() => startAdd(null, type)}>

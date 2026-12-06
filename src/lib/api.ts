@@ -175,6 +175,9 @@ export const api = {
     permissionMode: string;
     claudePath: string;
     engine: string;
+    env?: Record<string, string>;
+    localAiUrl?: string;
+    localAiModel?: string;
   }) => invoke<void>("start_session", a),
   stopSession: (sessionId: string) => invoke<void>("stop_session", { sessionId }),
   listSessions: () => invoke<SessionRecord[]>("list_sessions"),
@@ -194,6 +197,7 @@ export const api = {
     terminalFocus: boolean;
     /** "shell" = terminal nu, "claude" = moteur sans prompt, absent = moteur + prompt du ticket. */
     launch?: "shell" | "claude";
+    env?: Record<string, string>;
   }) => invoke<void>("open_in_terminal", a),
   focusTerminal: (sessionId: string) => invoke<void>("focus_terminal", { sessionId }),
   closeTerminal: (sessionId: string) => invoke<void>("close_terminal", { sessionId }),
@@ -226,4 +230,163 @@ export const api = {
   closePanelWindow: (label: string) => invoke<void>("close_panel_window", { label }),
   recallAllWindows: () => invoke<void>("recall_all_windows"),
   runCodeGraph: (cwd: string, full = false) => invoke<string>("run_code_graph", { cwd, full }),
+  localAiAsk: (url: string, model: string, prompt: string, cwd?: string, readOnly = true) =>
+    invoke<string>("local_ai_ask", { url, model, prompt, cwd: cwd ?? null, readOnly }),
+  listLocalModels: (url: string) => invoke<string[]>("list_local_models", { url }),
+  forgejoOverview: (repo: string, url: string, token: string, targetRepo?: string) =>
+    invoke<ForgejoOverview>("forgejo_overview", { repo, url, token, targetRepo: targetRepo ?? null }),
+  forgejoPrDetail: (repo: string, url: string, token: string, number: number, targetRepo?: string) =>
+    invoke<ForgejoPrDetail>("forgejo_pr_detail", { repo, url, token, number, targetRepo: targetRepo ?? null }),
+  forgejoPrAction: (repo: string, url: string, token: string, number: number, action: "merge" | "squash" | "rebase" | "close", deleteBranch = false, targetRepo?: string) =>
+    invoke<void>("forgejo_pr_action", { repo, url, token, number, action, deleteBranch, targetRepo: targetRepo ?? null }),
+  forgejoPrComment: (repo: string, url: string, token: string, number: number, body: string, targetRepo?: string) =>
+    invoke<void>("forgejo_pr_comment", { repo, url, token, number, body, targetRepo: targetRepo ?? null }),
+  forgejoDeleteBranch: (repo: string, url: string, token: string, name: string, targetRepo?: string) =>
+    invoke<void>("forgejo_delete_branch", { repo, url, token, name, targetRepo: targetRepo ?? null }),
+  forgejoListRepos: (url: string, token: string) =>
+    invoke<ForgejoRepoRow[]>("forgejo_list_repos", { url, token }),
+  forgejoLinkRepo: (repoDir: string, cloneUrl: string, push: boolean) =>
+    invoke<string>("forgejo_link_repo", { repoDir, cloneUrl, push }),
+  forgejoCreateRepo: (a: {
+    url: string;
+    token: string;
+    name: string;
+    description: string;
+    private: boolean;
+    localRepoDir?: string;
+    linkAndPush?: boolean;
+  }) =>
+    invoke<ForgejoRepoRow>("forgejo_create_repo", {
+      url: a.url,
+      token: a.token,
+      name: a.name,
+      description: a.description,
+      private: a.private,
+      localRepoDir: a.localRepoDir ?? null,
+      linkAndPush: a.linkAndPush ?? false,
+    }),
+  forgejoDeleteRepo: (url: string, token: string, owner: string, name: string) =>
+    invoke<void>("forgejo_delete_repo", { url, token, owner, name }),
+  forgejoPublish: (a: {
+    url: string;
+    token: string;
+    targetRepo: string;
+    branch?: string;
+    commitMessage: string;
+    files: { path: string; content: string }[];
+    deletePaths?: string[];
+    prTitle?: string;
+    prBody?: string;
+  }) =>
+    invoke<ForgejoPublishResult>("forgejo_publish", {
+      url: a.url,
+      token: a.token,
+      targetRepo: a.targetRepo,
+      branch: a.branch ?? null,
+      commitMessage: a.commitMessage,
+      files: a.files,
+      deletePaths: a.deletePaths ?? null,
+      prTitle: a.prTitle ?? null,
+      prBody: a.prBody ?? null,
+    }),
+  runLocalShell: (cwd: string, command: string) =>
+    invoke<{ ok: boolean; code: number; stdout: string; stderr: string }>("run_local_shell", { cwd, command }),
+  llamaServerStatus: (port?: number) =>
+    invoke<{ running: boolean; listening: boolean; managedPid: number | null; port: number }>("llama_server_status", {
+      port: port ?? null,
+    }),
+  startLlamaServer: (modelPath: string, port?: number, extraArgs?: string) =>
+    invoke<string>("start_llama_server", {
+      modelPath,
+      port: port ?? null,
+      extraArgs: extraArgs ?? null,
+    }),
+  stopLlamaServer: () => invoke<string>("stop_llama_server"),
+  listLlamaGgufModels: () => invoke<string[]>("list_llama_gguf_models"),
 };
+
+export interface ForgejoRepoRow {
+  id: number;
+  owner: string;
+  name: string;
+  fullName: string;
+  private: boolean;
+  description: string;
+  htmlUrl: string;
+  cloneUrl: string;
+  defaultBranch: string;
+  openPrsCount: number;
+  updatedAt: string;
+}
+
+export interface ForgejoPrRow {
+  number: number;
+  title: string;
+  author: string;
+  url: string;
+  headRef: string;
+  baseRef: string;
+  isDraft: boolean;
+  group: string;
+  ci: GhCi;
+  updatedAt: string;
+}
+
+export interface ForgejoBranchRow {
+  name: string;
+  group: string;
+  lastCommitAt: string;
+  lastAuthor: string;
+  openPr: number | null;
+  isCurrent: boolean;
+  isDefault: boolean;
+}
+
+export interface ForgejoCommitRow {
+  sha: string;
+  shortSha: string;
+  message: string;
+  author: string;
+  date: string;
+  url: string;
+}
+
+export interface ForgejoOverview {
+  owner: string;
+  repoName: string;
+  defaultBranch: string;
+  currentBranch: string;
+  htmlUrl: string;
+  prs: ForgejoPrRow[];
+  branches: ForgejoBranchRow[];
+  commits: ForgejoCommitRow[];
+}
+
+export interface ForgejoPublishResult {
+  repo: string;
+  branch: string;
+  commitSha: string;
+  changed: boolean;
+  prUrl: string | null;
+  message: string;
+}
+
+export interface ForgejoComment {
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface ForgejoPrDetail {
+  number: number;
+  title: string;
+  body: string;
+  author: string;
+  url: string;
+  headRef: string;
+  baseRef: string;
+  mergeable: boolean;
+  ci: GhCi;
+  diff: string;
+  comments: ForgejoComment[];
+}

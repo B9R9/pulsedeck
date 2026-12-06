@@ -1,7 +1,6 @@
-import { api } from "./api";
 import type { Project, PromptTrigger, Settings, Ticket } from "./types";
 import { STATUS_LABELS, TYPE_LABELS } from "./types";
-import { engineBin, projectCwd } from "./vault";
+import { askAi, projectCwd } from "./vault";
 import { resolvePrompt } from "./promptsConfig";
 import { resolveAggregatedProximity, resolvePromptProximity } from "./proximity";
 
@@ -186,7 +185,7 @@ export async function runFeatureAgent(
 ): Promise<string> {
   const proximity = await resolvePromptProximity(project, ticket, children, parent?.body ?? "");
   const prompt = buildFeatureAgentPrompt(agent, project, ticket, children, customInstruction, parent, settings, proximity);
-  const out = await api.aiAsk(projectCwd(project), prompt, engineBin(settings), settings.engine);
+  const out = await askAi(projectCwd(project), prompt, settings);
   const trimmed = out.trim();
   setFeatureAgentResult(project.slug, ticket.id, agent.id, trimmed);
   return trimmed;

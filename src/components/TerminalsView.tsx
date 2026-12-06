@@ -135,7 +135,7 @@ export function TerminalsView({ sessions, tickets, selected, engine, onSelect, o
             <p>Aucun terminal ouvert.</p>
             <button onClick={() => onOpen("shell")}>⌨ Terminal vide</button>{" "}
             <button onClick={() => onOpen("claude")}>
-              ✦ Lancer {engine === "agy" ? "Antigravity" : "Claude"}
+              ✦ Lancer {engine === "agy" ? "Antigravity" : engine === "local" ? "Local" : "Claude"}
             </button>
           </div>
         )}

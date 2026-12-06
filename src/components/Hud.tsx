@@ -5,13 +5,15 @@ import { api } from "../lib/api";
 import { useStore } from "../lib/store";
 import type { AiEngine, Project, Ticket, TicketType } from "../lib/types";
 import { cliWarningFor, type CliWarning } from "../lib/configCheck";
-import { childrenOf, draftFromDetection, pulsesUnder, saveProject, saveSettings, slugify } from "../lib/vault";
+import { childrenOf, draftFromDetection, engineLabel, pulsesUnder, saveProject, saveSettings, slugify } from "../lib/vault";
 import { setVoiceEnabled, voiceEnabled } from "../lib/voice";
 import { NewTicketModal, ProjectModal, SettingsModal, TicketModal, TicketsMapModal } from "./Modals";
 import { MultiscreenModal } from "./MultiscreenModal";
-import { detachPanel, useMultiscreen, type HudActionPayload, type PanelId } from "../lib/multiscreen";
+import { PulseFlowView } from "./PulseFlowView";
+import { SkillsRegistryModal } from "./SkillsRegistryModal";
+import { detachPanel, type HudActionPayload, type PanelId } from "../lib/multiscreen";
 import { Graph, fileConflicts } from "./Graph";
-import { DEMO_TICKETS, FileViewer, collectFiles, demoSession } from "./FilesView";
+import { FileViewer, collectFiles } from "./FilesView";
 import { Reactor, type ReactorState } from "./Reactor";
 import { SessionLog } from "./SessionLog";
 import { useSessions } from "./Sessions";
@@ -19,11 +21,13 @@ import { WorkflowTrack } from "./WorkflowTrack";
 import { WorkflowMap } from "./WorkflowMap";
 import { Tree } from "./Tree";
 import { TicketsView } from "./TicketsView";
-import { TicketsBoardView } from "./TicketsBoardView";
+import { TicketsBoardView, DEMO_TICKETS } from "./TicketsBoardView";
 import { TerminalsView } from "./TerminalsView";
 import { GithubView } from "./GithubView";
+import { ForgejoView } from "./ForgejoView";
 import { CodeMapView } from "./CodeMapView";
 import { PageTutorialModal, type TutorialPageId } from "./PageTutorialModal";
+import { computePulseAlerts } from "../lib/pulseEngine";
 import { activeNodes, applyJournal, inferActive, workflowFor, workflowState } from "../lib/workflow";
 import { TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
@@ -70,14 +74,12 @@ export function Hud() {
   const [input, setInput] = useState("");
   const [editing, setEditing] = useState<Ticket | null>(null);
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
-  const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "settings-engine" | "map" | "multiscreen" | "tutorial" | null>(null);
-  const ms = useMultiscreen();
+  const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "settings-engine" | "settings-forge" | "map" | "multiscreen" | "tutorial" | "skills" | null>(null);
   const [dismissedCliWarnKey, setDismissedCliWarnKey] = useState<string | null>(null);
   const cliWarn = cliWarningFor(s.cliStatus, s.settings);
   const [voice, setVoice] = useState(voiceEnabled());
-  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "ticket" | "board" | "github" | "map">("files");
-  const [demo, setDemo] = useState<TicketType | null>(null);
-  const [demoMenu, setDemoMenu] = useState(false);
+  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "ticket" | "board" | "github" | "forgejo" | "map" | "pulse">("files");
+  const [ticketsDemo, setTicketsDemo] = useState(false);
   const [openFile, setOpenFile] = useState<string | null>(null);
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -134,16 +136,13 @@ export function Hud() {
   const roots = tickets.filter((t) => !t.parent || !ids.has(t.parent));
   const focused = tickets.find((t) => t.id === focus);
   const fallbackRoot = roots.find((f) => f.status !== "done") ?? roots[roots.length - 1];
-  // Démo : arbre factice, centre = premier ticket du type choisi.
-  const gt = demo ? DEMO_TICKETS : tickets;
-  const demoCenter = demo ? DEMO_TICKETS.find((t) => t.type === demo) : undefined;
-  const feature = demoCenter ?? focused ?? fallbackRoot;
-  const pulses = feature ? pulsesUnder(gt, feature) : [];
+  const feature = focused ?? fallbackRoot;
+  const pulses = feature ? pulsesUnder(tickets, feature) : [];
   const done = pulses.filter((p) => p.status === "done").length;
   const currentId = run.current?.ticketId ?? run.awaiting;
   const current = tickets.find((t) => t.id === currentId) ?? null;
   const cycle = current?.parent ? tickets.find((t) => t.id === current.parent) : undefined;
-  const cycles = feature?.type === "feature" ? childrenOf(gt, feature.id).filter((t) => t.type === "cycle") : [];
+  const cycles = feature?.type === "feature" ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle") : [];
 
   const state: ReactorState = planning
     ? "planning"
@@ -157,25 +156,15 @@ export function Hud() {
             ? "done"
             : "idle";
 
-  const status = {
-    idle: "EN VEILLE",
-    planning: "PLANIFICATION",
-    running: "EXÉCUTION",
-    awaiting: "EN ATTENTE DE VALIDATION",
-    error: "INTERVENTION REQUISE",
-    done: "MISSION ACCOMPLIE",
-  }[state];
-
   const session = useMemo(() => {
     if (run.current) return sessions.find((x) => x.meta.sessionId === run.current!.sessionId);
     return sessions[sessions.length - 1];
   }, [sessions, run.current]);
 
   const featureSessions = useMemo(() => {
-    const ids = new Set(feature ? [feature.id, ...childrenOf(gt, feature.id).map((t) => t.id), ...pulses.map((t) => t.id)] : []);
-    if (demo && feature) return (pulses.length ? pulses : [feature]).map((p, i) => demoSession(p.id, i));
+    const ids = new Set(feature ? [feature.id, ...childrenOf(tickets, feature.id).map((t) => t.id), ...pulses.map((t) => t.id)] : []);
     return sessions.filter((x) => ids.has(x.meta.ticketId));
-  }, [sessions, gt, feature, pulses, demo]);
+  }, [sessions, tickets, feature, pulses]);
   const conflicts = useMemo(() => fileConflicts(featureSessions), [featureSessions]);
   const openEntry = useMemo(() => collectFiles(featureSessions).find((f) => f.path === openFile), [featureSessions, openFile]);
 
@@ -231,6 +220,11 @@ export function Hud() {
     else if (id === "open-folder") openFolder();
     else if (id === "project" && project) setModal("project");
     else if (id === "check" && project) setModal("check");
+    else if (id === "view-files") setStageView("files");
+    else if (id === "view-board") setStageView("board");
+    else if (id === "view-github") setStageView("github");
+    else if (id === "view-forgejo") setStageView("forgejo");
+    else if (id === "view-map") setStageView("map");
     else if (id === "map" && project) setModal("map");
     else if (id === "obsidian") s.openInObsidian();
     else if (id === "sessions") api.openSessionsWindow();
@@ -248,11 +242,15 @@ export function Hud() {
     };
   }, []);
 
+  const [pulseAlertsCount, pulseAlertsTitle] = useMemo(() => {
+    const list = computePulseAlerts(tickets, s.skills, project);
+    return [list.length, list.slice(0, 4).map((a) => `• ${a.title}`).join("\n")];
+  }, [tickets, s.skills, project]);
+
   if (!project) return <Onboarding />;
 
   const cycleIndex = cycle ? cycles.findIndex((c) => c.id === cycle.id) : -1;
-
-  const isGeneralTab = stageView === "board" || stageView === "github" || stageView === "map";
+  const isGeneralTab = stageView === "board" || stageView === "github" || stageView === "forgejo" || stageView === "map" || stageView === "pulse";
 
   return (
     <div className={`hud ${drawerOpen ? "" : "drawer-closed"} ${isGeneralTab ? "general-full" : ""}`}>
@@ -276,7 +274,6 @@ export function Hud() {
           <option value="#">📁 Ouvrir un dossier (Finder)…</option>
           <option value="+">+ Nouveau projet…</option>
         </select>
-        <span className={`status-tag ${state}`}>{status}</span>
         <nav data-tuto="nav-views" className="top-general-nav" aria-label="Vues générales du projet">
           <button
             className={stageView === "board" ? "on" : ""}
@@ -286,11 +283,25 @@ export function Hud() {
             Tickets
           </button>
           <button
+            className={stageView === "pulse" ? "on" : ""}
+            onClick={() => setStageView(stageView === "pulse" ? "files" : "pulse")}
+            title={pulseAlertsTitle || "Séquenceur Dual-Track PULSE, Pulse Digest, Human Radar et Gate Reviews"}
+          >
+            PULSE{pulseAlertsCount > 0 ? ` (${pulseAlertsCount})` : ""}
+          </button>
+          <button
             className={stageView === "github" ? "on" : ""}
             onClick={() => setStageView(stageView === "github" ? "files" : "github")}
             title="Veille GitHub : PRs et branches du dépôt (recliquer pour fermer)"
           >
             GitHub
+          </button>
+          <button
+            className={stageView === "forgejo" ? "on" : ""}
+            onClick={() => setStageView(stageView === "forgejo" ? "files" : "forgejo")}
+            title="Forgejo (Docker local / serveur) : PRs, branches, commits, CI/CD et agents IA"
+          >
+            Forgejo
           </button>
           <button
             className={stageView === "map" ? "on" : ""}
@@ -299,44 +310,31 @@ export function Hud() {
           >
             Carte
           </button>
+          <button
+            className={modal === "skills" ? "on" : ""}
+            onClick={() => setModal(modal === "skills" ? null : "skills")}
+            title="Bibliothèque Cognitive PULSE (Skills réutilisables du projet)"
+          >
+            Skills
+          </button>
         </nav>
         <span className="spacer" />
         <button
           data-tuto="engine-toggle"
-          className={`toggle ${s.settings.engine === "agy" ? "on" : ""}`}
-          title={`Moteur IA : ${s.settings.engine === "agy" ? "Antigravity (agy)" : "Claude Code (claude)"} — cliquer pour basculer`}
+          className={`toggle ${s.settings.engine !== "claude" ? "on" : ""}`}
+          title={`Moteur IA : ${engineLabel(s.settings.engine)} — cliquer pour basculer (Claude → AGY → Local)`}
           onClick={() => {
-            const next = { ...s.settings, engine: (s.settings.engine === "agy" ? "claude" : "agy") as "claude" | "agy" };
+            const order: AiEngine[] = ["claude", "agy", "local"];
+            const nextEngine = order[(order.indexOf(s.settings.engine) + 1) % order.length];
+            const next = { ...s.settings, engine: nextEngine };
             s.setSettings(next);
             saveSettings(next).catch((e) => s.setError(String(e)));
           }}
         >
           <span className="knob" />
           <span style={{ display: "inline-block", minWidth: "4.8em", textAlign: "left" }}>
-            {s.settings.engine === "agy" ? "AGY" : "CLAUDE"}
+            {engineLabel(s.settings.engine, true)}
           </span>
-        </button>
-        <button
-          data-tuto="auto-toggle"
-          className={`toggle ${project.mode === "auto" ? "on" : ""}`}
-          title="Auto : les pulses s'enchaînent. Désactivé : je m'arrête après chaque pulse pour ta validation."
-          onClick={async () => {
-            const mode = project.mode === "auto" ? "human" : "auto";
-            await saveProject({ ...project, mode });
-            await s.reloadProjects();
-            if (run.current || run.awaiting) s.command(mode === "auto" ? "resume" : "pause");
-          }}
-        >
-          <span className="knob" /> AUTO
-        </button>
-        <button
-          data-tuto="multiscreen-btn"
-          className={`hud-btn ms-top-btn ${ms.detachedCount > 0 ? "on" : ""}`}
-          onClick={() => setModal("multiscreen")}
-          title={`Gestion multi-écran (${ms.monitors.length} ${ms.monitors.length > 1 ? "écrans" : "écran"}, ${ms.detachedCount} détachée${ms.detachedCount > 1 ? "s" : ""})`}
-        >
-          ⊞ Écrans{ms.monitors.length > 1 ? ` (${ms.monitors.length})` : ""}
-          {ms.detachedCount > 0 ? ` · ${ms.detachedCount}` : ""}
         </button>
         <button
           className={`hud-btn ${modal === "tutorial" ? "on" : ""}`}
@@ -477,22 +475,6 @@ export function Hud() {
             </div>
           )}
 
-          {stageView === "files" && feature && (
-            <div className="files-demo-wrap">
-              <button className={`wf-demo-btn files-demo ${demo ? "on" : ""}`} onClick={() => { if (demo) { setDemo(null); setOpenFile(null); } else setDemoMenu(!demoMenu); }}>
-                {demo ? "■ Quitter démo" : "▶ Démo"}
-              </button>
-              {demoMenu && !demo && (
-                <div className="demo-menu">
-                  {(["feature", "cycle", "pulse"] as TicketType[]).map((k) => (
-                    <button key={k} className="wf-demo-btn" onClick={() => { setDemo(k); setDemoMenu(false); setOpenFile(null); }}>
-                      {TYPE_LABELS[k]}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
           {stageView === "files" && conflicts.length > 0 && (
             <div className="conflict-alert" role="alert">
               <div className="ca-head">⚠ CONFLIT · même fichier modifié par plusieurs pulses</div>
@@ -509,12 +491,11 @@ export function Hud() {
               {feature && (
                 <Graph
                   feature={feature}
-                  tickets={gt}
+                  tickets={tickets}
                   sessions={featureSessions}
                   currentId={currentId ?? null}
                   agents={session?.running ? agents : []}
                   onOpen={(t) => {
-                    if (demo) return;
                     setTicketSel(t.id);
                     setStageView("ticket");
                   }}
@@ -523,7 +504,7 @@ export function Hud() {
               <div
                 className={`core-slot ${""}`}
                 onClick={() => {
-                  if (!feature || demo) return;
+                  if (!feature) return;
                   setTicketSel(feature.id);
                   setStageView("ticket");
                 }}
@@ -539,7 +520,7 @@ export function Hud() {
                 />
               )}
               {!feature && (
-              <div className={`core-slot ${feature ? "" : "alone"}`} onClick={() => feature && !demo && setEditing(feature)}>
+              <div className={`core-slot ${feature ? "" : "alone"}`} onClick={() => feature && setEditing(feature)}>
                 <Reactor
                   state={state}
                   progress={pulses.length ? done / pulses.length : 0}
@@ -570,10 +551,25 @@ export function Hud() {
           ) : stageView === "terminals" ? (
             <TerminalsView sessions={sessions} tickets={tickets} selected={termSel} engine={s.settings.engine} onSelect={setTermSel} onOpen={s.openBlankTerminal} />
           ) : stageView === "ticket" ? (
-            <TicketsView ticket={tickets.find((t) => t.id === ticketSel) ?? null} tickets={tickets} sessions={sessions} project={project} onSelect={setTicketSel} onEdit={setEditing} />
+            <TicketsView
+              ticket={(ticketsDemo ? DEMO_TICKETS : tickets).find((t) => t.id === ticketSel) ?? null}
+              tickets={ticketsDemo ? DEMO_TICKETS : tickets}
+              sessions={sessions}
+              project={project}
+              onSelect={setTicketSel}
+              onEdit={setEditing}
+              onOpenPulse={() => setStageView("pulse")}
+            />
           ) : stageView === "board" ? (
             <TicketsBoardView
-              tickets={tickets}
+              tickets={ticketsDemo ? DEMO_TICKETS : tickets}
+              demo={ticketsDemo}
+              onToggleDemo={() => {
+                setTicketsDemo((v) => {
+                  if (v && ticketSel?.startsWith("DEMO-")) setTicketSel(null);
+                  return !v;
+                });
+              }}
               onSelectTicket={(id) => {
                 setTicketSel(id);
                 setStageView("ticket");
@@ -584,8 +580,18 @@ export function Hud() {
             />
           ) : stageView === "github" ? (
             <GithubView repo={project?.repo ?? ""} project={project} settings={s.settings} />
+          ) : stageView === "forgejo" ? (
+            <ForgejoView project={project} settings={s.settings} onOpenSettings={() => setModal("settings-forge")} />
           ) : stageView === "map" ? (
             <CodeMapView project={project} settings={s.settings} />
+          ) : stageView === "pulse" ? (
+            <PulseFlowView
+              focusFeatureId={feature?.id ?? null}
+              onSelectFeature={(id) => s.setFocus(id)}
+              onEditTicket={setEditing}
+              onOpenSkills={() => setModal("skills")}
+              onOpenTutorial={() => setModal("tutorial")}
+            />
           ) : (
             <WorkflowMap
               wf={wf}
@@ -749,15 +755,19 @@ export function Hud() {
           }}
         />
       )}
-      {(modal === "settings" || modal === "settings-engine") && (
-        <SettingsModal initialTab={modal === "settings-engine" ? "engine" : "vault"} onClose={() => setModal(null)} />
+      {(modal === "settings" || modal === "settings-engine" || modal === "settings-forge") && (
+        <SettingsModal
+          initialTab={modal === "settings-engine" ? "engine" : modal === "settings-forge" ? "forge" : "vault"}
+          onClose={() => setModal(null)}
+        />
       )}
       {modal === "map" && <TicketsMapModal onClose={() => setModal(null)} onFocusFeature={(id) => s.setFocus(id)} onOpenTicket={setEditing} />}
       {modal === "multiscreen" && <MultiscreenModal onClose={() => setModal(null)} />}
+      {modal === "skills" && <SkillsRegistryModal onClose={() => setModal(null)} />}
       {modal === "tutorial" && (
         <PageTutorialModal
           initialPage={
-            (stageView === "board" || stageView === "github" || stageView === "map"
+            (stageView === "board" || stageView === "github" || stageView === "map" || stageView === "pulse"
               ? stageView
               : "main") as TutorialPageId
           }

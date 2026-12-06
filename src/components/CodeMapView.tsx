@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { findFlowCandidates, traceExecutionFlow } from "../lib/codeFlow";
 import type { Project, Settings } from "../lib/types";
-import { engineBin, projectCwd } from "../lib/vault";
+import { askAi, projectCwd } from "../lib/vault";
 import { CodeMap3D } from "./CodeMap3D";
 import { CodeMapFocusContext } from "./CodeMapFocusContext";
 import { CodeMapGravity } from "./CodeMapGravity";
@@ -236,7 +236,7 @@ export function CodeMapView({ project, settings }: Props) {
         "4. Points d'attention lors des modifications.",
       ].join("\n");
 
-      const res = await api.aiAsk(cwd, prompt, engineBin(settings), settings.engine);
+      const res = await askAi(cwd, prompt, settings);
       let text = res.trim();
       try {
         const parsed = JSON.parse(text) as { result?: string; text?: string };

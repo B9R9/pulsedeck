@@ -1,0 +1,99 @@
+# Spécification Produit & Technique : Estimation Temporelle & Séquenceur (Méthode PULSE)
+**Projet :** PulseDeck  
+**Module :** `pulse-temporal-engine` & `cycle-sequencer`
+
+---
+
+## 1. Objectif Produit
+Offrir aux utilisateurs de **PulseDeck** une projection temporelle fiable et dynamique de leurs Features, Cycles et Pulses, conçue pour l'exécution hybride **Humain + Agents IA** de la méthode **PULSE**.
+
+Le moteur temporel est **réactif** :
+1. Il sépare l'horizon en deux pistes parallèles : **Agent Compute** (exécution asynchrone) et **Human Attention** (goulot d'étranglement réel).
+2. Il intègre les **WIP Limits** (cycles parallèles) et les **Circuit Breakers** (budgets de retries).
+3. Il recalcule automatiquement la projection des cycles suivants dès qu'un agent subit du **Loop Drift** (retries).
+
+---
+
+## 2. Paramètres & Modèle de Données (SQL)
+
+### 2.1 Constantes de Calibration
+* **Poids des Pulses (`PulseWeight`) :**
+  * `LIGHT` : `5 min` *(ex: types, test unitaire simple, fix lint)*
+  * `STANDARD` : `15 min` *(ex: composant UI, endpoint CRUD, migration)*
+  * `HEAVY` : `35 min` *(ex: algorithme complexe, refactoring multi-fichiers)*
+* **Multiplicateur de Friction (`FrictionMultiplier`) :**
+  * Friction `1` (Déterministe) : `× 1.0`
+  * Friction `2` (Structurée) : `× 1.2`
+  * Friction `3` (Exploratoire) : `× 1.5`
+  * Friction `4` (Complexe) : `× 1.9`
+  * Friction `5` (R&D / Inconnue) : `× 2.5`
+* **Bonus de maturité Skill :** Si tous les Pulses d'un Cycle utilisent des **Skills validés** (`maturity = 'VERIFIED'`), appliquer un facteur d'efficacité de `× 0.9` sur le temps machine.
+
+### 2.2 Extension du Schéma Base de Données
+```sql
+-- Table projects (WIP Limits globaux)
+ALTER TABLE projects
+  ADD COLUMN max_parallel_autopilot_cycles SMALLINT NOT NULL DEFAULT 2,
+  ADD COLUMN max_parallel_copilot_cycles SMALLINT NOT NULL DEFAULT 1;
+
+-- Table features (Friction & Appetite)
+ALTER TABLE features
+  ADD COLUMN friction_score SMALLINT NOT NULL DEFAULT 2 CHECK (friction_score BETWEEN 1 AND 5),
+  ADD COLUMN appetite_max_cycles SMALLINT NULL,
+  ADD COLUMN initial_horizon_minutes INTEGER NULL;
+
+-- Table cycles (Span, Circuit Breaker & Gate)
+ALTER TABLE cycles
+  ADD COLUMN order_index INTEGER NOT NULL DEFAULT 1,
+  ADD COLUMN human_review_minutes INTEGER NOT NULL DEFAULT 20,
+  ADD COLUMN retry_budget INTEGER NOT NULL DEFAULT 5,
+  ADD COLUMN circuit_breaker_tripped BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN gate_status TEXT NOT NULL DEFAULT 'PENDING'
+    CHECK (gate_status IN ('PENDING', 'SHAPING', 'IN_FLOW', 'GATE_READY', 'APPROVED', 'PATCH_REQUIRED'));
+
+-- Table pulses (Poids, Mode & Mesures réelles)
+ALTER TABLE pulses
+  ADD COLUMN weight TEXT NOT NULL DEFAULT 'STANDARD' CHECK (weight IN ('LIGHT', 'STANDARD', 'HEAVY')),
+  ADD COLUMN execution_mode TEXT NOT NULL DEFAULT 'AUTOPILOT' CHECK (execution_mode IN ('AUTOPILOT', 'COPILOT')),
+  ADD COLUMN skill_ids UUID[] NOT NULL DEFAULT '{}',
+  ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN actual_duration_seconds INTEGER NULL;
+```
+
+---
+
+## 3. Algorithme de Calcul du *Projected Span*
+
+Pour chaque **Cycle** $C$ appartenant à une **Feature** $F$ (ayant un coefficient de friction $K_F$ et un facteur Skill $S_C \in \{0.9, 1.0\}$) :
+
+### 3.1 Temps Machine Estimé ($T_{\text{agent}}$)
+Pour chaque Pulse $p \in C$ :
+* Si $p$ est terminé (`PASSED`), on utilise la durée réelle :
+  $$d(p) = \frac{\text{actual\_duration\_seconds}}{60}$$
+* Si $p$ est en cours ou planifié, on calcule son temps restant ajusté des retries déjà consommés :
+  $$d(p) = \left(\text{BaseWeight}(p) \times K_F \times S_C\right) + \left(\text{retry\_count}(p) \times 0.5 \times \text{BaseWeight}(p)\right)$$
+
+Temps machine total du Cycle :
+$$T_{\text{agent}}(C) = \sum_{p \in C} d(p)$$
+
+### 3.2 Temps d'Attention Humaine ($T_{\text{human}}$)
+$$T_{\text{human}}(C) = \text{human\_review\_minutes}(C) + \sum_{p \in C_{\text{copilot}}} 10\text{ min}$$
+
+### 3.3 Calcul du Loop Drift & Circuit Breaker
+$$\text{Drift}(C) = T_{\text{agent\_actuel}}(C) - T_{\text{agent\_initial}}(C)$$
+* **Alerte `DRIFT_WARNING` :** Déclenchée si $\text{Drift}(C) > +25\%$ ou $\sum \text{retry\_count} \ge 0.8 \times \text{retry\_budget}$.
+* **Déclenchement `CIRCUIT_BREAKER` :** Si $\sum \text{retry\_count} > \text{retry\_budget}$, l'exécution automatique du Cycle est mise en pause (`circuit_breaker_tripped = TRUE`) et escaladée à l'humain.
+
+---
+
+## 4. Spécification UI : Le Séquenceur Temporel PULSE
+
+1. **Architecture Dual-Track (Double Piste) :**
+   * **Piste Haute (Agent Compute — Indigo) :** Affiche la durée de traitement autonome. Indique les fenêtres où l'utilisateur peut paralléliser d'autres Cycles (dans la limite des *WIP Limits*).
+   * **Piste Basse (Human Attention — Ambre) :** Met en évidence les interventions *Co-pilot* et les *Cycle Gates*.
+2. **Badges Cognitifs & Risque :**
+   * Chaque bloc de Cycle affiche : l'Indice de Friction (`F1`–`F5`), les **Skills** actifs (`skill-db`, `skill-ui`), et la jauge de **Circuit Breaker** (`2/5 retries`).
+3. **Propagation Dynamique (Ripple Effect) :**
+   * Tout allongement d'un Cycle actif décale visuellement en temps réel les Cycles suivants ($C_{n+1}, C_{n+2}$) sur l'axe horizontal.
+4. **Vue "Human Radar" :**
+   * Filtre transverse affichant la chronologie des prochaines **Gates** et actions *Co-pilot* sur l'ensemble du projet pour optimiser la disponibilité humaine.

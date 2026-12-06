@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type TutorialPageId = "main" | "board" | "github" | "map" | "quickstart";
+export type TutorialPageId = "main" | "board" | "github" | "map" | "pulse" | "pulse-session" | "quickstart";
 
 interface TutorialStep {
   title: string;
@@ -52,20 +52,19 @@ const TUTORIALS: PageTutorial[] = [
         ],
       },
       {
-        title: "Mode AUTO / Manuel",
+        title: "Enchaînement auto des tickets",
         target: "[data-tuto='auto-toggle']",
-        goal: "Contrôler l'enchaînement automatique des pulses.",
+        goal: "Contrôler l'enchaînement automatique des pulses d'un ticket.",
         how: [
-          "AUTO activé : toutes les pulses s'enchaînent seules jusqu'à la fin ou au premier échec.",
-          "AUTO désactivé : PulseDeck s'arrête après chaque pulse pour ta validation humaine.",
+          "Enchaîner auto activé : toutes les pulses d'un cycle ou d'une feature s'enchaînent seules jusqu'à la fin ou au premier échec.",
+          "Désactivé : PulseDeck s'arrête après chaque pulse pour ta validation humaine.",
         ],
       },
       {
         title: "Gestion multi-écran",
-        target: "[data-tuto='multiscreen-btn']",
         goal: "Détacher des panneaux (Carte, Workflow, Flux & Carnet) sur d'autres écrans.",
         how: [
-          "Ouvre la configuration multi-moniteurs pour envoyer la Carte ou le Carnet sur un second écran.",
+          "Ouvre Fenêtre → Écrans & multi-écran… (Cmd+Shift+M) dans la barre macOS pour envoyer la Carte ou le Carnet sur un second écran.",
         ],
       },
       {
@@ -195,6 +194,122 @@ const TUTORIALS: PageTutorial[] = [
           "Prérequis : GitHub CLI (brew install gh) + gh auth login.",
           "Clic sur une PR : checks CI, commentaires, merge/squash/rebase.",
           "Branches protégées côté Rust : branche par défaut, courante et avec PR ouverte.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "pulse",
+    label: "Flux PULSE",
+    badge: "PULSE",
+    steps: [
+      {
+        title: "1. Limites WIP (Autopilot vs Co-pilot)",
+        target: "[data-tuto='pulse-header']",
+        goal: "Éviter de saturer votre attention humaine en limitant les cycles lancés en parallèle.",
+        how: [
+          "Autopilot WIP : nombre de cycles autonomes actifs simultanément (défaut : 2 max).",
+          "Co-pilot WIP : nombre de cycles demandant une interaction humaine fréquente (défaut : 1 max).",
+        ],
+        tip: "Si un badge passe en rouge, terminez ou validez un cycle avant d'en démarrer un autre.",
+      },
+      {
+        title: "2. Pulse Digest & Human Radar",
+        target: "[data-tuto='pulse-digest-btn']",
+        goal: "Comprendre l'état du projet en moins de 90 secondes et voir uniquement ce qui vous attend.",
+        how: [
+          "Pulse Digest : synthèse rapide (pulses réussies du 1er coup, après retry, alertes Loop Drift).",
+          "Human Radar : liste uniquement les prochaines Gates et tâches Co-pilot qui nécessitent votre intervention.",
+        ],
+      },
+      {
+        title: "3. Séquenceur Dual-Track (2 pistes)",
+        target: "[data-tuto='pulse-dual-track']",
+        goal: "Visualiser côte à côte le temps machine (Indigo) et le temps humain (Ambre).",
+        how: [
+          "Piste haute (Agent Compute) : durée estimée des cycles, skills utilisés et jauge Circuit Breaker (retries / budget).",
+          "Piste basse (Human Attention) : temps de revue estimé et bouton « 🚦 Gate Review » pour décider GO, PATCH ou RECALIBRATE.",
+        ],
+        tip: "Tout retard sur un cycle décale automatiquement les cycles suivants sur la timeline.",
+      },
+      {
+        title: "4. Friction, Contrats & Skills",
+        goal: "Calibrer la difficulté d'une Feature et donner un contrat clair aux agents.",
+        how: [
+          "Sur une Feature : réglez la Friction (F1 à F5) à la main ou cliquez sur « ✨ Friction IA ».",
+          "Sur une Pulse : ouvrez « PULSE Shaping » dans sa fiche pour définir son poids, son mode et ses critères de sortie (Done Criteria).",
+          "Bouton « Skills » : centralise les savoir-faire réutilisables injectés automatiquement dans les prompts.",
+        ],
+      },
+      {
+        title: "5. Meetings & Drift Audit",
+        target: "[data-tuto='pulse-meetings-btn']",
+        goal: "Préparer les rituels PULSE et transformer les erreurs passées en règles durables.",
+        how: [
+          "📅 Meetings : prépare automatiquement la doc Markdown, l'analyse et les actions à mener pour chacun des 5 rituels.",
+          "🔍 Drift Audit : en fin de Feature (ou après un Circuit Breaker), capitalise les leçons en un clic dans vos Skills.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "pulse-session",
+    label: "Session PULSE",
+    badge: "E2E",
+    steps: [
+      {
+        title: "Étape 1 · Phase Calibration (Feature)",
+        goal: "Cadrer la Feature avant de coder : niveau d'incertitude, budget de cycles et estimation initiale.",
+        how: [
+          "Ouvre une Feature (ex. feat-3) et règle sa Friction (F1 à F5) à la main ou avec « ✨ Friction IA » (agent Calibrator).",
+          "Fixe son Appetite (nombre max de Cycles) dans PULSE Shaping.",
+          "Optionnel : ouvre PULSE → 📅 Meetings → « 1. Phase Calibration » pour préparer la doc et valider le cadrage.",
+        ],
+      },
+      {
+        title: "Étape 2 · Préparer les Skills du projet",
+        goal: "Centraliser les conventions et commandes de vérification pour éviter de polluer les prompts.",
+        how: [
+          "Clique sur « Skills » dans la barre du haut.",
+          "Vérifie ou crée les Skills utiles (ex. skill-ts-strict, skill-react-ui) avec leur commande de test (ex. npm run build).",
+          "Les Skills en statut VERIFIED donnent un bonus ×0.9 sur le temps machine estimé.",
+        ],
+      },
+      {
+        title: "Étape 3 · Pulse Shaping (Contrats de Cycle)",
+        goal: "Verrouiller chaque Pulse avec un contrat clair avant de lancer les agents.",
+        how: [
+          "Sur le Cycle (ex. cycl-1), règle le budget de Retries (Circuit Breaker, ex. 4) et le temps de Gate (ex. 20 min).",
+          "Sur chaque Pulse : choisis Poids (LIGHT/STANDARD/HEAVY), Mode (AUTOPILOT/COPILOT), attache les Skills et remplis Objectif + Fichiers autorisés + Critère de sortie.",
+          "Dans 📅 Meetings → « 2. Pulse Shaping », vérifie qu'aucun contrat ne manque puis passe le Cycle en IN_FLOW.",
+        ],
+      },
+      {
+        title: "Étape 4 · Exécution, WIP & Pulse Digest",
+        target: "[data-tuto='pulse-digest-btn']",
+        goal: "Piloter l'avancement en direct sans perdre le fil ni saturer votre attention.",
+        how: [
+          "Lance les Pulses depuis la colonne de gauche (mode AUTO ou manuel).",
+          "Surveille les compteurs Autopilot WIP / Co-pilot WIP en haut de l'onglet PULSE.",
+          "Consulte le Pulse Digest (< 90s) pour voir les pulses réussies du 1er coup, les retries et les alertes Loop Drift.",
+        ],
+      },
+      {
+        title: "Étape 5 · Gate Review (Fin de Cycle)",
+        target: "[data-tuto='pulse-dual-track']",
+        goal: "Valider les preuves d'un Cycle et décider explicitement de la suite.",
+        how: [
+          "Quand toutes les Pulses d'un Cycle sont terminées (ou via Human Radar), clique sur « 🚦 Gate Review ».",
+          "Choisis 🟢 GO (valide le Cycle et débloque le Cycle suivant), 🟡 PATCH (injecte 1 pulse correctif ciblé) ou 🔴 RECALIBRATE (réajuste la Friction).",
+        ],
+      },
+      {
+        title: "Étape 6 · Drift Audit & Capitalisation",
+        goal: "Transformer les retries et erreurs de la session en amélioration permanente des Skills.",
+        how: [
+          "En fin de Feature (ou si un Circuit Breaker a sauté), clique sur « 🔍 Drift Audit ».",
+          "Consulte les Pulses à plus fort taux de retry, ajoute la règle apprise dans le Skill cible et coche « Promouvoir en VERIFIED ».",
+          "Clique sur « Capitaliser dans les Skills » : tes prochains Cycles seront plus rapides et plus fiables.",
         ],
       },
     ],

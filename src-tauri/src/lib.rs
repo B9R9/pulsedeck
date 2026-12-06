@@ -6,7 +6,9 @@
 //! - Appels IA ponctuels (`claude -p --output-format json`) pour proposer cycles et pulses.
 
 mod detect;
+mod forgejo;
 mod github;
+mod local_agent;
 mod multiscreen;
 mod obsidian;
 mod pty;
@@ -418,6 +420,7 @@ struct SessionRecord {
 struct Sessions {
     records: Mutex<HashMap<String, SessionRecord>>,
     children: Mutex<HashMap<String, Arc<Mutex<Child>>>>,
+    cancelled: Mutex<std::collections::HashSet<String>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -448,7 +451,70 @@ fn start_session(
     permission_mode: String,
     claude_path: String,
     engine: Option<String>,
+    env: Option<std::collections::HashMap<String, String>>,
+    local_ai_url: Option<String>,
+    local_ai_model: Option<String>,
 ) -> Result<(), String> {
+    if engine.as_deref() == Some("local") {
+        let cwd_path = PathBuf::from(expand_home(&cwd));
+        if !cwd_path.is_dir() {
+            return Err(format!("Dossier introuvable : {}", cwd_path.display()));
+        }
+        let started_at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let meta = SessionMeta {
+            session_id: session_id.clone(),
+            ticket_id,
+            project,
+            title,
+            cwd: cwd_path.display().to_string(),
+            started_at,
+        };
+        state.records.lock().unwrap().insert(
+            session_id.clone(),
+            SessionRecord { meta, lines: Vec::new(), running: true, exit_code: None },
+        );
+        let _ = app.emit("sessions-changed", ());
+
+        let url = local_ai_url.unwrap_or_default();
+        let model = local_ai_model.unwrap_or_default();
+        std::thread::spawn(move || {
+            let res = local_agent::run_agent_loop(
+                &url,
+                &model,
+                &cwd_path,
+                &prompt,
+                false,
+                env.as_ref(),
+                32,
+                || {
+                    let st = app.state::<Sessions>();
+                    let cancelled = st.cancelled.lock().unwrap().contains(&session_id);
+                    cancelled
+                },
+                |line| push_line(&app, &session_id, line),
+            );
+            let code = match res {
+                Ok(_) => Some(0),
+                Err(e) => {
+                    let json = serde_json::json!({ "type": "stderr", "text": e }).to_string();
+                    push_line(&app, &session_id, json);
+                    Some(1)
+                }
+            };
+            let st = app.state::<Sessions>();
+            if let Some(rec) = st.records.lock().unwrap().get_mut(&session_id) {
+                rec.running = false;
+                rec.exit_code = code;
+            }
+            st.cancelled.lock().unwrap().remove(&session_id);
+            let _ = app.emit("session-exit", SessionExit { session_id, code });
+            let _ = app.emit("sessions-changed", ());
+        });
+        return Ok(());
+    }
     let is_agy = engine.as_deref() == Some("agy");
     let mut child = if is_agy {
         let mode_args = agy_mode_args(&permission_mode)?;
@@ -459,8 +525,11 @@ fn start_session(
             args.push_str(mode_args);
         }
         args.push_str(&format!(" -p=\"$(cat {})\"", shell_quote(&prompt_file.to_string_lossy())));
-        cli_command(&claude_path, "agy", &args, &cwd)?
-            .spawn()
+        let mut c = cli_command(&claude_path, "agy", &args, &cwd)?;
+        if let Some(ref e) = env {
+            c.envs(e);
+        }
+        c.spawn()
             .map_err(|e| format!("impossible de lancer agy : {e}"))?
     } else {
         let mode = check_permission_mode(&permission_mode)?;
@@ -468,8 +537,11 @@ fn start_session(
         if let Some(f) = hook_settings(&app, &session_id) {
             args.push_str(&format!(" --settings {}", shell_quote(&f.to_string_lossy())));
         }
-        let mut c = cli_command(&claude_path, "claude", &args, &cwd)?
-            .spawn()
+        let mut c = cli_command(&claude_path, "claude", &args, &cwd)?;
+        if let Some(ref e) = env {
+            c.envs(e);
+        }
+        let mut c = c.spawn()
             .map_err(|e| format!("impossible de lancer claude : {e}"))?;
         // Le ticket est passé par stdin : pas de limite de taille ni de souci d'échappement.
         if let Some(mut stdin) = c.stdin.take() {
@@ -607,6 +679,143 @@ fn handle_mcp_rpc(app: &AppHandle, body: &str) -> (&'static str, String) {
             ("504 Gateway Timeout", serde_json::json!({ "ok": false, "error": "Délai dépassé côté interface PulseDeck" }).to_string())
         }
     }
+}
+
+#[tauri::command]
+async fn list_local_models(url: String) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let raw_url = if url.trim().is_empty() {
+            "http://localhost:11434/v1/chat/completions"
+        } else {
+            url.trim()
+        };
+        let base = raw_url
+            .trim_end_matches('/')
+            .trim_end_matches("/v1/chat/completions")
+            .trim_end_matches("/chat/completions")
+            .trim_end_matches("/v1");
+
+        let mut models = Vec::<String>::new();
+
+        // 1. Standard OpenAI /v1/models (LM Studio, vLLM, Ollama >=0.1.24, llama.cpp, LocalAI)
+        let v1_url = format!("{base}/v1/models");
+        if let Ok(out) = Command::new("curl").args(["-sS", "--max-time", "3", &v1_url]).output() {
+            if out.status.success() {
+                if let Ok(val) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
+                    if let Some(arr) = val["data"].as_array() {
+                        for item in arr {
+                            if let Some(id) = item["id"].as_str() {
+                                if !id.is_empty() && !models.contains(&id.to_string()) {
+                                    models.push(id.to_string());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Ollama /api/tags fallback
+        if models.is_empty() {
+            let tags_url = format!("{base}/api/tags");
+            if let Ok(out) = Command::new("curl").args(["-sS", "--max-time", "3", &tags_url]).output() {
+                if out.status.success() {
+                    if let Ok(val) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
+                        if let Some(arr) = val["models"].as_array() {
+                            for item in arr {
+                                if let Some(name) = item["name"].as_str() {
+                                    if !name.is_empty() && !models.contains(&name.to_string()) {
+                                        models.push(name.to_string());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        models.sort();
+        Ok(models)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn local_ai_ask(
+    url: String,
+    model: String,
+    prompt: String,
+    cwd: Option<String>,
+    read_only: Option<bool>,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(dir) = cwd.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let cwd_path = PathBuf::from(expand_home(dir));
+            if cwd_path.is_dir() {
+                return local_agent::run_agent_loop(
+                    &url,
+                    &model,
+                    &cwd_path,
+                    &prompt,
+                    read_only.unwrap_or(true),
+                    None,
+                    16,
+                    || false,
+                    |_| {},
+                );
+            }
+        }
+        let endpoint = local_agent::normalize_endpoint(&url);
+        let mdl = local_agent::normalize_model(&model);
+        let messages = vec![serde_json::json!({ "role": "user", "content": prompt })];
+        let val = local_agent::chat_completion(&endpoint, &mdl, &messages, None)?;
+        val["choices"][0]["message"]["content"]
+            .as_str()
+            .map(|s| s.trim().to_string())
+            .ok_or_else(|| "Réponse vide de l'agent local.".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+struct LocalShellOutput {
+    ok: bool,
+    code: i32,
+    stdout: String,
+    stderr: String,
+}
+
+#[tauri::command]
+async fn run_local_shell(cwd: String, command: String) -> Result<LocalShellOutput, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let cwd_path = expand_home(&cwd);
+        if !Path::new(&cwd_path).is_dir() {
+            return Err(format!("Dossier introuvable : {cwd_path}"));
+        }
+        let home = std::env::var("HOME").unwrap_or_default();
+        let path = format!(
+            "{home}/.local/bin:{home}/.nvm/current/bin:{home}/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:{}",
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let shell = if Path::new("/bin/zsh").exists() { "/bin/zsh" } else { "/bin/sh" };
+        let full_cmd = format!("export PATH={}; {}", shell_quote(&path), command);
+        let out = Command::new(shell)
+            .args(["-lc", &full_cmd])
+            .current_dir(&cwd_path)
+            .output()
+            .map_err(|e| format!("Impossible de lancer la commande : {e}"))?;
+        Ok(LocalShellOutput {
+            ok: out.status.success(),
+            code: out.status.code().unwrap_or(-1),
+            stdout: String::from_utf8_lossy(&out.stdout).to_string(),
+            stderr: String::from_utf8_lossy(&out.stderr).to_string(),
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -856,6 +1065,8 @@ fn stop_session(state: State<'_, Sessions>, session_id: String) -> Result<(), St
     let child = state.children.lock().unwrap().get(&session_id).cloned();
     if let Some(child) = child {
         child.lock().unwrap().kill().map_err(|e| e.to_string())?;
+    } else {
+        state.cancelled.lock().unwrap().insert(session_id);
     }
     Ok(())
 }
@@ -931,6 +1142,7 @@ fn open_in_terminal(
     terminal_group: Option<String>,
     terminal_focus: Option<bool>,
     launch: Option<String>,
+    env: Option<std::collections::HashMap<String, String>>,
 ) -> Result<(), String> {
     let is_agy = engine.as_deref() == Some("agy");
     let cwd = expand_home(&cwd);
@@ -953,20 +1165,39 @@ fn open_in_terminal(
     } else {
         format!("\"$(cat {})\"", shell_quote(&file.to_string_lossy()))
     };
-    let env = if is_agy {
+    let agy_env = if is_agy {
         format!("PULSEDECK_SID={} PULSEDECK_PORT={} ", session_id, app.state::<HookServer>().port)
     } else {
         String::new()
     };
     // Titre d'onglet lisible : « ticket · titre ».
     let tab_title = format!("{ticket_id} · {title}");
-    let head = format!("printf '\\033]0;%s\\007' {} && cd {}", shell_quote(&tab_title), shell_quote(&cwd));
+    let extra_exports = env
+        .as_ref()
+        .map(|m| {
+            m.iter()
+                .filter(|(k, _)| !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+                .map(|(k, v)| format!("export {k}={}", shell_quote(v)))
+                .collect::<Vec<_>>()
+                .join(" && ")
+        })
+        .unwrap_or_default();
+    let head = if extra_exports.is_empty() {
+        format!("printf '\\033]0;%s\\007' {} && cd {}", shell_quote(&tab_title), shell_quote(&cwd))
+    } else {
+        format!(
+            "printf '\\033]0;%s\\007' {} && cd {} && {}",
+            shell_quote(&tab_title),
+            shell_quote(&cwd),
+            extra_exports
+        )
+    };
     let shell_cmd = match launch.as_deref() {
         // Terminal nu : l'utilisateur lance ce qu'il veut.
         Some("shell") => format!("{head} && exec \"${{SHELL:-/bin/zsh}}\" -l"),
         // Claude / agy sans prompt initial.
-        Some("claude") => format!("{head} && {}{}{}", env, shell_quote(&expand_home(&bin)), settings),
-        _ => format!("{head} && {}{}{} {}", env, shell_quote(&expand_home(&bin)), settings, prompt_arg),
+        Some("claude") => format!("{head} && {}{}{}", agy_env, shell_quote(&expand_home(&bin)), settings),
+        _ => format!("{head} && {}{}{} {}", agy_env, shell_quote(&expand_home(&bin)), settings, prompt_arg),
     };
     // La session interactive apparaît dans PulseDeck, alimentée par les hooks.
     let started_at = std::time::SystemTime::now()
@@ -1130,14 +1361,12 @@ fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let open_folder = MenuItemBuilder::with_id("open-folder", "Ouvrir un dossier…").accelerator("CmdOrCtrl+O").build(app)?;
     let project_cfg = MenuItemBuilder::with_id("project", "Réglages du projet…").accelerator("CmdOrCtrl+Shift+,").build(app)?;
     let check_cfg = MenuItemBuilder::with_id("check", "Vérifier la configuration").accelerator("CmdOrCtrl+Shift+V").build(app)?;
-    let file_menu = SubmenuBuilder::new(app, "Projet")
+    let project_menu = SubmenuBuilder::new(app, "Projet")
         .item(&new_project)
         .item(&open_folder)
         .separator()
         .item(&project_cfg)
         .item(&check_cfg)
-        .separator()
-        .item(&PredefinedMenuItem::close_window(app, Some("Fermer la fenêtre"))?)
         .build()?;
 
     let edit_menu = SubmenuBuilder::new(app, "Édition")
@@ -1150,19 +1379,33 @@ fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
         .item(&PredefinedMenuItem::select_all(app, Some("Tout sélectionner"))?)
         .build()?;
 
-    let map = MenuItemBuilder::with_id("map", "Carte des tickets").accelerator("CmdOrCtrl+M").build(app)?;
-    let obsidian = MenuItemBuilder::with_id("obsidian", "Ouvrir le cerveau dans Obsidian").accelerator("CmdOrCtrl+B").build(app)?;
+    let view_main = MenuItemBuilder::with_id("view-files", "Vue principale").accelerator("CmdOrCtrl+1").build(app)?;
+    let view_board = MenuItemBuilder::with_id("view-board", "Tickets").accelerator("CmdOrCtrl+2").build(app)?;
+    let view_github = MenuItemBuilder::with_id("view-github", "GitHub").accelerator("CmdOrCtrl+3").build(app)?;
+    let view_forgejo = MenuItemBuilder::with_id("view-forgejo", "Forgejo").accelerator("CmdOrCtrl+4").build(app)?;
+    let view_code_map = MenuItemBuilder::with_id("view-map", "Carte du code").accelerator("CmdOrCtrl+5").build(app)?;
+    let map = MenuItemBuilder::with_id("map", "Carte des tickets (2D)").accelerator("CmdOrCtrl+M").build(app)?;
     let sessions = MenuItemBuilder::with_id("sessions", "Fenêtre Sessions").accelerator("CmdOrCtrl+Shift+S").build(app)?;
+    let view_menu = SubmenuBuilder::new(app, "Affichage")
+        .item(&view_main)
+        .item(&view_board)
+        .item(&view_github)
+        .item(&view_forgejo)
+        .item(&view_code_map)
+        .separator()
+        .item(&map)
+        .item(&sessions)
+        .build()?;
+
+    let obsidian = MenuItemBuilder::with_id("obsidian", "Ouvrir le cerveau dans Obsidian").accelerator("CmdOrCtrl+B").build(app)?;
     let voice = MenuItemBuilder::with_id("toggle-voice", "Activer / désactiver la voix").build(app)?;
     let tools_menu = SubmenuBuilder::new(app, "Outils")
-        .item(&map)
         .item(&obsidian)
-        .item(&sessions)
         .separator()
         .item(&voice)
         .build()?;
 
-    let multiscreen_item = MenuItemBuilder::with_id("multiscreen", "Gestion multi-écran…").accelerator("CmdOrCtrl+Shift+M").build(app)?;
+    let multiscreen_item = MenuItemBuilder::with_id("multiscreen", "Écrans & multi-écran…").accelerator("CmdOrCtrl+Shift+M").build(app)?;
     let recall_item = MenuItemBuilder::with_id("recall-windows", "Rassembler toutes les fenêtres").build(app)?;
     let window_menu = SubmenuBuilder::new(app, "Fenêtre")
         .item(&multiscreen_item)
@@ -1170,11 +1413,12 @@ fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
         .separator()
         .item(&PredefinedMenuItem::minimize(app, Some("Réduire"))?)
         .item(&PredefinedMenuItem::maximize(app, Some("Agrandir"))?)
+        .item(&PredefinedMenuItem::close_window(app, Some("Fermer la fenêtre"))?)
         .item(&PredefinedMenuItem::fullscreen(app, Some("Plein écran"))?)
         .build()?;
 
     MenuBuilder::new(app)
-        .items(&[&app_menu, &file_menu, &edit_menu, &tools_menu, &window_menu])
+        .items(&[&app_menu, &project_menu, &edit_menu, &view_menu, &tools_menu, &window_menu])
         .build()
 }
 
@@ -1225,10 +1469,169 @@ async fn run_code_graph(app: AppHandle, cwd: String, full: Option<bool>) -> Resu
     .map_err(|e| e.to_string())?
 }
 
+#[derive(Default)]
+struct LlamaServer(Mutex<Option<std::process::Child>>);
+
+fn llama_port_open(port: u16) -> bool {
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(250)).is_ok()
+}
+
+fn find_llama_server_bin() -> Option<String> {
+    for candidate in ["/opt/homebrew/bin/llama-server", "/usr/local/bin/llama-server"] {
+        if std::path::Path::new(candidate).is_file() {
+            return Some(candidate.to_string());
+        }
+    }
+    Some("llama-server".to_string())
+}
+
+fn scan_gguf_dir(dir: &std::path::Path, depth: u8, out: &mut Vec<String>) {
+    if depth == 0 || !dir.is_dir() {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            scan_gguf_dir(&path, depth - 1, out);
+        } else if path.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("gguf")).unwrap_or(false) {
+            out.push(path.to_string_lossy().into_owned());
+        }
+    }
+}
+
+fn discover_llama_models() -> Vec<String> {
+    let mut out = Vec::new();
+    for raw in [
+        "~/.cache/llama.cpp",
+        "~/Library/Caches/llama.cpp",
+        "~/models",
+        "~/.lmstudio/models",
+        "~/Downloads",
+    ] {
+        let p = PathBuf::from(expand_home(raw));
+        scan_gguf_dir(&p, 3, &mut out);
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+#[tauri::command]
+fn list_llama_gguf_models() -> Vec<String> {
+    discover_llama_models()
+}
+
+#[tauri::command]
+fn llama_server_status(state: tauri::State<'_, LlamaServer>, port: Option<u16>) -> Result<serde_json::Value, String> {
+    let p = port.unwrap_or(8080);
+    let mut guard = state.0.lock().map_err(|e| e.to_string())?;
+    let mut managed_pid: Option<u32> = None;
+    if let Some(child) = guard.as_mut() {
+        match child.try_wait() {
+            Ok(Some(_)) => {
+                *guard = None;
+            }
+            Ok(None) => {
+                managed_pid = Some(child.id());
+            }
+            Err(_) => {
+                *guard = None;
+            }
+        }
+    }
+    let listening = llama_port_open(p);
+    Ok(serde_json::json!({
+        "running": listening || managed_pid.is_some(),
+        "listening": listening,
+        "managedPid": managed_pid,
+        "port": p,
+    }))
+}
+
+#[tauri::command]
+fn start_llama_server(
+    state: tauri::State<'_, LlamaServer>,
+    model_path: String,
+    port: Option<u16>,
+    extra_args: Option<String>,
+) -> Result<String, String> {
+    let p = port.unwrap_or(8080);
+    if llama_port_open(p) {
+        return Ok(format!("llama-server déjà actif sur le port {}", p));
+    }
+    let mut guard = state.0.lock().map_err(|e| e.to_string())?;
+    if let Some(child) = guard.as_mut() {
+        if matches!(child.try_wait(), Ok(None)) {
+            return Ok(format!("llama-server déjà lancé (PID {})", child.id()));
+        }
+        *guard = None;
+    }
+    let mut model = expand_home(model_path.trim());
+    let default_router = expand_home("~/.config/llama-server/start-router.sh");
+    if model.is_empty() && std::path::Path::new(&default_router).is_file() {
+        model = default_router;
+    }
+    if model.is_empty() {
+        if let Some(first) = discover_llama_models().into_iter().next() {
+            model = first;
+        } else {
+            return Err("Aucun script (~/.config/llama-server/start-router.sh) ni modèle .gguf trouvé.".to_string());
+        }
+    }
+    if model.ends_with(".sh") && std::path::Path::new(&model).is_file() {
+        let mut cmd = std::process::Command::new("zsh");
+        cmd.arg(&model)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        let child = cmd.spawn().map_err(|e| format!("Échec démarrage {}: {}", model, e))?;
+        let pid = child.id();
+        *guard = Some(child);
+        return Ok(format!("llama-server démarré via {} (PID {}, port {})", model, pid, p));
+    }
+    let bin = find_llama_server_bin().ok_or_else(|| "Binaire llama-server introuvable.".to_string())?;
+    let mut cmd = std::process::Command::new(&bin);
+    if model.starts_with("-hf ") {
+        let repo = model.trim_start_matches("-hf ").trim();
+        cmd.arg("-hf").arg(repo);
+    } else if !model.ends_with(".gguf") && model.contains('/') && !std::path::Path::new(&model).exists() {
+        cmd.arg("-hf").arg(&model);
+    } else {
+        cmd.arg("-m").arg(&model);
+    }
+    cmd.arg("--port").arg(p.to_string());
+    if let Some(extra) = extra_args {
+        for tok in extra.split_whitespace() {
+            cmd.arg(tok);
+        }
+    }
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    let child = cmd.spawn().map_err(|e| format!("Échec démarrage llama-server ({}): {}", bin, e))?;
+    let pid = child.id();
+    *guard = Some(child);
+    Ok(format!("llama-server démarré (PID {}, port {})", pid, p))
+}
+
+#[tauri::command]
+fn stop_llama_server(state: tauri::State<'_, LlamaServer>) -> Result<String, String> {
+    let mut guard = state.0.lock().map_err(|e| e.to_string())?;
+    if let Some(mut child) = guard.take() {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Ok("llama-server arrêté.".to_string());
+    }
+    Ok("Aucun processus llama-server géré par PulseDeck.".to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(Sessions::default())
+        .manage(LlamaServer::default())
         .setup(|app| {
             let port = start_hook_server(app.handle().clone());
             app.manage(HookServer { port });
@@ -1264,6 +1667,19 @@ pub fn run() {
             github::gh_open_pr,
             github::gh_delete_branch,
             github::gh_archive_branch,
+            forgejo::forgejo_overview,
+            forgejo::forgejo_pr_detail,
+            forgejo::forgejo_pr_action,
+            forgejo::forgejo_pr_comment,
+            forgejo::forgejo_delete_branch,
+            forgejo::forgejo_list_repos,
+            forgejo::forgejo_link_repo,
+            forgejo::forgejo_create_repo,
+            forgejo::forgejo_delete_repo,
+            forgejo::forgejo_publish,
+            local_ai_ask,
+            list_local_models,
+            run_local_shell,
             obsidian::open_in_obsidian,
             obsidian::vault_status,
             detect::pick_folder,
@@ -1290,8 +1706,24 @@ pub fn run() {
             multiscreen::close_panel_window,
             multiscreen::recall_all_windows,
             run_code_graph,
-            mcp_reply
+            mcp_reply,
+            llama_server_status,
+            start_llama_server,
+            stop_llama_server,
+            list_llama_gguf_models
         ])
-        .run(tauri::generate_context!())
-        .expect("erreur au démarrage de PulseDeck");
+        .build(tauri::generate_context!())
+        .expect("erreur au démarrage de PulseDeck")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                if let Some(state) = app.try_state::<LlamaServer>() {
+                    if let Ok(mut guard) = state.0.lock() {
+                        if let Some(mut child) = guard.take() {
+                            let _ = child.kill();
+                            let _ = child.wait();
+                        }
+                    }
+                }
+            }
+        });
 }

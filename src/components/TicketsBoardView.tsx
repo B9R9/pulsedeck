@@ -3,19 +3,56 @@ import { useStore } from "../lib/store";
 import type { Status, Ticket, TicketType } from "../lib/types";
 import { STATUS_LABELS, TYPE_LABELS } from "../lib/types";
 import { rollupStatuses, saveTicket } from "../lib/vault";
+import { AutoModeToggle } from "./AutoModeToggle";
 
 const BOARD_COLUMNS: Status[] = ["todo", "running", "testing", "done", "failed"];
 const TYPE_FILTERS: (TicketType | "all")[] = ["all", "feature", "cycle", "pulse", "bug"];
 
+const dt = (
+  id: string,
+  type: TicketType,
+  parent: string | null,
+  title: string,
+  status: Status,
+  order: number,
+): Ticket => ({
+  id,
+  project: "demo",
+  type,
+  title,
+  status,
+  parent,
+  order,
+  links: {},
+  created: "",
+  body: "",
+  path: "",
+});
+
+export const DEMO_TICKETS: Ticket[] = [
+  dt("DEMO-F", "feature", null, "Authentification OAuth2", "running", 0),
+  dt("DEMO-C1", "cycle", "DEMO-F", "Cycle 1 · Backend & tokens", "done", 0),
+  dt("DEMO-C2", "cycle", "DEMO-F", "Cycle 2 · UI & sessions", "running", 1),
+  dt("DEMO-P1", "pulse", "DEMO-C1", "Endpoints callback OAuth", "done", 0),
+  dt("DEMO-P2", "pulse", "DEMO-C1", "Tests d'intégration JWT", "done", 1),
+  dt("DEMO-P3", "pulse", "DEMO-C2", "Bouton connexion & callback", "running", 0),
+  dt("DEMO-P4", "pulse", "DEMO-C2", "Revue sécurité & refresh token", "testing", 1),
+  dt("DEMO-P5", "pulse", "DEMO-C2", "Gestion erreur réseau", "todo", 2),
+];
+
 /** Vue globale des tickets du projet : suivi par statut, filtres et changement rapide de statut. */
 export function TicketsBoardView({
   tickets,
+  demo = false,
+  onToggleDemo,
   onSelectTicket,
   onEditTicket,
   onOpenMap,
   onCreateTicket,
 }: {
   tickets: Ticket[];
+  demo?: boolean;
+  onToggleDemo?: () => void;
   onSelectTicket: (id: string) => void;
   onEditTicket: (t: Ticket) => void;
   onOpenMap: () => void;
@@ -48,7 +85,7 @@ export function TicketsBoardView({
   }, [filtered]);
 
   const changeStatus = async (t: Ticket, status: Status) => {
-    if (t.status === status) return;
+    if (demo || t.status === status) return;
     setSavingId(t.id);
     try {
       const next = tickets.map((x) => (x.id === t.id ? { ...x, status } : x));
@@ -83,9 +120,20 @@ export function TicketsBoardView({
           ))}
         </div>
         <div className="tb-actions">
+          <AutoModeToggle />
           <button onClick={() => onCreateTicket("pulse")}>+ Pulse</button>
           <button onClick={() => onCreateTicket("bug")}>+ Fix</button>
           <button onClick={onOpenMap} title="Ouvrir la carte 2D des dépendances">Carte 2D</button>
+          {onToggleDemo && (
+            <button
+              type="button"
+              className={`wf-demo-btn ${demo ? "on" : ""}`}
+              onClick={onToggleDemo}
+              title="Afficher des tickets de démonstration"
+            >
+              {demo ? "■ Quitter démo" : "▶ Démo"}
+            </button>
+          )}
         </div>
       </div>
 

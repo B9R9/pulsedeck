@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
-import type { SessionRecord, Ticket } from "../lib/types";
+import type { SessionRecord } from "../lib/types";
 import { sessionEvents } from "../lib/workflow";
 
 type Change = { old: string; next: string };
@@ -31,44 +31,6 @@ export function collectFiles(sessions: SessionRecord[]): FileEntry[] {
   return [...map.values()];
 }
 
-// ---------- démo : une session factice, au même format que le flux stream-json ----------
-
-const DEMO_FULL: Record<string, string> = {
-  "src/components/Hud.tsx": 'import { useMemo } from "react";\nimport { FilesView } from "./FilesView";\nimport { Reactor } from "./Reactor";\n\nexport function Hud() {\n  const featureSessions = useSessions();\n  return <FilesView sessions={featureSessions} />;\n}\n',
-  "src/components/FilesView.tsx": 'export function FilesView() {\n  return <div className="files-view" />;\n}\n',
-  "src/styles.css": ".stage-area { position: relative; }\n.files-view { position: absolute; inset: 34px 0 0 0; }\n.legend { bottom: 4px; }\n",
-};
-
-/** Arbre factice de la démo : 1 feature, 2 cycles, 5 pulses. */
-const dt = (id: string, type: Ticket["type"], parent: string | null, title: string, order: number): Ticket => ({
-  id, project: "demo", type, title, status: type === "pulse" ? "running" : "todo", parent, order, links: {}, created: "", body: "", path: "",
-});
-export const DEMO_TICKETS: Ticket[] = [
-  dt("DEMO-F", "feature", null, "Feature démo", 0),
-  dt("DEMO-C1", "cycle", "DEMO-F", "Cycle A", 0),
-  dt("DEMO-C2", "cycle", "DEMO-F", "Cycle B", 1),
-  dt("DEMO-P1", "pulse", "DEMO-C1", "Pulse 1", 0),
-  dt("DEMO-P2", "pulse", "DEMO-C1", "Pulse 2", 1),
-  dt("DEMO-P3", "pulse", "DEMO-C1", "Pulse 3", 2),
-  dt("DEMO-P4", "pulse", "DEMO-C2", "Pulse 4", 0),
-  dt("DEMO-P5", "pulse", "DEMO-C2", "Pulse 5", 1),
-];
-
-/** Session factice par pulse (index i) : fichier propre, fichiers partagés (Hud.tsx écrit par 2 pulses = conflit, types.ts lu par tous). */
-export function demoSession(ticketId: string, i = 0): SessionRecord {
-  const use = (id: string, name: string, input: object) => JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id, name, input }] } });
-  const own = `src/components/Part${i + 1}.tsx`;
-  const lines = [
-    JSON.stringify({ type: "system", subtype: "init" }),
-    use("d0", "Read", { file_path: "src/lib/types.ts" }),
-    ...(i % 3 === 0 ? [use("d1", "Edit", { file_path: "src/components/Hud.tsx", old_string: 'import { Graph } from "./Graph";', new_string: 'import { FilesView } from "./FilesView";' })] : []),
-    ...(i % 3 === 1 ? [use("d1", "Edit", { file_path: "src/components/Hud.tsx", old_string: "<Graph feature={feature} />", new_string: "<FilesView sessions={featureSessions} />" })] : []),
-    ...(i % 3 === 2 ? [use("d1", "Edit", { file_path: "src/styles.css", old_string: ".graph { position: absolute; }", new_string: ".files-view { position: absolute; inset: 34px 0 0 0; }" })] : []),
-    use("d2", "Write", { file_path: own, content: `export function Part${i + 1}() {\n  return null;\n}\n` }),
-  ];
-  return { meta: { sessionId: `demo-${i}`, ticketId, project: "", title: "Démo", cwd: "", startedAt: 0 }, lines, running: true, exitCode: null };
-}
-
 // ---------- panneau fichier : diff / fichier complet ----------
 
 const LABEL = { created: "créé", edited: "modifié", read: "lu" } as const;
@@ -96,7 +58,6 @@ function FullFile({ file }: { file: FileEntry }) {
   const [text, setText] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     setText(undefined);
-    if (DEMO_FULL[file.path]) return setText(DEMO_FULL[file.path]);
     api.readAbs(file.path, 2_000_000).then(setText).catch(() => setText(null));
   }, [file.path]);
   // Lignes ajoutées par la session : surlignées dans le fichier complet.

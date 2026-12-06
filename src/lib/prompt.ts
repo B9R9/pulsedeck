@@ -1,4 +1,4 @@
-import type { Project, PromptTrigger, Settings, Ticket } from "./types";
+import type { Project, ProjectSkill, PromptTrigger, Settings, Ticket } from "./types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS } from "./types";
 import { linkedBrainNotes, projectCwd } from "./vault";
 import { consignes } from "./consignes";
@@ -51,10 +51,11 @@ function pulseDeckRefsSection(project: Project, ticket: Ticket): string {
     const childType = ticket.type === "feature" ? "cycle" : "pulse";
     const childWf = ticket.type === "feature" ? "wf-cycle" : "wf-pulse";
     lines.push(
-      `- **Colonnes CSV** : \`id,type,parent,title,description,status,order,links,cause,workflow,created,updated\``,
+      `- **Colonnes CSV** : \`id,type,parent,title,description,status,order,links,cause,workflow,created,updated,pulse_friction,pulse_appetite,pulse_horizon,pulse_review_min,pulse_retry_budget,pulse_cb_tripped,pulse_gate_status,pulse_weight,pulse_mode,pulse_skills,pulse_retries,pulse_duration_s,pulse_contract\``,
       `- **Valeurs attendues (${childType})** : \`type=${childType}\`, \`parent=${ticket.id}\`, \`status=todo\`, \`workflow=${childWf}\`, \`links\` au format \`depends_on:<id>\` séparés par \`;\``,
     );
   }
+  lines.push(`- **Skills PULSE** : \`.pulsesdeck/skills.json\``);
   lines.push(`- **Graphe de code** : \`.pulsesdeck/code-graph.json\` (ou \`node scripts/code-graph.mjs --around <fichier> --ticket-block\`)`);
   return section("Repères techniques PulseDeck", lines.join("\n"));
 }
@@ -68,9 +69,66 @@ export const setPromptOverride = (t: Ticket, v: string | null) => {
   try { if (v === null) localStorage.removeItem(key(t)); else localStorage.setItem(key(t), v); } catch { /* ignore */ }
 };
 
+/**
+ * Assemble le contexte d'exécution PULSE dans l'ordre strict :
+ * [1. System Role: Executor]
+ * [2. Active Skills: instructions_md des skill_ids attachés]
+ * [3. Minimal Context: context_files du prompt_contract]
+ * [4. Pulse Objective & Constraints + Done Criteria]
+ */
+export function assemblePulseExecutionContext(ticket: Ticket, skills: ProjectSkill[]): string {
+  const attachedIds = new Set(ticket.skillIds ?? []);
+  const activeSkills = skills.filter((s) => attachedIds.has(s.id) || attachedIds.has(s.slug));
+  const contract = ticket.promptContract;
+  if (!activeSkills.length && !contract) return "";
+
+  const blocks: string[] = [];
+
+  blocks.push(
+    [
+      "### [1. System Role: Executor]",
+      `Tu exécutes le ticket atomique \`${ticket.id}\` (${ticket.title}) en mode \`${ticket.executionMode ?? "AUTOPILOT"}\` (poids \`${ticket.weight ?? "STANDARD"}\`).`,
+      "Respecte strictement le périmètre de fichiers autorisés et les critères de sortie ci-dessous.",
+    ].join("\n"),
+  );
+
+  if (activeSkills.length) {
+    const skillLines = activeSkills.map((s) => {
+      const patterns = s.allowedFilePatterns.length ? `\n- Périmètre autorisé : \`${s.allowedFilePatterns.join("`, `")}\`` : "";
+      const verify = s.verificationCommand ? `\n- Commande de vérification : \`${s.verificationCommand}\`` : "";
+      return `#### Skill \`${s.slug}\` (${s.maturity})${patterns}${verify}\n\n${s.instructionsMd.trim()}`;
+    });
+    blocks.push(`### [2. Active Skills]\n\n${skillLines.join("\n\n")}`);
+  }
+
+  if (contract?.contextFiles.length) {
+    blocks.push(
+      `### [3. Minimal Context — Fichiers autorisés]\n\n${contract.contextFiles.map((f) => `- \`${f}\``).join("\n")}`,
+    );
+  }
+
+  if (contract && (contract.objective || contract.constraints.length || contract.doneCriteria)) {
+    const parts = ["### [4. Pulse Objective, Constraints & Done Criteria]"];
+    if (contract.objective) parts.push(`- **Objectif :** ${contract.objective}`);
+    if (contract.constraints.length) {
+      parts.push(`- **Contraintes strictes :**\n${contract.constraints.map((c) => `  - ${c}`).join("\n")}`);
+    }
+    if (contract.doneCriteria) parts.push(`- **Critère de sortie (Done Criteria) :** \`${contract.doneCriteria}\``);
+    blocks.push(parts.join("\n"));
+  }
+
+  return section("Contexte d'Exécution PULSE", blocks.join("\n\n")).trimEnd();
+}
+
 /** Prompt réellement envoyé : celui modifié par l'utilisateur, sinon le prompt généré. */
-export async function buildSessionPrompt(project: Project, all: Ticket[], ticket: Ticket, settings?: Settings | null): Promise<string> {
-  return getPromptOverride(ticket) ?? generateSessionPrompt(project, all, ticket, settings);
+export async function buildSessionPrompt(
+  project: Project,
+  all: Ticket[],
+  ticket: Ticket,
+  settings?: Settings | null,
+  skills?: ProjectSkill[],
+): Promise<string> {
+  return getPromptOverride(ticket) ?? generateSessionPrompt(project, all, ticket, settings, skills);
 }
 
 function sessionTriggerFor(ticket: Ticket, childrenCount: number): PromptTrigger {
@@ -80,7 +138,13 @@ function sessionTriggerFor(ticket: Ticket, childrenCount: number): PromptTrigger
 }
 
 /** Construit le prompt injecté dans la session Claude Code pour un ticket. */
-export async function generateSessionPrompt(project: Project, all: Ticket[], ticket: Ticket, settings?: Settings | null): Promise<string> {
+export async function generateSessionPrompt(
+  project: Project,
+  all: Ticket[],
+  ticket: Ticket,
+  settings?: Settings | null,
+  skills: ProjectSkill[] = [],
+): Promise<string> {
   const byId = new Map(all.map((t) => [t.id, t]));
   const chain: Ticket[] = [];
   for (let cur: Ticket | undefined = ticket; cur; cur = cur.parent ? byId.get(cur.parent) : undefined) {
@@ -95,7 +159,21 @@ export async function generateSessionPrompt(project: Project, all: Ticket[], tic
   if (cycle && cycle !== ticket) hierarchyContext += `, dans le cycle ${cycle.id} « ${cycle.title} »`;
   if (feature && feature !== ticket) hierarchyContext += ` de la feature ${feature.id} « ${feature.title} »`;
 
-  const projectContextSection = section("Contexte du projet", project.body).trimEnd();
+  const fjUrl = (project.forgejoUrl || settings?.forgejoUrl || "http://localhost:3000").trim().replace(/\/+$/, "");
+  const fjRepos = project.forgejoRepos?.filter(Boolean) ?? [];
+  const forgejoSection = fjRepos.length
+    ? [
+        "### Dépôts Forgejo du projet (multi-dépôts)",
+        `- Instance Forgejo : ${fjUrl}`,
+        ...fjRepos.map((r) => `- \`${r}\` → \`${fjUrl}/${r}.git\``),
+        "- Règle de push :",
+        "  - Si ta tâche concerne le dépôt principal lié à ce dossier (`git remote get-url forgejo`), commite et pousse normalement (`git push forgejo <branche>`).",
+        "  - Si ta tâche concerne un **autre dépôt** du projet (ex. documentation, module auth, etc.), **ne modifie jamais** le remote `forgejo` de ce dossier et n'y pousse pas son historique. Utilise l'outil backend PulseDeck **`forgejo_publish`** (via MCP `forgejo_publish`, ou `POST http://127.0.0.1:<port>/mcp/rpc` en lisant `~/.pulsedeck-runtime.json` avec `{ \"method\": \"forgejo_publish\", \"params\": { \"targetRepo\": \"owner/repo\", \"branch\": \"...\", \"commitMessage\": \"...\", \"files\": [{ \"path\": \"...\", \"content\": \"...\" }], \"prTitle\": \"...\" } }`). Le backend PulseDeck gère le clone persistant, l'authentification, le commit, le push et la PR automatiquement.",
+      ].join("\n")
+    : "";
+
+  const projectContextBody = [project.body.trim(), forgejoSection].filter(Boolean).join("\n\n");
+  const projectContextSection = section("Contexte du projet", projectContextBody).trimEnd();
   const parentFeatureSection =
     feature && feature !== ticket ? section(`Feature ${feature.id} — ${feature.title}`, feature.body).trimEnd() : "";
 
@@ -108,7 +186,8 @@ export async function generateSessionPrompt(project: Project, all: Ticket[], tic
     parentCycleSection = section(`Cycle ${cycle.id} — ${cycle.title}`, `${cycle.body}\n\nPlan du cycle :\n${plan}`).trimEnd();
   }
 
-  const taskSection = section(`${ticket.id} — ${ticket.title} (ta tâche)`, ticket.body || "(pas de description)").trimEnd();
+  const taskBody = [ticket.body || "(pas de description)", assemblePulseExecutionContext(ticket, skills)].filter(Boolean).join("\n\n");
+  const taskSection = section(`${ticket.id} — ${ticket.title} (ta tâche)`, taskBody).trimEnd();
   const childrenSec = childrenSection(all, ticket, children, project).trimEnd();
   const proximitySection = (await resolvePromptProximity(project, ticket, all, chain.map((t) => t.body).join("\n"))).trimEnd();
 

@@ -1,0 +1,19 @@
+## 🚦 Gate Review — `C[X] : [Nom du Cycle]`
+**Feature :** `[Nom de la Feature]` | **Date :** `[Date]`
+
+### 1. Bilan d'exécution du Cycle
+* **Pulses :** `[X]/[Total]` validés | **Retries totaux :** `[N]` / `[Budget max]`
+* **Temps réel vs Projeté :**
+  * 🤖 *Agent Compute :* `[X min]` *(estimé : `[Y min]`)*
+  * 🧠 *Attention Humaine :* `[X min]` *(estimé : `[Y min]`)*
+* **Impact sur les Cycles suivants :** `[Aucun décalage / Décalage de +30m sur C3]`
+
+### 2. Livrables & Preuves (Artifacts)
+* **Code / PR :** `[Lien PR ou commit]`
+* **Vérifications :** `[Tests unitaires OK / Lint OK / Build OK]`
+* **Point d'attention trace :** [Ex: L'agent a dû ajouter un index SQL non prévu initialement pour stabiliser la requête].
+
+### 3. Décision de Gate
+* [ ] **🟢 GO** — Cycle validé. Ouverture immédiate du `Cycle [X+1]`.
+* [ ] **🟡 PATCH** — Lancement d'un sous-cycle correctif ciblé (`[1-2 pulses max]`) sur : *[préciser le point]*.
+* [ ] **🔴 RECALIBRATE** — Stop. Friction sous-estimée (`[Ancienne note]` → `[Nouvelle note]`) ; retour en *Phase Calibration*.

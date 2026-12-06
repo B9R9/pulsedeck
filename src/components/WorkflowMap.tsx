@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Ticket } from "../lib/types";
-import { nodeKind, workflowBranches, type NodeStatus, type WorkflowState, type WNode } from "../lib/workflow";
+import { workflowBranches, type NodeStatus, type WorkflowState, type WNode } from "../lib/workflow";
 
 const STATUS_LABEL: Record<NodeStatus, string> = {
   pending: "À venir",
@@ -10,37 +10,6 @@ const STATUS_LABEL: Record<NodeStatus, string> = {
   skipped: "Sauté",
   waiting: "Validation",
 };
-
-const DEMO_WF: WorkflowState = {
-  workflow: "wf-cycle",
-  steps: [
-    [{ key: "pre-scout", kind: nodeKind("pre-scout"), name: "pre-scout", status: "done", opus: false, attempts: 1, optional: false, seenAt: 1 }],
-    [{ key: "scout", kind: nodeKind("scout"), name: "scout", status: "done", opus: false, attempts: 1, optional: false, seenAt: 2 }],
-    [
-      { key: "coder-1", kind: nodeKind("coder-1"), name: "coder-1", status: "done", opus: false, attempts: 1, optional: false, seenAt: 3 },
-      { key: "coder-hydrogen", kind: nodeKind("coder-hydrogen"), name: "coder-hydrogen", status: "running", opus: false, attempts: 2, optional: false, seenAt: 4 },
-    ],
-    [{ key: "verify-fast", kind: nodeKind("verify-fast"), name: "verify-fast", status: "running", opus: false, attempts: 2, optional: false, seenAt: 5 }],
-    [{ key: "test-writer", kind: nodeKind("test-writer"), name: "test-writer", status: "pending", opus: false, attempts: 1, optional: false, seenAt: -1 }],
-    [{ key: "verify-tests", kind: nodeKind("verify-tests"), name: "verify-tests", status: "pending", opus: false, attempts: 1, optional: false, seenAt: -1 }],
-    [{ key: "qa-tester", kind: nodeKind("qa-tester"), name: "qa-tester", status: "pending", opus: false, attempts: 1, optional: false, seenAt: -1 }],
-    [{ key: "reviewer", kind: nodeKind("reviewer"), name: "reviewer", status: "skipped", opus: false, attempts: 1, optional: true, seenAt: -1 }],
-    [{ key: "verify-full", kind: nodeKind("verify-full"), name: "verify-full", status: "pending", opus: false, attempts: 1, optional: false, seenAt: -1 }],
-    [{ key: "hitl", kind: nodeKind("hitl"), name: "HITL", status: "waiting", opus: false, attempts: 1, optional: false, seenAt: -1 }],
-  ],
-  extras: [
-    { key: "extra-sec", kind: nodeKind("extra-sec"), name: "sec-audit", status: "running", opus: true, attempts: 1, optional: false, seenAt: 6 },
-  ],
-};
-
-const DEMO_NOTES = new Map<string, string>([
-  ["pre-scout", "3 fichiers clés repérés dans src/components/"],
-  ["scout", "Architecture HUD + store React confirmée"],
-  ["coder-1", "Styles CSS et tokens néon synchronisés"],
-  ["coder-hydrogen", "Retry suite à la vérif rapide…"],
-  ["verify-fast", "Retry #1 après ajustement TypeScript…"],
-  ["sec-audit", "Vérification des entrées IPC et permissions Tauri"],
-]);
 
 interface RetryArc {
   key: string;
@@ -117,19 +86,18 @@ export function WorkflowMap({
   validated: boolean;
   current: Ticket | null;
 }) {
-  const [demo, setDemo] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [retryArcs, setRetryArcs] = useState<RetryArc[]>([]);
   const [svgSize, setSvgSize] = useState({ w: 0, h: 0 });
   const flowRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
 
-  const activeWf = demo ? DEMO_WF : wf;
-  const activeNotes = demo ? DEMO_NOTES : notes;
+  const activeWf = wf;
+  const activeNotes = notes;
   const branches = workflowBranches(activeWf?.workflow ?? null);
 
   const resolveStatus = (n: WNode): NodeStatus => {
-    if (!demo && n.key === "hitl" && n.status === "waiting") {
+    if (n.key === "hitl" && n.status === "waiting") {
       return validated ? "done" : awaiting ? "waiting" : "done";
     }
     return n.status;
@@ -149,11 +117,11 @@ export function WorkflowMap({
     return "pending";
   };
 
-  // Auto-centre verticalement la rangée active quand le mode démo ou un agent actif apparaît.
+  // Auto-centre verticalement la rangée active quand un agent actif apparaît.
   useEffect(() => {
     const el = flowRef.current?.querySelector<HTMLElement>(".wf-map-col.is-running, .wf-map-col.is-waiting");
     el?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
-  }, [demo, activeWf?.workflow, runningCount]);
+  }, [activeWf?.workflow, runningCount]);
 
   // Calcule les arcs SVG de retry sur le flanc gauche du graphe vertical.
   useLayoutEffect(() => {
@@ -202,7 +170,7 @@ export function WorkflowMap({
     const ro = new ResizeObserver(compute);
     ro.observe(canvas);
     return () => ro.disconnect();
-  }, [demo, activeWf?.workflow, allNodes.map((n) => `${n.key}:${n.status}:${n.attempts}`).join("|")]);
+  }, [activeWf?.workflow, allNodes.map((n) => `${n.key}:${n.status}:${n.attempts}`).join("|")]);
 
   const selectedNode = selectedKey ? allNodes.find((n) => n.key === selectedKey) ?? null : null;
   const selectedStatus = selectedNode ? resolveStatus(selectedNode) : null;
@@ -250,7 +218,7 @@ export function WorkflowMap({
   const hasSteps = !!activeWf && activeWf.steps.length + activeWf.extras.length > 0;
 
   return (
-    <div className={`wf-map ${demo ? "is-demo" : ""} ${runningCount > 0 ? "has-running" : ""}`}>
+    <div className={`wf-map ${runningCount > 0 ? "has-running" : ""}`}>
       <div className="wf-map-backdrop" aria-hidden="true" />
 
       <div className="wf-map-head">
@@ -259,11 +227,7 @@ export function WorkflowMap({
           /{activeWf?.workflow ?? "workflow"}
         </span>
 
-        {demo ? (
-          <span className="wf-map-ticket is-demo">Simulation télémétrique · mode démo</span>
-        ) : (
-          current && <span className="wf-map-ticket">{current.id} — {current.title}</span>
-        )}
+        {current && <span className="wf-map-ticket">{current.id} — {current.title}</span>}
 
         {hasSteps && (
           <div className="wf-map-telemetry">
@@ -282,18 +246,6 @@ export function WorkflowMap({
             </div>
           </div>
         )}
-
-        <button
-          type="button"
-          className={`wf-demo-btn ${demo ? "on" : ""}`}
-          onClick={() => {
-            setSelectedKey(null);
-            setDemo((v) => !v);
-          }}
-          title="Simuler un workflow en cours pour tester les visuels"
-        >
-          {demo ? "■ Quitter démo" : "▶ Démo"}
-        </button>
       </div>
 
       {hasSteps ? (

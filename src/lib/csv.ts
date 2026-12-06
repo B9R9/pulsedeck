@@ -59,7 +59,33 @@ export function toCsv(header: string[], rows: Record<string, string>[]): string 
 
 // ---------- colonnes ----------
 
-export const STD_COLS = ["id", "type", "parent", "title", "description", "status", "order", "links", "cause", "workflow", "created", "updated"] as const;
+export const STD_COLS = [
+  "id",
+  "type",
+  "parent",
+  "title",
+  "description",
+  "status",
+  "order",
+  "links",
+  "cause",
+  "workflow",
+  "created",
+  "updated",
+  "pulse_friction",
+  "pulse_appetite",
+  "pulse_horizon",
+  "pulse_review_min",
+  "pulse_retry_budget",
+  "pulse_cb_tripped",
+  "pulse_gate_status",
+  "pulse_weight",
+  "pulse_mode",
+  "pulse_skills",
+  "pulse_retries",
+  "pulse_duration_s",
+  "pulse_contract",
+] as const;
 
 /** Noms de colonnes acceptés en lecture pour un fichier existant (tout est ramené aux colonnes standard à l'écriture). */
 const ALIASES: Record<string, string[]> = {
@@ -75,6 +101,19 @@ const ALIASES: Record<string, string[]> = {
   workflow: ["workflow"],
   created: ["created", "created_at", "date"],
   updated: ["updated", "updated_at"],
+  pulse_friction: ["pulse_friction", "friction_score", "friction"],
+  pulse_appetite: ["pulse_appetite", "appetite_max_cycles", "appetite"],
+  pulse_horizon: ["pulse_horizon", "initial_horizon_minutes"],
+  pulse_review_min: ["pulse_review_min", "human_review_minutes"],
+  pulse_retry_budget: ["pulse_retry_budget", "retry_budget"],
+  pulse_cb_tripped: ["pulse_cb_tripped", "circuit_breaker_tripped"],
+  pulse_gate_status: ["pulse_gate_status", "gate_status"],
+  pulse_weight: ["pulse_weight", "weight"],
+  pulse_mode: ["pulse_mode", "execution_mode"],
+  pulse_skills: ["pulse_skills", "skill_ids"],
+  pulse_retries: ["pulse_retries", "retry_count"],
+  pulse_duration_s: ["pulse_duration_s", "actual_duration_seconds"],
+  pulse_contract: ["pulse_contract", "prompt_contract"],
 };
 
 /** Ramène les clés d'une ligne aux colonnes standard ; les colonnes inconnues sont conservées telles quelles. */

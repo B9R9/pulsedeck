@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
+import { calibrateFeatureFriction } from "../lib/ai";
 import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
+import { computePulseAlerts, computeTicketEstimate } from "../lib/pulseEngine";
 import { needsPlanning, useStore } from "../lib/store";
-import type { LinkType, Project, SessionRecord, Status, Ticket } from "../lib/types";
+import type { FrictionScore, LinkType, Project, SessionRecord, Status, Ticket } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
 import { useNotebook } from "../lib/notebook";
 import { childrenOf, pulsesUnder, rollupStatuses, saveTicket } from "../lib/vault";
 import { generateSessionPrompt, getPromptOverride, setPromptOverride } from "../lib/prompt";
 import { WORKFLOW_LABELS, workflowAllowed, workflowFor, workflowNotice } from "../lib/workflow";
+import { sessionEvents } from "../lib/workflow";
 import { CarnetView } from "./CarnetView";
+import { collectFiles } from "./FilesView";
 import { FeatureAgentsPanel } from "./FeatureAgentsPanel";
 import { ProximityPanel } from "./ProximityPanel";
 import { SessionLog } from "./SessionLog";
@@ -57,9 +61,160 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
   );
 }
 
+/** Synthèse de ce qui a été réalisé sur le ticket (avancement, bilan agent, fichiers touchés, commandes). */
+function TicketDoneSummary({
+  ticket,
+  tickets,
+  sessions,
+  repo,
+  onSelect,
+}: {
+  ticket: Ticket;
+  tickets: Ticket[];
+  sessions: SessionRecord[];
+  repo?: string;
+  onSelect: (id: string) => void;
+}) {
+  const [showAllFiles, setShowAllFiles] = useState(false);
+
+  const summary = useMemo(() => {
+    const under = pulsesUnder(tickets, ticket);
+    const donePulses = under.filter((p) => p.status === "done");
+    const files = collectFiles(sessions);
+    const touched = files.filter((f) => f.kind === "created" || f.kind === "edited");
+    const readCount = files.length - touched.length;
+
+    const commands: string[] = [];
+    const seenCmd = new Set<string>();
+    let lastReport = "";
+    for (const s of sessions) {
+      const evs = sessionEvents(s);
+      if (!lastReport) {
+        for (let i = evs.length - 1; i >= 0; i--) {
+          const ev = evs[i];
+          if (ev.kind === "text" && ev.text.trim()) {
+            lastReport = ev.text.trim();
+            break;
+          }
+        }
+      }
+      for (const ev of evs) {
+        if (ev.kind !== "use") continue;
+        if (ev.name !== "Bash" && ev.name !== "run_command") continue;
+        const cmd = typeof ev.input?.command === "string" ? ev.input.command.trim() : "";
+        if (!cmd || seenCmd.has(cmd)) continue;
+        seenCmd.add(cmd);
+        commands.push(cmd);
+      }
+    }
+    return { under, donePulses, touched, readCount, commands, lastReport };
+  }, [ticket, tickets, sessions]);
+
+  const relPath = (p: string) => {
+    if (!repo) return p;
+    const prefix = repo.endsWith("/") ? repo : `${repo}/`;
+    return p.startsWith(prefix) ? p.slice(prefix.length) : p;
+  };
+
+  const hasChildrenProgress = (ticket.type === "feature" || ticket.type === "cycle") && summary.under.length > 0;
+  const hasAny =
+    hasChildrenProgress ||
+    summary.touched.length > 0 ||
+    summary.commands.length > 0 ||
+    !!summary.lastReport;
+
+  const visibleFiles = showAllFiles ? summary.touched : summary.touched.slice(0, 8);
+
+  return (
+    <div className="tv-sec tv-done-sec">
+      <div className="tv-h">
+        <span>Ce qui a été fait</span>
+        <span>
+          {hasChildrenProgress ? `${summary.donePulses.length}/${summary.under.length} pulses` : ""}
+          {hasChildrenProgress && summary.touched.length ? " · " : ""}
+          {summary.touched.length ? `${summary.touched.length} fichier${summary.touched.length > 1 ? "s" : ""}` : ""}
+        </span>
+      </div>
+
+      {!hasAny ? (
+        <div className="tv-none">Aucune action enregistrée pour le moment sur ce ticket.</div>
+      ) : (
+        <div className="tv-done-grid">
+          {hasChildrenProgress && (
+            <div className="tv-done-block">
+              <div className="tv-done-sub">
+                Pulses réalisées ({summary.donePulses.length}/{summary.under.length})
+              </div>
+              {summary.donePulses.length ? (
+                summary.donePulses.map((p) => (
+                  <button key={p.id} className={`tv-chip ${p.type}`} onClick={() => onSelect(p.id)}>
+                    <span className={`dot ${p.status}`} />
+                    <b>{p.id}</b>
+                    <span>{p.title}</span>
+                    <i>{STATUS_LABELS[p.status]}</i>
+                  </button>
+                ))
+              ) : (
+                <div className="tv-none">Aucune pulse terminée pour l'instant.</div>
+              )}
+            </div>
+          )}
+
+          {summary.lastReport && (
+            <div className="tv-done-block">
+              <div className="tv-done-sub">Dernier bilan de l'agent</div>
+              <pre className="tv-body tv-done-report">{summary.lastReport}</pre>
+            </div>
+          )}
+
+          {summary.touched.length > 0 && (
+            <div className="tv-done-block">
+              <div className="tv-done-sub">
+                Fichiers créés / modifiés ({summary.touched.length})
+                {summary.readCount > 0 ? ` · ${summary.readCount} lu${summary.readCount > 1 ? "s" : ""}` : ""}
+              </div>
+              <div className="tv-done-files">
+                {visibleFiles.map((f) => (
+                  <div key={f.path} className="tv-done-file" title={f.path}>
+                    <span className={`tv-done-badge ${f.kind}`}>{f.kind === "created" ? "créé" : "modifié"}</span>
+                    <code>{relPath(f.path)}</code>
+                    {f.changes.length > 0 && <i>{f.changes.length}×</i>}
+                  </div>
+                ))}
+                {summary.touched.length > 8 && (
+                  <button type="button" className="tv-chip" onClick={() => setShowAllFiles(!showAllFiles)}>
+                    {showAllFiles ? "Réduire la liste" : `Voir les ${summary.touched.length - 8} autres fichiers`}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {summary.commands.length > 0 && (
+            <div className="tv-done-block">
+              <div className="tv-done-sub">Commandes exécutées ({summary.commands.length})</div>
+              <div className="tv-done-cmds">
+                {summary.commands.slice(0, 6).map((cmd, i) => (
+                  <code key={i} className="tv-done-cmd" title={cmd}>
+                    $ {cmd}
+                  </code>
+                ))}
+                {summary.commands.length > 6 && (
+                  <div className="tv-none">+{summary.commands.length - 6} autre(s) commande(s)</div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Onglet Tickets : fiche du ticket choisi + parents, enfants, même parent et liens (cliquables). */
-export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEdit }: { ticket: Ticket | null; tickets: Ticket[]; sessions: SessionRecord[]; project: Project | null; onSelect: (id: string) => void; onEdit: (t: Ticket) => void }) {
-  const { run, planning, settings, launch, plan, openInTerminal, reloadTickets } = useStore();
+export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEdit, onOpenPulse }: { ticket: Ticket | null; tickets: Ticket[]; sessions: SessionRecord[]; project: Project | null; onSelect: (id: string) => void; onEdit: (t: Ticket) => void; onOpenPulse?: () => void }) {
+  const { run, planning, settings, skills, launch, plan, openInTerminal, reloadTickets, setError, setInfo } = useStore();
+  const [calibrating, setCalibrating] = useState(false);
   const gh = useGhOverview(project?.repo);
   // Sessions du ticket (et, pour un cycle ou une feature, de ses pulses), la plus récente d'abord.
   const mine = useMemo(() => {
@@ -102,7 +257,7 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
 
   const { branch, pr } = matchTicketGit(ticket.id, gh);
   const busy = !!run.current || !!run.awaiting || !!planning;
-  const engineLabel = settings.engine === "agy" ? "AGY" : "Claude";
+  const engineLabel = settings.engine === "agy" ? "AGY" : settings.engine === "local" ? "Local" : "Claude";
   const hasWorkflowChoice = ticket.type !== "feature" && ticket.type !== "cycle";
   const canSplitCycle = ticket.type === "cycle" && needsPlanning(tickets, ticket);
   const setStatus = async (status: Status) => {
@@ -111,6 +266,32 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
     await saveTicket(next.find((x) => x.id === ticket.id)!);
     for (const p of rollupStatuses(next)) await saveTicket(p);
     await reloadTickets();
+  };
+
+  const estimate = computeTicketEstimate(ticket, tickets, skills);
+  const ticketAlerts = computePulseAlerts(tickets, skills, project).filter(
+    (a) => a.ticketId === ticket.id || a.featureId === ticket.id || a.cycleId === ticket.id,
+  );
+  const setFriction = async (frictionScore: FrictionScore) => {
+    await saveTicket({ ...ticket, frictionScore });
+    await reloadTickets();
+  };
+  const calibrateAi = async () => {
+    if (!project || ticket.type !== "feature") return;
+    setCalibrating(true);
+    try {
+      const cycles = tickets.filter((x) => x.type === "cycle" && x.parent === ticket.id);
+      const cycleIds = new Set(cycles.map((c) => c.id));
+      const pulses = tickets.filter((x) => (x.type === "pulse" || x.type === "bug") && x.parent && cycleIds.has(x.parent));
+      const res = await calibrateFeatureFriction(project, ticket, cycles, pulses, settings);
+      await saveTicket({ ...ticket, frictionScore: res.frictionScore, appetiteMaxCycles: res.appetiteMaxCycles });
+      await reloadTickets();
+      setInfo(`Friction F${res.frictionScore} (Appetite ${res.appetiteMaxCycles} cycles) : ${res.justification}`);
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setCalibrating(false);
+    }
   };
 
   return (
@@ -135,6 +316,41 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
         <div className="tv-title" title="Modifier la fiche" onClick={() => onEdit(ticket)}>{ticket.title}</div>
         <div className="tv-meta">
           <span>CRÉÉ <b>{ticket.created.slice(0, 10) || "—"}</b></span>
+          <span>
+            ESTIMATION <b>🤖 {estimate.agentMinutes}m · 🧠 {estimate.humanMinutes}m</b>
+            {estimate.driftMinutes !== 0 && (
+              <b style={{ color: estimate.driftMinutes > 0 ? "#f59e0b" : undefined }}>
+                {" "}({estimate.driftMinutes > 0 ? `+${estimate.driftMinutes}m` : `${estimate.driftMinutes}m`})
+              </b>
+            )}
+          </span>
+          {ticket.type === "feature" && (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              FRICTION{" "}
+              <select
+                aria-label="Indice de Friction"
+                value={ticket.frictionScore ?? 2}
+                onChange={(e) => void setFriction(Number(e.target.value) as FrictionScore)}
+                style={{ fontSize: 11, padding: "1px 4px" }}
+              >
+                <option value={1}>F1</option>
+                <option value={2}>F2</option>
+                <option value={3}>F3</option>
+                <option value={4}>F4</option>
+                <option value={5}>F5</option>
+              </select>
+              <button
+                type="button"
+                className="ghost"
+                disabled={calibrating}
+                onClick={() => void calibrateAi()}
+                style={{ fontSize: 11, padding: "1px 5px" }}
+                title="Évaluer la Friction (1–5) avec l'agent Calibrator"
+              >
+                {calibrating ? "…" : "✨ IA"}
+              </button>
+            </span>
+          )}
           {hasWorkflowChoice && ticket.workflow && workflowAllowed(ticket.type, ticket.workflow) && <span>WORKFLOW <b>{ticket.workflow}</b></span>}
           {ticket.type === "bug" && ticket.cause && <span>CAUSE <b>{ticket.cause === "known" ? "connue" : "inconnue"}</b></span>}
           {gh && (
@@ -193,6 +409,23 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
           </button>
         </div>
       </div>
+      {ticketAlerts.length > 0 && (
+        <div className="tv-sec" style={{ borderColor: "rgba(245,158,11,0.45)", background: "rgba(245,158,11,0.06)" }}>
+          <div className="tv-h">
+            <span>⚡ Actions & Alertes PULSE ({ticketAlerts.length})</span>
+            {onOpenPulse && (
+              <button type="button" className="ghost" onClick={onOpenPulse} style={{ fontSize: 11, padding: 0, textDecoration: "underline" }}>
+                Ouvrir PULSE →
+              </button>
+            )}
+          </div>
+          {ticketAlerts.map((a) => (
+            <div key={a.id} style={{ fontSize: 12, marginTop: 4 }}>
+              {a.severity === "alert" ? "⚠" : "⚡"} <b>{a.title}</b> — <span className="muted">{a.detail}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="tv-split">
         <div className="tv-sec">
           <div className="tv-h"><span>Description</span></div>
@@ -205,6 +438,7 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
             <PromptEditor ticket={ticket} tickets={tickets} project={project} />
           ))}
       </div>
+      <TicketDoneSummary ticket={ticket} tickets={tickets} sessions={mine} repo={project?.repo} onSelect={onSelect} />
       <ProximityPanel project={project} ticket={ticket} tickets={tickets} />
       <div className="tv-sec">
         <div className="tv-h"><span>Sessions</span><span>{mine.length || ""}</span></div>

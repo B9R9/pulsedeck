@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { BugCause, LinkType, Project, Status, Ticket, TicketType } from "./types";
+import { api } from "./api";
+import type { BugCause, LinkType, Project, Settings, Status, Ticket, TicketType } from "./types";
 import { LINK_TYPES } from "./types";
 import {
   childrenOf,
@@ -21,6 +22,7 @@ export interface McpRequestEvent {
 export interface McpBridgeContext {
   getProjects: () => Project[];
   getActiveSlug: () => string | null;
+  getSettings?: () => Settings;
   onTicketsChanged: (slug: string, tickets: Ticket[]) => void;
 }
 
@@ -247,6 +249,57 @@ export async function handleMcpRpc(
       for (const rolled of rollupStatuses(next)) await saveTicket(rolled);
       ctx.onTicketsChanged(project.slug, next);
       return { deleted: ticket.id, project: project.slug };
+    }
+
+    case "forgejo_list_project_repos": {
+      const project = resolveProject(projects, activeSlug, params.project);
+      const settings = ctx.getSettings?.();
+      const forgejoUrl = (project.forgejoUrl || settings?.forgejoUrl || "http://localhost:3000").trim().replace(/\/+$/, "");
+      return {
+        project: project.slug,
+        forgejoUrl,
+        repos: project.forgejoRepos ?? [],
+      };
+    }
+
+    case "forgejo_publish": {
+      const project = resolveProject(projects, activeSlug, params.project);
+      const settings = ctx.getSettings?.();
+      const url = (project.forgejoUrl || settings?.forgejoUrl || "http://localhost:3000").trim();
+      const token = (project.forgejoToken || settings?.forgejoToken || "").trim();
+      if (!token) throw new Error("Token Forgejo manquant dans les réglages PulseDeck.");
+
+      const targetRepo = String(params.targetRepo ?? params.repo ?? "").trim();
+      if (!targetRepo) throw new Error("Paramètre 'targetRepo' requis (ex: owner/repo).");
+      const allowed = project.forgejoRepos ?? [];
+      if (allowed.length > 0 && !allowed.includes(targetRepo)) {
+        throw new Error(`Le dépôt « ${targetRepo} » n'est pas attribué au projet ${project.slug} (autorisés : ${allowed.join(", ")}).`);
+      }
+
+      const commitMessage = String(params.commitMessage ?? "").trim();
+      if (!commitMessage) throw new Error("Paramètre 'commitMessage' requis.");
+
+      const rawFiles = Array.isArray(params.files) ? params.files : [];
+      const files = rawFiles.map((f) => {
+        const obj = f as Record<string, unknown>;
+        return {
+          path: String(obj.path ?? ""),
+          content: String(obj.content ?? ""),
+        };
+      });
+      const deletePaths = Array.isArray(params.deletePaths) ? params.deletePaths.map(String) : undefined;
+
+      return await api.forgejoPublish({
+        url,
+        token,
+        targetRepo,
+        branch: typeof params.branch === "string" ? params.branch : undefined,
+        commitMessage,
+        files,
+        deletePaths,
+        prTitle: typeof params.prTitle === "string" ? params.prTitle : undefined,
+        prBody: typeof params.prBody === "string" ? params.prBody : undefined,
+      });
     }
 
     default:

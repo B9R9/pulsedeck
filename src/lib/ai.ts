@@ -1,17 +1,81 @@
 import { api } from "./api";
-import type { Project, Settings, Ticket } from "./types";
-import { engineBin, projectCwd } from "./vault";
+import type {
+  FrictionScore,
+  Project,
+  ProjectSkill,
+  PromptContract,
+  PulseExecutionMode,
+  PulseWeight,
+  Settings,
+  Ticket,
+} from "./types";
+import { askAi, projectCwd } from "./vault";
 import { resolvePrompt } from "./promptsConfig";
 import { computeProximityFromGraph, extractMentionedPaths, formatProximityMarkdown, resolvePromptProximity, type CodeGraphJson } from "./proximity";
 
 export interface PulseProposal {
   title: string;
   description: string;
+  weight?: PulseWeight;
+  executionMode?: PulseExecutionMode;
+  skillIds?: string[];
+  promptContract?: PromptContract;
 }
 export interface CycleProposal {
   title: string;
   description: string;
+  retryBudget?: number;
+  humanReviewMinutes?: number;
   pulses: PulseProposal[];
+}
+
+function parseWeight(v: unknown): PulseWeight | undefined {
+  const s = String(v ?? "").trim().toUpperCase();
+  return s === "LIGHT" || s === "STANDARD" || s === "HEAVY" ? s : undefined;
+}
+
+function parseMode(v: unknown): PulseExecutionMode | undefined {
+  const s = String(v ?? "").trim().toUpperCase();
+  return s === "AUTOPILOT" || s === "COPILOT" ? s : undefined;
+}
+
+function parseContract(v: unknown): PromptContract | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const contextFiles = Array.isArray(o.contextFiles) ? o.contextFiles.map(String).filter(Boolean) : [];
+  const constraints = Array.isArray(o.constraints) ? o.constraints.map(String).filter(Boolean) : [];
+  const objective = String(o.objective ?? "").trim();
+  const doneCriteria = String(o.doneCriteria ?? "").trim();
+  if (!contextFiles.length && !constraints.length && !objective && !doneCriteria) return undefined;
+  return { contextFiles, objective, constraints, doneCriteria };
+}
+
+function parsePulseProposal(p: any): PulseProposal {
+  return {
+    title: String(p?.title ?? "Pulse"),
+    description: String(p?.description ?? ""),
+    weight: parseWeight(p?.weight),
+    executionMode: parseMode(p?.executionMode),
+    skillIds: Array.isArray(p?.skillIds) ? p.skillIds.map(String).filter(Boolean) : undefined,
+    promptContract: parseContract(p?.promptContract),
+  };
+}
+
+function parseCycleProposal(c: any, withPulses: boolean): CycleProposal {
+  return {
+    title: String(c?.title ?? "Cycle"),
+    description: String(c?.description ?? ""),
+    retryBudget: Number.isFinite(Number(c?.retryBudget)) ? Math.max(1, Math.floor(Number(c.retryBudget))) : undefined,
+    humanReviewMinutes: Number.isFinite(Number(c?.humanReviewMinutes))
+      ? Math.max(5, Math.floor(Number(c.humanReviewMinutes)))
+      : undefined,
+    pulses: withPulses && Array.isArray(c?.pulses) ? c.pulses.map(parsePulseProposal) : [],
+  };
+}
+
+function skillsCatalogBlock(skills: ProjectSkill[]): string {
+  if (!skills.length) return "";
+  return `\nSkills PULSE disponibles :\n${skills.map((s) => `- ${s.slug} (${s.maturity}) : ${s.description}`).join("\n")}\n`;
 }
 
 function extractJson(text: string): unknown {
@@ -34,22 +98,24 @@ export function buildProposeCyclesPrompt(
   withPulses = true,
   settings?: Settings | null,
   proximityBlock = "",
+  skills: ProjectSkill[] = [],
 ): string {
+  const pulseSchema = `{"title": "...", "description": "ce qu'il faut faire, fichiers probables, critère d'acceptation", "weight": "LIGHT|STANDARD|HEAVY", "executionMode": "AUTOPILOT|COPILOT", "skillIds": ["slug"], "promptContract": {"contextFiles": ["src/..."], "objective": "...", "constraints": ["..."], "doneCriteria": "npm run build"}}`;
   const pulsePart = withPulses
-    ? `\nUne pulse est une unité de travail réalisable par une seule session IA (1 à 2 heures), avec un résultat vérifiable.\nPrévois en général 2 à 5 cycles et 2 à 6 pulses par cycle.`
+    ? `\nUne pulse est une unité de travail atomique PULSE (LIGHT 5m, STANDARD 15m, HEAVY 35m), avec un résultat vérifiable.\nPrévois en général 2 à 5 cycles et 2 à 6 pulses par cycle.`
     : `\nPrévois en général 2 à 5 cycles (sans détailler les pulses).`;
   const schema = withPulses
-    ? `[{"title": "...", "description": "objectif de l'étape, critère de fin", "pulses": [{"title": "...", "description": "ce qu'il faut faire, fichiers probables, critère d'acceptation"}]}]`
-    : `[{"title": "...", "description": "objectif de l'étape, critère de fin"}]`;
+    ? `[{"title": "...", "description": "objectif de l'étape, critère de fin", "retryBudget": 5, "humanReviewMinutes": 20, "pulses": [${pulseSchema}]}]`
+    : `[{"title": "...", "description": "objectif de l'étape, critère de fin", "retryBudget": 5, "humanReviewMinutes": 20}]`;
   const instruction = resolvePrompt("ai_propose_cycles", project, settings, { ticketId: feature.id });
   return `${GROUNDING}
 
 Projet : ${project.name}
 ${project.body}
 
-Feature ${feature.id} : ${feature.title}
+Feature ${feature.id} : ${feature.title} (Friction F${feature.frictionScore ?? 2})
 ${feature.body}
-${proximityBlock ? `\n${proximityBlock}\n` : ""}
+${skillsCatalogBlock(skills)}${proximityBlock ? `\n${proximityBlock}\n` : ""}
 ${instruction}${pulsePart}
 
 Réponds UNIQUEMENT avec un tableau JSON, sans texte autour :
@@ -62,20 +128,14 @@ export async function proposeCycles(
   feature: Ticket,
   settings: Settings,
   withPulses = true,
+  skills: ProjectSkill[] = [],
 ): Promise<CycleProposal[]> {
   const proximity = await resolvePromptProximity(project, feature, []);
-  const prompt = buildProposeCyclesPrompt(project, feature, withPulses, settings, proximity);
-  const out = await api.aiAsk(projectCwd(project), prompt, engineBin(settings), settings.engine);
+  const prompt = buildProposeCyclesPrompt(project, feature, withPulses, settings, proximity, skills);
+  const out = await askAi(projectCwd(project), prompt, settings);
   const data = extractJson(out);
   if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
-  return data.map((c: any) => ({
-    title: String(c.title ?? "Cycle"),
-    description: String(c.description ?? ""),
-    pulses:
-      withPulses && Array.isArray(c.pulses)
-        ? c.pulses.map((p: any) => ({ title: String(p.title ?? "Pulse"), description: String(p.description ?? "") }))
-        : [],
-  }));
+  return data.map((c: any) => parseCycleProposal(c, withPulses));
 }
 
 /** Construit le prompt de découpe d'un cycle existant en pulses. */
@@ -86,19 +146,20 @@ export function buildProposePulsesPrompt(
   existing: Ticket[],
   settings?: Settings | null,
   proximityBlock = "",
+  skills: ProjectSkill[] = [],
 ): string {
   return `${GROUNDING}
 
 Projet : ${project.name}
-${feature ? `Feature ${feature.id} : ${feature.title}\n${feature.body}\n` : ""}
+${feature ? `Feature ${feature.id} : ${feature.title} (Friction F${feature.frictionScore ?? 2})\n${feature.body}\n` : ""}
 Cycle ${cycle.id} : ${cycle.title}
 ${cycle.body}
-${proximityBlock ? `\n${proximityBlock}\n` : ""}
+${skillsCatalogBlock(skills)}${proximityBlock ? `\n${proximityBlock}\n` : ""}
 Pulses déjà prévues dans ce cycle :
 ${existing.map((p) => `- ${p.title}`).join("\n") || "(aucune)"}
 
 ${resolvePrompt("ai_propose_pulses", project, settings, { ticketId: cycle.id })}
-Réponds UNIQUEMENT avec un tableau JSON : [{"title": "...", "description": "..."}]`;
+Réponds UNIQUEMENT avec un tableau JSON : [{"title": "...", "description": "...", "weight": "LIGHT|STANDARD|HEAVY", "executionMode": "AUTOPILOT|COPILOT", "skillIds": ["slug"], "promptContract": {"contextFiles": ["src/..."], "objective": "...", "constraints": ["..."], "doneCriteria": "npm run build"}}]`;
 }
 
 /** Demande à Claude les pulses d'un cycle existant. */
@@ -108,19 +169,28 @@ export async function proposePulses(
   cycle: Ticket,
   existing: Ticket[],
   settings: Settings,
+  skills: ProjectSkill[] = [],
 ): Promise<PulseProposal[]> {
   const proximity = await resolvePromptProximity(project, cycle, existing, feature?.body ?? "");
-  const prompt = buildProposePulsesPrompt(project, feature, cycle, existing, settings, proximity);
-  const out = await api.aiAsk(projectCwd(project), prompt, engineBin(settings), settings.engine);
+  const prompt = buildProposePulsesPrompt(project, feature, cycle, existing, settings, proximity, skills);
+  const out = await askAi(projectCwd(project), prompt, settings);
   const data = extractJson(out);
   if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
-  return data.map((p: any) => ({ title: String(p.title ?? "Pulse"), description: String(p.description ?? "") }));
+  return data.map(parsePulseProposal);
 }
 
 export interface TicketSuggestion {
   title: string;
   description: string;
   cause?: "known" | "unknown";
+  frictionScore?: FrictionScore;
+  appetiteMaxCycles?: number;
+  retryBudget?: number;
+  humanReviewMinutes?: number;
+  weight?: PulseWeight;
+  executionMode?: PulseExecutionMode;
+  skillIds?: string[];
+  promptContract?: PromptContract;
   links: { type: string; id: string }[];
   cycles: CycleProposal[];
 }
@@ -134,6 +204,7 @@ export async function suggestTicket(
   body: string,
   parent: Ticket | undefined,
   settings: Settings,
+  skills: ProjectSkill[] = [],
 ): Promise<TicketSuggestion> {
   const known = all.slice(0, 80).map((t) => `- ${t.id} (${t.type}) ${t.title}`).join("\n") || "(aucun)";
   const kind = { feature: "feature", cycle: "cycle (étape d'une feature)", pulse: "pulse (une session IA)", bug: "fix (correction d'un défaut)" }[type];
@@ -158,7 +229,7 @@ L'utilisateur crée un ticket de type ${kind}. Il a écrit :
 Titre : ${title || "(vide)"}
 Description :
 ${body || "(vide)"}
-${proximityBlock}
+${skillsCatalogBlock(skills)}${proximityBlock}
 Tickets existants (pour les liens) :
 ${known}
 
@@ -166,26 +237,107 @@ ${resolvePrompt("ai_suggest_ticket", project, settings)}
 Liens : uniquement des identifiants de la liste ci-dessus, type parmi related, depends_on, blocks, duplicate. Aucun lien si rien n'est pertinent.
 ${type === "bug" ? 'Ajoute "cause": "known" si la cause est identifiée ou plausible, sinon "unknown".\n' : ""}${
     type === "feature"
-      ? 'Ajoute "cycles" : le découpage en cycles (étapes) et pulses ordonnées, 2 à 5 cycles, 2 à 6 pulses par cycle, chaque pulse = une session IA au résultat vérifiable.\n'
+      ? 'Ajoute "frictionScore" (entier 1 à 5), "appetiteMaxCycles" (entier >= 1) et "cycles" : le découpage en cycles (avec retryBudget, humanReviewMinutes) et pulses ordonnées (avec weight, executionMode, skillIds, promptContract), 2 à 5 cycles, 2 à 6 pulses par cycle.\n'
+      : ""
+  }${
+    type === "cycle"
+      ? 'Ajoute "retryBudget" (entier >= 1, défaut 5) et "humanReviewMinutes" (entier >= 5, défaut 20).\n'
+      : ""
+  }${
+    type === "pulse" || type === "bug"
+      ? 'Ajoute "weight" ("LIGHT"|"STANDARD"|"HEAVY"), "executionMode" ("AUTOPILOT"|"COPILOT"), "skillIds" (tableau de slugs) et "promptContract" ({"contextFiles": [], "objective": "...", "constraints": [], "doneCriteria": "..."}).\n'
       : ""
   }
 Réponds UNIQUEMENT avec un objet JSON :
-{"title": "titre amélioré, court", "description": "markdown", "links": [{"type": "related", "id": "XXX-1"}], "cause": "known", "cycles": [{"title": "...", "description": "...", "pulses": [{"title": "...", "description": "..."}]}]}`;
-  const out = await api.aiAsk(projectCwd(project), prompt, engineBin(settings), settings.engine);
+{"title": "titre amélioré, court", "description": "markdown", "frictionScore": 2, "appetiteMaxCycles": 3, "retryBudget": 5, "humanReviewMinutes": 20, "weight": "STANDARD", "executionMode": "AUTOPILOT", "skillIds": [], "promptContract": {"contextFiles": [], "objective": "", "constraints": [], "doneCriteria": ""}, "links": [{"type": "related", "id": "XXX-1"}], "cause": "known", "cycles": [{"title": "...", "description": "...", "retryBudget": 5, "humanReviewMinutes": 20, "pulses": [{"title": "...", "description": "...", "weight": "STANDARD", "executionMode": "AUTOPILOT", "skillIds": [], "promptContract": {"contextFiles": [], "objective": "", "constraints": [], "doneCriteria": ""}}]}]}`;
+  const out = await askAi(projectCwd(project), prompt, settings);
   const d: any = extractJson(out);
   if (!d || Array.isArray(d)) throw new Error("Réponse inattendue : " + out);
   const ids = new Set(all.map((t) => t.id));
+  const rawF = Number(d.frictionScore);
+  const frictionScore =
+    type === "feature" && Number.isFinite(rawF) ? (Math.min(5, Math.max(1, Math.round(rawF))) as FrictionScore) : undefined;
   return {
     title: String(d.title ?? title),
     description: String(d.description ?? body),
     cause: d.cause === "unknown" ? "unknown" : d.cause === "known" ? "known" : undefined,
+    frictionScore,
+    appetiteMaxCycles:
+      type === "feature" && Number.isFinite(Number(d.appetiteMaxCycles))
+        ? Math.max(1, Math.round(Number(d.appetiteMaxCycles)))
+        : undefined,
+    retryBudget:
+      type === "cycle" && Number.isFinite(Number(d.retryBudget)) ? Math.max(1, Math.round(Number(d.retryBudget))) : undefined,
+    humanReviewMinutes:
+      type === "cycle" && Number.isFinite(Number(d.humanReviewMinutes))
+        ? Math.max(5, Math.round(Number(d.humanReviewMinutes)))
+        : undefined,
+    weight: parseWeight(d.weight),
+    executionMode: parseMode(d.executionMode),
+    skillIds: Array.isArray(d.skillIds) ? d.skillIds.map(String).filter(Boolean) : undefined,
+    promptContract: parseContract(d.promptContract),
     links: (Array.isArray(d.links) ? d.links : []).filter((l: any) => l && ids.has(String(l.id))).map((l: any) => ({ type: String(l.type), id: String(l.id) })),
     cycles: type === "feature" && Array.isArray(d.cycles)
-      ? d.cycles.map((c: any) => ({
-          title: String(c.title ?? "Cycle"),
-          description: String(c.description ?? ""),
-          pulses: Array.isArray(c.pulses) ? c.pulses.map((p: any) => ({ title: String(p.title ?? "Pulse"), description: String(p.description ?? "") })) : [],
-        }))
+      ? d.cycles.map((c: any) => parseCycleProposal(c, true))
       : [],
+  };
+}
+
+export interface FrictionCalibrationResult {
+  frictionScore: FrictionScore;
+  appetiteMaxCycles: number;
+  justification: string;
+}
+
+/** Agent Calibrator : évalue l'Indice de Friction (1–5) et l'Appetite (cycles max) d'une Feature. */
+export async function calibrateFeatureFriction(
+  project: Project,
+  feature: Ticket,
+  cycles: Ticket[],
+  pulses: Ticket[],
+  settings: Settings,
+): Promise<FrictionCalibrationResult> {
+  const structure = cycles.length
+    ? cycles
+        .map((c) => {
+          const kids = pulses.filter((p) => p.parent === c.id);
+          return `- ${c.id} (${c.title}) : ${kids.length} pulse(s)`;
+        })
+        .join("\n")
+    : "(aucun cycle défini)";
+
+  const prompt = `${GROUNDING}
+
+Tu es **Calibrator**, l'agent de Phase Calibration de la méthode **PULSE**.
+Évalue l'Indice de Friction (1 à 5) et l'Appetite (nombre max de Cycles) pour cette Feature :
+- 1 (Déterministe ×1.0) : spec figée, pattern déjà en place, risque très faible.
+- 2 (Structurée ×1.2) : implémentation standard multi-fichiers bien cadrée.
+- 3 (Exploratoire ×1.5) : zone partiellement connue, arbitrages d'architecture ou d'UI.
+- 4 (Complexe ×1.9) : fort couplage, dépendances multiples, risques de régression.
+- 5 (R&D / Inconnue ×2.5) : prototype, API/infra non maîtrisée, forte incertitude.
+
+Projet : ${project.name}
+${project.body}
+
+Feature ${feature.id} : ${feature.title}
+${feature.body}
+
+Découpage actuel :
+${structure}
+
+Réponds UNIQUEMENT avec un objet JSON :
+{"frictionScore": 2, "appetiteMaxCycles": 3, "justification": "courte justification factuelle"}`;
+
+  const out = await askAi(projectCwd(project), prompt, settings);
+  const d: any = extractJson(out);
+  if (!d || Array.isArray(d)) throw new Error("Réponse inattendue : " + out);
+  const rawScore = Number(d.frictionScore);
+  const frictionScore = (Number.isFinite(rawScore) ? Math.min(5, Math.max(1, Math.round(rawScore))) : 2) as FrictionScore;
+  const rawAppetite = Number(d.appetiteMaxCycles);
+  const appetiteMaxCycles = Number.isFinite(rawAppetite) && rawAppetite >= 1 ? Math.round(rawAppetite) : Math.max(1, cycles.length || 2);
+  return {
+    frictionScore,
+    appetiteMaxCycles,
+    justification: String(d.justification ?? "").trim(),
   };
 }
