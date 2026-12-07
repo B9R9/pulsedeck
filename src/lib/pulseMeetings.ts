@@ -2,6 +2,7 @@ import { computeDriftAuditReport, computeProjectWip, computePulseAlerts, compute
 import type { Project, ProjectSkill, PulseRitualType, Settings, Ticket } from "./types";
 import { STATUS_LABELS } from "./types";
 import { askAi, projectCwd } from "./vault";
+import { resolvePrompt } from "./promptsConfig";
 
 export interface MeetingActionItem {
   id: string;
@@ -303,18 +304,16 @@ export function buildMeetingAnalysisPrompt(
   type: PulseRitualType,
   markdownDoc: string,
   project: Project,
+  settings?: Settings | null,
 ): string {
   const meta = MEETING_META[type];
-  return `Tu es **Chronicler**, l'agent de synthèse et d'observabilité PULSE pour le projet **${project.name}**.
-On prépare le meeting : **${meta.label}** (${meta.purpose}).
-
-Voici la documentation préparée :
-${markdownDoc}
-
-Produis :
-1. Un résumé exécutif court (< 3 phrases, factuel, zéro blabla).
-2. 2 à 4 points d'analyse concrets (risques, dérives, goulots).
-3. 2 à 4 actions prioritaires à mener.
+  const body = resolvePrompt("ai_meeting_chronicler", project, settings, {
+    projectName: project.name,
+    meetingLabel: meta.label,
+    meetingPurpose: meta.purpose,
+    markdownDoc,
+  });
+  return `${body}
 
 Réponds UNIQUEMENT avec un objet JSON valide :
 {"summary": "...", "analysis": ["..."], "actions": ["..."]}`;
@@ -330,7 +329,7 @@ export async function analyzeMeetingWithAi(
   project: Project,
   settings: Settings,
 ): Promise<AiMeetingAnalysis> {
-  const prompt = buildMeetingAnalysisPrompt(type, markdownDoc, project);
+  const prompt = buildMeetingAnalysisPrompt(type, markdownDoc, project, settings);
 
   const out = await askAi(projectCwd(project), prompt, settings);
   const fenced = out.match(/```(?:json)?\s*([\s\S]*?)```/);

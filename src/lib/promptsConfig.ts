@@ -202,6 +202,72 @@ export const PROMPT_TRIGGERS: PromptTriggerMeta[] = [
       "3. Données ou mocks nécessaires pour tester sereinement.",
     ].join("\n"),
   },
+  {
+    key: "ai_grounding",
+    label: "Grounding IA structurée (fragment)",
+    hint: "Directive d'exploration préalable injectée en tête des appels IA structurés (ai.ts).",
+    defaultValue:
+      "Consulte en priorité .pulsesdeck/code-graph.json (ou `node scripts/code-graph.mjs --query <mot>`) et n'ouvre que les fichiers P1/P2 utiles. Ne modifie aucun fichier.",
+  },
+  {
+    key: "ai_propose_cycles_with_pulses",
+    label: "Découpe Cycles — consigne avec pulses (fragment)",
+    hint: "Consigne ajoutée à ai_propose_cycles lorsque les pulses détaillées sont demandées.",
+    defaultValue: [
+      "Une pulse est une unité de travail atomique PULSE (LIGHT 5m, STANDARD 15m, HEAVY 35m), avec un résultat vérifiable.",
+      "Prévois en général 2 à 5 cycles et 2 à 6 pulses par cycle.",
+    ].join("\n"),
+  },
+  {
+    key: "ai_propose_cycles_no_pulses",
+    label: "Découpe Cycles — consigne sans pulses (fragment)",
+    hint: "Consigne ajoutée à ai_propose_cycles lorsque les pulses ne sont pas détaillées.",
+    defaultValue: "Prévois en général 2 à 5 cycles (sans détailler les pulses).",
+  },
+  {
+    key: "ai_calibrate_friction",
+    label: "Calibrator — grille de Friction & Appetite",
+    hint: "Rôle et barème F1–F5 de l'agent Calibrator (contexte projet et schéma JSON ajoutés automatiquement).",
+    defaultValue: [
+      "Tu es **Calibrator**, l'agent de Phase Calibration de la méthode **PULSE**.",
+      "Évalue l'Indice de Friction (1 à 5) et l'Appetite (nombre max de Cycles) pour cette Feature :",
+      "- 1 (Déterministe ×1.0) : spec figée, pattern déjà en place, risque très faible.",
+      "- 2 (Structurée ×1.2) : implémentation standard multi-fichiers bien cadrée.",
+      "- 3 (Exploratoire ×1.5) : zone partiellement connue, arbitrages d'architecture ou d'UI.",
+      "- 4 (Complexe ×1.9) : fort couplage, dépendances multiples, risques de régression.",
+      "- 5 (R&D / Inconnue ×2.5) : prototype, API/infra non maîtrisée, forte incertitude.",
+    ].join("\n"),
+  },
+  {
+    key: "ai_meeting_chronicler",
+    label: "Chronicler — analyse des rituels PULSE",
+    hint: "Variables : {{projectName}}, {{meetingLabel}}, {{meetingPurpose}}, {{markdownDoc}} (schéma JSON ajouté automatiquement).",
+    defaultValue: [
+      "Tu es **Chronicler**, l'agent de synthèse et d'observabilité PULSE pour le projet **{{projectName}}**.",
+      "On prépare le meeting : **{{meetingLabel}}** ({{meetingPurpose}}).",
+      "",
+      "Voici la documentation préparée :",
+      "{{markdownDoc}}",
+      "",
+      "Produis :",
+      "1. Un résumé exécutif court (< 3 phrases, factuel, zéro blabla).",
+      "2. 2 à 4 points d'analyse concrets (risques, dérives, goulots).",
+      "3. 2 à 4 actions prioritaires à mener.",
+    ].join("\n"),
+  },
+  {
+    key: "agent_grounding",
+    label: "Grounding Agents d'analyse (fragment)",
+    hint: "Directive d'exploration préalable injectée en tête des 6 agents d'analyse (featureAgents.ts).",
+    defaultValue:
+      "Consulte en priorité .pulsesdeck/code-graph.json (ou `node scripts/code-graph.mjs --query <mot>`) et n'ouvre que les fichiers concernés (P1/P2). Ne modifie aucun fichier.",
+  },
+  {
+    key: "agent_output_format",
+    label: "Format de sortie Agents d'analyse (fragment)",
+    hint: "Suffixe de formatage imposé en fin de prompt pour les 6 agents d'analyse.",
+    defaultValue: "Réponds en français, de façon structurée, concise et actionnable (listes courtes, fichiers exacts si trouvés).",
+  },
 ];
 
 const BY_KEY = new Map(PROMPT_TRIGGERS.map((t) => [t.key, t]));

@@ -120,8 +120,9 @@ export function buildProposeFeaturesPrompt(
   skills: ProjectSkill[] = [],
 ): string {
   const schema = `[{"title": "...", "description": "objectif, périmètre, critères de succès", "files": ["src/..."], "rationale": "pourquoi cette frontière de feature, friction choisie, risques et hors-périmètre", "frictionScore": 3, "appetiteMaxCycles": 2, "initialHorizonMinutes": 120, "dependsOnIndices": [0]}]`;
+  const grounding = resolvePrompt("ai_grounding", project, settings);
   const instruction = resolvePrompt("ai_propose_features", project, settings, { ticketId: flow.id });
-  return `${GROUNDING}
+  return `${grounding}
 
 Projet : ${project.name}
 ${compactText(project.body, 1200)}
@@ -169,9 +170,6 @@ const compactText = (s: string, max: number) => {
   const t = s.trim();
   return t.length <= max ? t : `${t.slice(0, max).trimEnd()}\n… [tronqué, ${t.length} car. au total]`;
 };
-
-const GROUNDING =
-  "Consulte en priorité .pulsesdeck/code-graph.json (ou `node scripts/code-graph.mjs --query <mot>`) et n'ouvre que les fichiers P1/P2 utiles. Ne modifie aucun fichier.";
 
 async function trackedAsk<T>(
   project: Project,
@@ -226,14 +224,17 @@ export function buildProposeCyclesPrompt(
   skills: ProjectSkill[] = [],
 ): string {
   const pulseSchema = `{"title": "...", "description": "ce qu'il faut faire, fichiers probables, critère d'acceptation", "rationale": "pourquoi cette pulse et ce découpage, risques ou alternatives écartées", "weight": "LIGHT|STANDARD|HEAVY", "executionMode": "AUTOPILOT|COPILOT", "skillIds": ["slug"], "promptContract": {"contextFiles": ["src/..."], "objective": "...", "constraints": ["..."], "doneCriteria": "npm run build"}}`;
-  const pulsePart = withPulses
-    ? `\nUne pulse est une unité de travail atomique PULSE (LIGHT 5m, STANDARD 15m, HEAVY 35m), avec un résultat vérifiable.\nPrévois en général 2 à 5 cycles et 2 à 6 pulses par cycle.`
-    : `\nPrévois en général 2 à 5 cycles (sans détailler les pulses).`;
+  const pulsePart = `\n${resolvePrompt(
+    withPulses ? "ai_propose_cycles_with_pulses" : "ai_propose_cycles_no_pulses",
+    project,
+    settings,
+  )}`;
   const schema = withPulses
     ? `[{"title": "...", "description": "objectif de l'étape, critère de fin", "files": ["src/..."], "rationale": "pourquoi ce cycle et son ordre, hypothèses clés", "retryBudget": 5, "humanReviewMinutes": 20, "pulses": [${pulseSchema}]}]`
     : `[{"title": "...", "description": "objectif de l'étape, critère de fin", "files": ["src/..."], "rationale": "pourquoi ce cycle et son ordre, hypothèses clés", "retryBudget": 5, "humanReviewMinutes": 20}]`;
+  const grounding = resolvePrompt("ai_grounding", project, settings);
   const instruction = resolvePrompt("ai_propose_cycles", project, settings, { ticketId: feature.id });
-  return `${GROUNDING}
+  return `${grounding}
 
 Projet : ${project.name}
 ${compactText(project.body, 1200)}
@@ -274,7 +275,8 @@ export function buildProposePulsesPrompt(
   proximityBlock = "",
   skills: ProjectSkill[] = [],
 ): string {
-  return `${GROUNDING}
+  const grounding = resolvePrompt("ai_grounding", project, settings);
+  return `${grounding}
 
 Projet : ${project.name}
 ${feature ? `Feature ${feature.id} : ${feature.title} (Friction F${feature.frictionScore ?? 2})\n${compactText(feature.body, 2000)}\n` : ""}
@@ -335,8 +337,9 @@ export function buildSuggestTicketPrompt(
   skills: ProjectSkill[] = [],
 ): string {
   const known = all.slice(0, 80).map((t) => `- ${t.id} (${t.type}) ${t.title}`).join("\n") || "(aucun)";
+  const grounding = resolvePrompt("ai_grounding", project, settings);
   const kind = { flow: "flow (parcours / initiative produit à découper en features)", feature: "feature", cycle: "cycle (étape d'une feature)", pulse: "pulse (une session IA)", bug: "fix (correction d'un défaut)" }[type];
-  return `${GROUNDING}
+  return `${grounding}
 
 Projet : ${project.name}
 ${project.body}
@@ -438,6 +441,7 @@ export function buildCalibrateFrictionPrompt(
   feature: Ticket,
   cycles: Ticket[],
   pulses: Ticket[],
+  settings?: Settings | null,
 ): string {
   const structure = cycles.length
     ? cycles
@@ -448,15 +452,11 @@ export function buildCalibrateFrictionPrompt(
         .join("\n")
     : "(aucun cycle défini)";
 
-  return `${GROUNDING}
+  const grounding = resolvePrompt("ai_grounding", project, settings);
+  const calibratorRole = resolvePrompt("ai_calibrate_friction", project, settings);
+  return `${grounding}
 
-Tu es **Calibrator**, l'agent de Phase Calibration de la méthode **PULSE**.
-Évalue l'Indice de Friction (1 à 5) et l'Appetite (nombre max de Cycles) pour cette Feature :
-- 1 (Déterministe ×1.0) : spec figée, pattern déjà en place, risque très faible.
-- 2 (Structurée ×1.2) : implémentation standard multi-fichiers bien cadrée.
-- 3 (Exploratoire ×1.5) : zone partiellement connue, arbitrages d'architecture ou d'UI.
-- 4 (Complexe ×1.9) : fort couplage, dépendances multiples, risques de régression.
-- 5 (R&D / Inconnue ×2.5) : prototype, API/infra non maîtrisée, forte incertitude.
+${calibratorRole}
 
 Projet : ${project.name}
 ${project.body}
@@ -479,7 +479,7 @@ export async function calibrateFeatureFriction(
   pulses: Ticket[],
   settings: Settings,
 ): Promise<FrictionCalibrationResult> {
-  const prompt = buildCalibrateFrictionPrompt(project, feature, cycles, pulses);
+  const prompt = buildCalibrateFrictionPrompt(project, feature, cycles, pulses, settings);
 
   const d: any = await trackedAsk(project, settings, "calibrate_friction", feature.id, prompt, (out) => {
     const parsed = extractJson(out);

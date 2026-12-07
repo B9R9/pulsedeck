@@ -342,4 +342,44 @@ describe("Prompts de référence (non-régression)", () => {
     }));
     assert.deepEqual(actualMeetings, EXPECTED.chronicler_all);
   });
+
+  it("puls-9 : surcharges prises en compte et schémas JSON préservés", () => {
+    const customSettings = {
+      ...settings,
+      prompts: {
+        ai_grounding: "GROUNDING_IA_CUSTOM",
+        ai_propose_cycles_with_pulses: "CYCLES_WITH_PULSES_CUSTOM",
+        ai_propose_cycles_no_pulses: "CYCLES_NO_PULSES_CUSTOM",
+        ai_calibrate_friction: "CALIBRATOR_CUSTOM",
+        ai_meeting_chronicler: "CHRONICLER_CUSTOM {{projectName}} {{meetingLabel}} {{meetingPurpose}} {{markdownDoc}}",
+        agent_grounding: "GROUNDING_AGENT_CUSTOM",
+        agent_output_format: "OUTPUT_FORMAT_CUSTOM",
+      },
+    };
+    const featPrompt = aiMod.buildProposeFeaturesPrompt(projectAuto, flow, customSettings);
+    assert.ok(featPrompt.startsWith("GROUNDING_IA_CUSTOM"));
+    assert.ok(featPrompt.includes("Réponds UNIQUEMENT avec un tableau JSON"));
+
+    const cycWith = aiMod.buildProposeCyclesPrompt(projectAuto, feature, true, customSettings);
+    assert.ok(cycWith.includes("CYCLES_WITH_PULSES_CUSTOM"));
+    assert.ok(cycWith.includes('"pulses": ['));
+
+    const cycNo = aiMod.buildProposeCyclesPrompt(projectAuto, feature, false, customSettings);
+    assert.ok(cycNo.includes("CYCLES_NO_PULSES_CUSTOM"));
+    assert.ok(cycNo.includes("Réponds UNIQUEMENT avec un tableau JSON"));
+
+    const calPrompt = aiMod.buildCalibrateFrictionPrompt(projectAuto, feature, [cycleEmpty], [pulseAuto], customSettings);
+    assert.ok(calPrompt.startsWith("GROUNDING_IA_CUSTOM"));
+    assert.ok(calPrompt.includes("CALIBRATOR_CUSTOM"));
+    assert.ok(calPrompt.includes('{"frictionScore": 2'));
+
+    const meetPrompt = meetingsMod.buildMeetingAnalysisPrompt("GATE_REVIEW", "DOC_TEST", projectAuto, customSettings);
+    assert.ok(meetPrompt.includes("CHRONICLER_CUSTOM DemoApp"));
+    assert.ok(meetPrompt.includes("DOC_TEST"));
+    assert.ok(meetPrompt.includes('{"summary": "...", "analysis": ["..."], "actions": ["..."]}'));
+
+    const agentPrompt = faMod.buildFeatureAgentPrompt(faMod.FEATURE_AGENTS[0], projectAuto, feature, [cycleEmpty], undefined, flow, customSettings);
+    assert.ok(agentPrompt.startsWith("GROUNDING_AGENT_CUSTOM"));
+    assert.ok(agentPrompt.endsWith("OUTPUT_FORMAT_CUSTOM"));
+  });
 });

@@ -17,9 +17,6 @@ const compactBody = (s: string, max: number) => {
   return t.length <= max ? t : `${t.slice(0, max).trimEnd()}\n… [tronqué, ${t.length} car.]`;
 };
 
-const GROUNDING =
-  "Consulte en priorité .pulsesdeck/code-graph.json (ou `node scripts/code-graph.mjs --query <mot>`) et n'ouvre que les fichiers concernés (P1/P2). Ne modifie aucun fichier.";
-
 export const FEATURE_AGENTS: FeatureAgent[] = [
   {
     id: "architecture",
@@ -98,14 +95,16 @@ export function buildFeatureAgentPrompt(
   const ticketHeader = `${TYPE_LABELS[ticket.type]} ${ticket.id} — ${ticket.title}`;
   const proximityBlock = proximityOverride ?? resolveAggregatedProximity(ticket, children);
 
+  const grounding = resolvePrompt("agent_grounding", project, settings);
+  const outputFormat = resolvePrompt("agent_output_format", project, settings);
   return [
-    GROUNDING,
+    grounding,
     instruction,
     `Projet : ${project.name}\n${compactBody(project.body || "(pas de description projet)", 1200)}`,
     ...(parentBlock ? [parentBlock] : []),
     `${ticketHeader}\n${compactBody(ticket.body || "(pas de description)", 5000)}${childrenBlock}`,
     ...(proximityBlock ? [proximityBlock] : []),
-    "Réponds en français, de façon structurée, concise et actionnable (listes courtes, fichiers exacts si trouvés).",
+    outputFormat,
   ].join("\n\n");
 }
 
