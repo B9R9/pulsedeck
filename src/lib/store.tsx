@@ -532,12 +532,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const r = runRef.current;
       if (!r.current || r.current.sessionId !== sessionId) return;
       const res = results.current.get(sessionId);
-      const success = code === 0 && !!res && !res.is_error;
+      const rec = (await api.listSessions()).find((x) => x.meta.sessionId === sessionId);
+      const stderrFailure = (rec?.lines ?? [])
+        .map((l) => { try { const j = JSON.parse(l); return typeof j.text === "string" ? j.text : l; } catch { return l; } })
+        .find((txt) => /jetski: no output produced|auto-denied/i.test(txt));
+      const success = code === 0 && !stderrFailure && (res ? !res.is_error : true);
       const all = await loadTickets(r.project!);
       const pulse = all.find((t) => t.id === r.current!.ticketId);
       if (pulse) {
         const proj = r.project ? projectsRef.current.find((x) => x.slug === r.project) : undefined;
-        const rec = (await api.listSessions()).find((x) => x.meta.sessionId === sessionId);
         if (proj) {
           const lines = rec?.lines ?? [];
           const logPath = await saveSessionRawLog(proj, pulse.id, sessionId, lines);
@@ -575,7 +578,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           pulse.retryCount = (pulse.retryCount ?? 0) + 1;
         }
         pulse.status = success ? (r.mode === "auto" ? "done" : "testing") : "failed";
-        if (!success) pulse.body = appendFailureNote(pulse.body, String(res?.result ?? "") || `Code de sortie ${code ?? "inconnu"}.`);
+        if (!success) {
+          const reason = stderrFailure || String(res?.result ?? "") || `Code de sortie ${code ?? "inconnu"}.`;
+          pulse.body = appendFailureNote(pulse.body, reason);
+        }
         await saveTicket(pulse);
         for (const t of rollupStatuses(all)) await saveTicket(t);
         const byId = new Map(all.map((t) => [t.id, t]));
