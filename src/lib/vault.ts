@@ -17,7 +17,7 @@ import type {
 } from "./types";
 import { LINK_TYPES, isLeaf } from "./types";
 import { STD_COLS, normType, normStatus, normalizeHeader, normalizeRow, parseCsv, toCsv } from "./csv";
-import { cleanPromptTemplates } from "./promptsConfig";
+import { cleanPromptLimits, cleanPromptTemplates } from "./promptsConfig";
 
 // Le vault est la source de vérité : un fichier Markdown + frontmatter YAML par élément.
 //
@@ -102,14 +102,30 @@ export async function loadSettings(): Promise<Settings> {
   if (!raw) return { ...DEFAULT_SETTINGS };
   try {
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_SETTINGS, ...parsed, prompts: cleanPromptTemplates(parsed.prompts) };
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      prompts: cleanPromptTemplates(parsed.prompts),
+      promptLimits: cleanPromptLimits(parsed.promptLimits),
+    };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
 }
 
 export const saveSettings = (s: Settings) =>
-  api.writeText(SETTINGS_PATH, JSON.stringify({ ...s, prompts: cleanPromptTemplates(s.prompts) }, null, 2) + "\n");
+  api.writeText(
+    SETTINGS_PATH,
+    JSON.stringify(
+      {
+        ...s,
+        prompts: cleanPromptTemplates(s.prompts),
+        promptLimits: cleanPromptLimits(s.promptLimits),
+      },
+      null,
+      2,
+    ) + "\n",
+  );
 
 // ---------- projets ----------
 

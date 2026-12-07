@@ -105,6 +105,8 @@ export type PromptTrigger =
 
 export type PromptTemplates = Partial<Record<PromptTrigger, string>>;
 
+export type PromptLimits = Partial<Record<PromptTrigger, number>>;
+
 export interface Project {
   slug: string;
   name: string;
@@ -213,6 +215,8 @@ export interface Settings {
   terminalAutoClose: boolean;
   /** Prompts par défaut par déclencheur (surchargeables par projet). */
   prompts?: PromptTemplates;
+  /** Limite maximale de tokens (approximative) par déclencheur de prompt. */
+  promptLimits?: PromptLimits;
   /** Provider du modèle local (ollama, lmstudio, vllm, llamacpp, localai, custom). */
   localAiProvider?: string;
   /** URL API compatible OpenAI pour l'agent local (Ollama / LM Studio). */

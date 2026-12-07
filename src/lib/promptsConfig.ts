@@ -1,4 +1,4 @@
-import type { Project, PromptTemplates, PromptTrigger, Settings } from "./types";
+import type { Project, PromptLimits, PromptTemplates, PromptTrigger, Settings } from "./types";
 
 export interface PromptTriggerMeta {
   key: PromptTrigger;
@@ -267,4 +267,22 @@ export function diffVariables(before: string, after: string): { missing: string[
     missing: [...beforeVars].filter((name) => !afterVars.has(name)),
     added: [...afterVars].filter((name) => !beforeVars.has(name)),
   };
+}
+
+/**
+ * Nettoie une map de limites de tokens par déclencheur : ne conserve que les
+ * clés connues avec un entier strictement positif (retourne undefined si vide).
+ */
+export function cleanPromptLimits(raw: unknown): PromptLimits | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const record = raw as Record<string, unknown>;
+  const out: PromptLimits = {};
+  for (const t of PROMPT_TRIGGERS) {
+    if (!Object.prototype.hasOwnProperty.call(raw, t.key)) continue;
+    const v = record[t.key];
+    if (typeof v === "number" && Number.isInteger(v) && v > 0) {
+      out[t.key] = v;
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
 }
