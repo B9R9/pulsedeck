@@ -465,4 +465,38 @@ describe("Prompts de référence (non-régression)", () => {
     assert.ok(prAiMod.buildPrAiPrompt(prAiMod.PR_AI_ACTIONS[3], prRow, null, customProject, customSettings).startsWith("GLOBAL_SUMMARY #42"));
     assert.ok(prAiMod.buildPrAiPrompt(prAiMod.PR_AI_ACTIONS[4], prRow, null, customProject, customSettings).startsWith("GLOBAL_FIX #42"));
   });
+
+  it("puls-11b : clés ForgejoView & CodeMapView (références, surcharges et caractères spéciaux $& / ${{)", async () => {
+    const promptsCfgMod = await vite.ssrLoadModule("/src/lib/promptsConfig.ts");
+    const prDefault = promptsCfgMod.resolvePrompt("ai_forgejo_audit_pr", projectAuto, settings, {
+      prNumber: 7,
+      prTitle: "Titre",
+      headRef: "feat/x",
+      baseRef: "main",
+      mission: "Revue $& $1",
+      diff: "${{ secrets.TOKEN }} + $&",
+    });
+    assert.ok(prDefault.includes("Revue $& $1"));
+    assert.ok(prDefault.includes("${{ secrets.TOKEN }} + $&"));
+
+    const customSettings = {
+      ...settings,
+      prompts: {
+        ai_forgejo_audit_pr: "FJ_PR #{{prNumber}} {{mission}}",
+        ai_forgejo_audit_branches: "FJ_BRANCHES {{owner}}/{{repoName}}",
+        ai_forgejo_audit_commit: "FJ_COMMIT {{shortSha}}",
+        ai_forgejo_ci_diagnostic: "FJ_CI {{ciCmd}} {{exitCode}}",
+        ai_forgejo_doc_sync: "FJ_DOC {{projectName}}",
+        ai_forgejo_obsidian_brain: "FJ_BRAIN {{projectPrefix}}",
+        ai_codemap_analysis: "CODEMAP_CUSTOM {{summaryJson}}",
+      },
+    };
+    assert.equal(promptsCfgMod.resolvePrompt("ai_forgejo_audit_pr", projectAuto, customSettings, { prNumber: 7, mission: "sec" }), "FJ_PR #7 sec");
+    assert.equal(promptsCfgMod.resolvePrompt("ai_forgejo_audit_branches", projectAuto, customSettings, { owner: "b", repoName: "p" }), "FJ_BRANCHES b/p");
+    assert.equal(promptsCfgMod.resolvePrompt("ai_forgejo_audit_commit", projectAuto, customSettings, { shortSha: "abc" }), "FJ_COMMIT abc");
+    assert.equal(promptsCfgMod.resolvePrompt("ai_forgejo_ci_diagnostic", projectAuto, customSettings, { ciCmd: "npm test", exitCode: 1 }), "FJ_CI npm test 1");
+    assert.equal(promptsCfgMod.resolvePrompt("ai_forgejo_doc_sync", projectAuto, customSettings, { projectName: "DemoApp" }), "FJ_DOC DemoApp");
+    assert.equal(promptsCfgMod.resolvePrompt("ai_forgejo_obsidian_brain", projectAuto, customSettings, { projectPrefix: "DEM" }), "FJ_BRAIN DEM");
+    assert.equal(promptsCfgMod.resolvePrompt("ai_codemap_analysis", projectAuto, customSettings, { summaryJson: "{}" }), "CODEMAP_CUSTOM {}");
+  });
 });

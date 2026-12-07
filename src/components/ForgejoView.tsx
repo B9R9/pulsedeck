@@ -6,6 +6,7 @@ import {
   type ForgejoPrDetail,
   type ForgejoRepoRow,
 } from "../lib/api";
+import { resolvePrompt } from "../lib/promptsConfig";
 import type { Project, Settings } from "../lib/types";
 import { useStore } from "../lib/store";
 import { askAi, projectCwd, saveProject } from "../lib/vault";
@@ -234,15 +235,14 @@ export function ForgejoView({ project, settings, onOpenSettings }: Props) {
           ? "Audit sécurité : injections, secrets, permissions, validation des entrées."
           : "Audit QA & tests : scénarios manquants, cas limites, tests à ajouter.";
     const diffSlice = prDetail.diff.slice(0, 14_000);
-    const prompt = [
-      `Tu audites la Pull Request Forgejo #${prDetail.number} : "${prDetail.title}" (${prDetail.headRef} -> ${prDetail.baseRef}).`,
-      `Mission : ${role}`,
-      "Réponds en français structuré (Markdown concis).",
-      "Diff :",
-      "```diff",
-      diffSlice || "(diff vide)",
-      "```",
-    ].join("\n");
+    const prompt = resolvePrompt("ai_forgejo_audit_pr", project, settings, {
+      prNumber: prDetail.number,
+      prTitle: prDetail.title,
+      headRef: prDetail.headRef,
+      baseRef: prDetail.baseRef,
+      mission: role,
+      diff: diffSlice || "(diff vide)",
+    });
     await askAgent(`Audit ${kind} PR #${prDetail.number}`, prompt);
   };
 
@@ -263,26 +263,25 @@ export function ForgejoView({ project, settings, onOpenSettings }: Props) {
     const list = overview.branches
       .map((b) => `- ${b.name} (${b.group}${b.isDefault ? ", défaut" : ""}${b.openPr ? `, PR #${b.openPr}` : ""}) · ${b.lastAuthor} · ${b.lastCommitAt}`)
       .join("\n");
-    const prompt = [
-      `Tu audites les branches du dépôt Forgejo ${overview.owner}/${overview.repoName} (branche par défaut : ${overview.defaultBranch}).`,
-      "Branches Forgejo :",
-      list,
-      shell?.stdout ? `\nDétail git branch -vv :\n${shell.stdout.slice(0, 4000)}` : "",
-      "\nDonne un plan d'action clair en français : branches à merger, branches à rebaser, branches obsolètes à supprimer.",
-    ].join("\n");
+    const prompt = resolvePrompt("ai_forgejo_audit_branches", project, settings, {
+      owner: overview.owner,
+      repoName: overview.repoName,
+      defaultBranch: overview.defaultBranch,
+      branchesList: list,
+      gitBranchDetail: shell?.stdout ? `\nDétail git branch -vv :\n${shell.stdout.slice(0, 4000)}` : "",
+    });
     await askAgent("Audit des branches", prompt);
   };
 
   const auditCommit = async (c: ForgejoCommitRow) => {
     const shell = await api.runLocalShell(cwd, `git show ${c.sha} --stat -p`).catch(() => null);
     const patch = (shell?.stdout ?? "").slice(0, 14_000);
-    const prompt = [
-      `Tu audites le commit ${c.shortSha} ("${c.message}" par ${c.author}).`,
-      "Vérifie : 1) bugs ou régressions potentiels, 2) secrets/données sensibles, 3) qualité & maintenabilité.",
-      "```diff",
-      patch || "(diff indisponible en local)",
-      "```",
-    ].join("\n");
+    const prompt = resolvePrompt("ai_forgejo_audit_commit", project, settings, {
+      shortSha: c.shortSha,
+      message: c.message,
+      author: c.author,
+      patch: patch || "(diff indisponible en local)",
+    });
     await askAgent(`Audit commit ${c.shortSha}`, prompt);
   };
 
@@ -299,13 +298,12 @@ export function ForgejoView({ project, settings, onOpenSettings }: Props) {
         setAiBusy(false);
         return;
       }
-      const prompt = [
-        `La commande CI "${ciCmd}" a échoué (code ${res.code}) sur le projet ${project?.name ?? cwd}.`,
-        "Analyse l'erreur, identifie la cause racine et propose le correctif exact :",
-        "```",
-        combined.slice(-10_000),
-        "```",
-      ].join("\n");
+      const prompt = resolvePrompt("ai_forgejo_ci_diagnostic", project, settings, {
+        ciCmd,
+        exitCode: res.code,
+        projectName: project?.name ?? cwd,
+        output: combined.slice(-10_000),
+      });
       await askAgent("Diagnostic CI/CD", prompt);
     } catch (e) {
       setAiStatus(`Erreur CI : ${e instanceof Error ? e.message : String(e)}`);
@@ -316,26 +314,22 @@ export function ForgejoView({ project, settings, onOpenSettings }: Props) {
   const runDocSyncAgent = async () => {
     if (!cwd) return;
     const diffRes = await api.runLocalShell(cwd, "git diff HEAD~1 --stat && git status -s").catch(() => null);
-    const prompt = [
-      `Tu es l'agent Doc Sync du projet ${project?.name ?? cwd}.`,
-      "À partir des changements récents ci-dessous, rédige les mises à jour nécessaires pour README.md et docs/ (sections impactées, nouvelles commandes ou comportements).",
-      "```",
-      (diffRes?.stdout ?? "(aucun diff)").slice(0, 8000),
-      "```",
-    ].join("\n");
+    const prompt = resolvePrompt("ai_forgejo_doc_sync", project, settings, {
+      projectName: project?.name ?? cwd,
+      diffStat: (diffRes?.stdout ?? "(aucun diff)").slice(0, 8000),
+    });
     await askAgent("Agent Doc Sync", prompt);
   };
 
   const runObsidianBrainAgent = async () => {
     if (!cwd || !project) return;
     const logRes = await api.runLocalShell(cwd, "git log -n 8 --oneline").catch(() => null);
-    const prompt = [
-      `Tu es l'agent Cerveau Obsidian du projet ${project.name} (${project.prefix}).`,
-      "Produis une note Markdown synthétique et actionnable pour Obsidian (architecture actuelle, décisions récentes, points de vigilance, liens utiles).",
-      "Commits récents :",
-      logRes?.stdout ?? "",
-      overview ? `PRs ouvertes : ${overview.prs.length}, Branches : ${overview.branches.length}` : "",
-    ].join("\n");
+    const prompt = resolvePrompt("ai_forgejo_obsidian_brain", project, settings, {
+      projectName: project.name,
+      projectPrefix: project.prefix,
+      recentCommits: logRes?.stdout ?? "",
+      repoStats: overview ? `PRs ouvertes : ${overview.prs.length}, Branches : ${overview.branches.length}` : "",
+    });
 
     const md = await askAgent("Agent Cerveau Obsidian", prompt);
     if (md) {

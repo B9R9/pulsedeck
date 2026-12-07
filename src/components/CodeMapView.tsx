@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { findFlowCandidates, traceExecutionFlow } from "../lib/codeFlow";
+import { resolvePrompt } from "../lib/promptsConfig";
 import type { Project, Settings } from "../lib/types";
 import { askAi, projectCwd } from "../lib/vault";
 import { CodeMap3D } from "./CodeMap3D";
@@ -224,17 +225,9 @@ export function CodeMapView({ project, settings }: Props) {
         hubFiles: (graph.analysis?.hubFiles ?? []).slice(0, 12),
         keyFunctions: (graph.analysis?.keyFunctions ?? []).slice(0, 15),
       };
-      const prompt = [
-        "Tu es un architecte logiciel. Voici le résumé structurel (graphe de code) du projet :",
-        "```json",
-        JSON.stringify(summary, null, 2),
-        "```",
-        "Produis une analyse claire et concise en français (Markdown) pour aider le développeur à comprendre rapidement le projet :",
-        "1. Architecture globale & rôle des domaines principaux.",
-        "2. Fichiers pivots (hubs) et pourquoi ils sont centraux.",
-        "3. Fonctions clefs (connexions, complexité, sensibilité) et flux principaux.",
-        "4. Points d'attention lors des modifications.",
-      ].join("\n");
+      const prompt = resolvePrompt("ai_codemap_analysis", project, settings, {
+        summaryJson: JSON.stringify(summary, null, 2),
+      });
 
       const res = await askAi(cwd, prompt, settings);
       let text = res.trim();
