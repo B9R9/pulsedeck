@@ -181,12 +181,18 @@ export const api = {
     resumeSessionId?: string;
     scriptedRunner?: boolean;
     runMode?: string;
+    workflow?: string;
+    maxParallel?: number;
+    ticketsCsv?: string;
   }) =>
     invoke<void>("start_session", {
       ...a,
       resumeSessionId: a.resumeSessionId ?? null,
       scriptedRunner: a.scriptedRunner ?? null,
       runMode: a.runMode ?? null,
+      workflow: a.workflow ?? null,
+      maxParallel: a.maxParallel ?? null,
+      ticketsCsv: a.ticketsCsv ?? null,
     }),
   stopSession: (sessionId: string) => invoke<void>("stop_session", { sessionId }),
   listSessions: () => invoke<SessionRecord[]>("list_sessions"),

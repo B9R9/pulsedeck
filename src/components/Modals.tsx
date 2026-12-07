@@ -490,10 +490,10 @@ export function ProjectModal({
               style={{ width: "auto", marginTop: 3 }}
             />
             <span style={{ fontSize: 12, lineHeight: 1.35 }}>
-              <b>⚡ Runner scripté déterministe (wf-pulse)</b>
+              <b>⚡ Runner scripté déterministe (wf-pulse &amp; wf-cycle parallèle)</b>
               <br />
               <span className="muted">
-                Exécute toute la plomberie en code à <b>0 token</b> (pre-scout, vérifs, guard, tests, métriques, livraison) et n'invoque l'IA que pour le code.
+                Exécute la plomberie à <b>0 token</b> et ordonnance les pulses d'un cycle en vagues parallèles (jusqu'à <code>maxParallel</code>) uniquement quand leurs fichiers P1 sont disjoints.
               </span>
             </span>
           </label>

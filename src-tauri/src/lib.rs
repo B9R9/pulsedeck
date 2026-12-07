@@ -468,6 +468,9 @@ fn start_session(
     resume_session_id: Option<String>,
     scripted_runner: Option<bool>,
     run_mode: Option<String>,
+    workflow: Option<String>,
+    max_parallel: Option<u32>,
+    tickets_csv: Option<String>,
 ) -> Result<(), String> {
     if engine.as_deref() == Some("local") {
         let cwd_path = PathBuf::from(expand_home(&cwd));
@@ -537,14 +540,24 @@ fn start_session(
         let prompt_file = write_prompt_file(&prompt)?;
         let eng_name = if is_agy { "agy" } else { "claude" };
         let rmode = run_mode.as_deref().unwrap_or("human");
+        let wf_name = workflow.as_deref().unwrap_or("wf-pulse");
+        let max_p = max_parallel.unwrap_or(2).clamp(1, 8);
+        let csv_rel = tickets_csv
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(".pulsesdeck/tickets/tickets.csv");
         let args = format!(
-            "{} --workflow wf-pulse --ticket {} --engine {} --bin {} --permission-mode {} --run-mode {} --prompt-file {}",
+            "{} --workflow {} --ticket {} --engine {} --bin {} --permission-mode {} --run-mode {} --max-parallel {} --tickets-csv {} --prompt-file {}",
             shell_quote(&runner_file.to_string_lossy()),
+            shell_quote(wf_name),
             shell_quote(&ticket_id),
             shell_quote(eng_name),
             shell_quote(&claude_path),
             shell_quote(&permission_mode),
             shell_quote(rmode),
+            max_p,
+            shell_quote(csv_rel),
             shell_quote(&prompt_file.to_string_lossy()),
         );
         let mut c = cli_command("", "node", &args, &cwd)?;

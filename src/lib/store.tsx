@@ -488,7 +488,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setFocus(rootOf(all, pulse));
       if (slugRef.current === p.slug) setTickets(all);
       const effWf = workflowFor(p, pulse);
-      const scriptedRunner = Boolean(p.scriptedWorkflow && effWf === "wf-pulse" && settingsRef.current.engine !== "local");
+      const scriptedRunner = Boolean(
+        p.scriptedWorkflow &&
+          (effWf === "wf-pulse" || effWf === "wf-cycle") &&
+          settingsRef.current.engine !== "local",
+      );
       await api.startSession({
         sessionId,
         ticketId: pulse.id,
@@ -504,6 +508,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         localAiModel: settingsRef.current.localAiModel,
         scriptedRunner,
         runMode: base.mode,
+        workflow: effWf ?? "wf-pulse",
+        maxParallel: p.maxParallel ?? 2,
+        ticketsCsv: p.ticketsCsv.trim() || ".pulsesdeck/tickets/tickets.csv",
       });
     },
     [setRun],

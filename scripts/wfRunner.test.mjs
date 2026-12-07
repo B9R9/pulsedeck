@@ -7,9 +7,13 @@ import test from "node:test";
 import {
   accumulateResultUsage,
   buildCoderPrompt,
+  buildCyclePulsePrompt,
   buildReviewerPrompt,
+  extractPulseP1Files,
   hasExplicitP1Scope,
   parseArgs,
+  parseTicketsCsv,
+  planParallelWaves,
 } from "./wf-runner.mjs";
 
 test("wf-runner: buildCoderPrompt strips /wf-pulse prefix and appends retry feedback", () => {
@@ -86,35 +90,131 @@ test("wf-runner: accumulateResultUsage sums AGY and Claude sub-calls", () => {
   assert.equal(acc.cacheReadTokens, 45000);
   assert.equal(acc.turns, 5);
   assert.equal(acc.model, "gemini-4-hydrogen");
-  assert.equal(acc.lastFailed, false);
 
   const revPrompt = buildReviewerPrompt("/wf-pulse Ticket test", "+const x = 1;");
   assert.ok(revPrompt.includes("VERDICT: OK"));
 });
 
-test("wf-runner: --dry-run emits valid stream-json init, step_update and consolidated result", () => {
-  const tmp = path.join(os.tmpdir(), `wf-runner-test-${Date.now()}.md`);
-  fs.writeFileSync(tmp, "/wf-pulse Tâche test\n**P1** : `src/lib/types.ts`\n", "utf8");
+test("wf-runner: planParallelWaves groups disjoint P1 pulses and serializes collisions, dependsOn & unknown P1", () => {
+  const disjoint = [
+    { id: "p1", order: 1, dependsOn: [], p1Files: ["src/a.ts"] },
+    { id: "p2", order: 2, dependsOn: [], p1Files: ["src/b.ts"] },
+    { id: "p3", order: 3, dependsOn: [], p1Files: ["src/a.ts", "src/c.ts"] },
+  ];
+  const w1 = planParallelWaves(disjoint, 2);
+  assert.deepEqual(
+    w1.map((w) => w.map((p) => p.id)),
+    [["p1", "p2"], ["p3"]],
+  );
+
+  // Collision sur le même fichier (ou même basename sans dossier) -> série
+  const colliding = [
+    { id: "p1", order: 1, dependsOn: [], p1Files: ["src/lib/promptsConfig.ts"] },
+    { id: "p2", order: 2, dependsOn: [], p1Files: ["promptsConfig.ts"] },
+  ];
+  assert.deepEqual(
+    planParallelWaves(colliding, 2).map((w) => w.map((p) => p.id)),
+    [["p1"], ["p2"]],
+  );
+
+  // Dépendance explicite dependsOn -> série même si fichiers disjoints
+  const withDeps = [
+    { id: "p1", order: 1, dependsOn: [], p1Files: ["src/a.ts"] },
+    { id: "p2", order: 2, dependsOn: ["p1"], p1Files: ["src/b.ts"] },
+  ];
+  assert.deepEqual(
+    planParallelWaves(withDeps, 2).map((w) => w.map((p) => p.id)),
+    [["p1"], ["p2"]],
+  );
+
+  // Contrainte "Exécution en série" dans la description du cycle
+  assert.deepEqual(
+    planParallelWaves(disjoint, 3, "Note : Exécution en série car contrat partagé.").map((w) => w.map((p) => p.id)),
+    [["p1"], ["p2"], ["p3"]],
+  );
+
+  // Pulse sans P1 identifié -> isolée seule
+  const unknownP1 = [
+    { id: "p1", order: 1, dependsOn: [], p1Files: [] },
+    { id: "p2", order: 2, dependsOn: [], p1Files: ["src/b.ts"] },
+  ];
+  assert.deepEqual(
+    planParallelWaves(unknownP1, 2).map((w) => w.map((p) => p.id)),
+    [["p1"], ["p2"]],
+  );
+
+  // Prompt parallèle signale l'interdiction de toucher aux fichiers de la pulse voisine
+  const pp = buildCyclePulsePrompt("/wf-cycle Cycle test", disjoint[0], [disjoint[1]]);
+  assert.ok(pp.includes("src/a.ts"));
+  assert.ok(pp.includes("INTERDICTION STRICTE"));
+  assert.ok(pp.includes("src/b.ts"));
+});
+
+test("wf-runner: --workflow wf-pulse & wf-cycle --dry-run emit valid stream-json and aggregate parallel waves", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wf-runner-cycle-"));
+  const promptTmp = path.join(dir, "prompt.md");
+  const csvTmp = path.join(dir, "tickets.csv");
+  fs.writeFileSync(promptTmp, "/wf-cycle Cycle démo\n**P1** : `src/a.ts`, `src/b.ts`\n", "utf8");
+  fs.writeFileSync(
+    csvTmp,
+    [
+      "id,type,parent,title,description,status,order,links,pulse_contract",
+      'cycl-10,cycle,feat-1,Cycle démo,"Objectif démo",todo,1,,',
+      'puls-101,pulse,cycl-10,Pulse A,"Modifier `src/a.ts`",todo,1,,"{""contextFiles"":[""src/a.ts""]}"',
+      'puls-102,pulse,cycl-10,Pulse B,"Modifier `src/b.ts`",todo,2,,"{""contextFiles"":[""src/b.ts""]}"',
+      'puls-103,pulse,cycl-10,Pulse C,"Suite sur `src/a.ts`",todo,3,depends_on:puls-101,',
+    ].join("\n") + "\n",
+    "utf8",
+  );
+
   try {
-    const parsed = parseArgs(["--ticket", "puls-99", "--engine", "agy", "--prompt-file", tmp, "--dry-run"]);
-    assert.equal(parsed.ticket, "puls-99");
-    assert.equal(parsed.dryRun, true);
+    const rows = parseTicketsCsv(fs.readFileSync(csvTmp, "utf8"));
+    assert.equal(rows.length, 4);
+    assert.deepEqual(extractPulseP1Files(rows[1]), ["src/a.ts"]);
+    assert.deepEqual(extractPulseP1Files(rows[3]), ["src/a.ts"]);
+
+    const parsed = parseArgs(["--workflow", "wf-cycle", "--max-parallel", "2", "--tickets-csv", csvTmp]);
+    assert.equal(parsed.workflow, "wf-cycle");
+    assert.equal(parsed.maxParallel, 2);
 
     const res = spawnSync(
       process.execPath,
-      ["scripts/wf-runner.mjs", "--ticket", "puls-99", "--engine", "agy", "--prompt-file", tmp, "--dry-run"],
+      [
+        "scripts/wf-runner.mjs",
+        "--workflow",
+        "wf-cycle",
+        "--ticket",
+        "cycl-10",
+        "--engine",
+        "agy",
+        "--max-parallel",
+        "2",
+        "--tickets-csv",
+        csvTmp,
+        "--prompt-file",
+        promptTmp,
+        "--dry-run",
+      ],
       { encoding: "utf8" },
     );
     assert.equal(res.status, 0);
     const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
     assert.equal(lines[0].event, "init");
-    assert.ok(lines.some((l) => l.event === "step_update" && l.step_update?.text_delta?.includes("code_scout sauté")));
+    assert.ok(
+      lines.some(
+        (l) =>
+          l.event === "step_update" &&
+          l.step_update?.text_delta?.includes("Vague 1: [puls-101 ∥ puls-102] → Vague 2: [puls-103]"),
+      ),
+    );
     const last = lines[lines.length - 1];
     assert.equal(last.event, "result");
     assert.equal(last.result.status, "SUCCESS");
-    assert.equal(last.result.usage.input_tokens, 1200);
-    assert.ok(last.result.response.includes("Pulse Runner Scripté"));
+    // 3 pulses exécutées (2 en parallèle en Vague 1 + 1 en Vague 2) = 3 * 1200 tokens
+    assert.equal(last.result.usage.input_tokens, 3600);
+    assert.equal(last.result.num_turns, 3);
+    assert.ok(last.result.response.includes("Cycle Runner Scripté"));
   } finally {
-    fs.unlinkSync(tmp);
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

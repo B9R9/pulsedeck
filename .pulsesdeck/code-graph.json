@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T18:51:34.396Z",
-  "sha": "c5cdccd",
+  "generatedAt": "2026-12-07T18:59:02.966Z",
+  "sha": "647bd18",
   "stats": {
     "totalFiles": 82,
-    "parsed": 9,
-    "reused": 73
+    "parsed": 7,
+    "reused": 75
   },
   "analysis": {
-    "totalFunctions": 557,
-    "totalLinks": 776,
+    "totalFunctions": 568,
+    "totalLinks": 799,
     "keyFunctions": [
       {
         "file": "src/lib/store.tsx",
@@ -18,8 +18,8 @@
         "exported": true,
         "callers": 1,
         "calls": 43,
-        "complexity": 309,
-        "lines": 821,
+        "complexity": 313,
+        "lines": 828,
         "sensitiveTags": [
           "exec",
           "fs-write",
@@ -28,7 +28,7 @@
         ],
         "reasons": [
           "connexions (44)",
-          "complexe (C:309, L:821)",
+          "complexe (C:313, L:828)",
           "sensible (exec, fs-write, auth/perm, network/ipc)"
         ],
         "score": 104
@@ -59,8 +59,8 @@
         "exported": true,
         "callers": 1,
         "calls": 25,
-        "complexity": 149,
-        "lines": 499,
+        "complexity": 153,
+        "lines": 503,
         "sensitiveTags": [
           "exec",
           "fs-write",
@@ -68,7 +68,7 @@
         ],
         "reasons": [
           "connexions (26)",
-          "complexe (C:149, L:499)",
+          "complexe (C:153, L:503)",
           "sensible (exec, fs-write, secrets)"
         ],
         "score": 73
@@ -317,6 +317,26 @@
         "score": 48
       },
       {
+        "file": "scripts/wf-runner.mjs",
+        "name": "runWfCycle",
+        "line": 897,
+        "exported": true,
+        "callers": 0,
+        "calls": 13,
+        "complexity": 76,
+        "lines": 255,
+        "sensitiveTags": [
+          "secrets",
+          "concurrence"
+        ],
+        "reasons": [
+          "connexions (13)",
+          "complexe (C:76, L:255)",
+          "sensible (secrets, concurrence)"
+        ],
+        "score": 48
+      },
+      {
         "file": "src/components/GithubView.tsx",
         "name": "GithubView",
         "line": 152,
@@ -332,27 +352,6 @@
           "connexions (13)",
           "complexe (C:78, L:592)",
           "sensible (fs-write)"
-        ],
-        "score": 47
-      },
-      {
-        "file": "scripts/wf-runner.mjs",
-        "name": "runWfPulse",
-        "line": 195,
-        "exported": true,
-        "callers": 0,
-        "calls": 10,
-        "complexity": 99,
-        "lines": 438,
-        "sensitiveTags": [
-          "exec",
-          "auth/perm",
-          "secrets"
-        ],
-        "reasons": [
-          "connexions (10)",
-          "complexe (C:99, L:438)",
-          "sensible (exec, auth/perm, secrets)"
         ],
         "score": 47
       },
@@ -1044,16 +1043,21 @@
       ]
     },
     "scripts/wf-runner.mjs": {
-      "hash": "f62f567f1b0a",
+      "hash": "3a9f8c45d3a1",
       "lang": "ts",
       "exports": [
         "accumulateResultUsage",
         "agyModeArgs",
         "buildCoderPrompt",
+        "buildCyclePulsePrompt",
         "buildReviewerPrompt",
         "claudePermissionMode",
+        "extractPulseP1Files",
         "hasExplicitP1Scope",
         "parseArgs",
+        "parseTicketsCsv",
+        "planParallelWaves",
+        "runWfCycle",
         "runWfPulse"
       ],
       "imports": [],
@@ -1064,42 +1068,88 @@
         "parseArgs": {
           "line": 21,
           "calls": [],
-          "lines": 29,
-          "complexity": 14,
+          "lines": 33,
+          "complexity": 17,
           "sensitiveTags": [
             "auth/perm"
           ]
         },
+        "parseTicketsCsv": {
+          "line": 57,
+          "calls": [],
+          "lines": 47,
+          "complexity": 20,
+          "sensitiveTags": []
+        },
+        "normRelPath": {
+          "line": 105,
+          "calls": [],
+          "lines": 8,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "extractPulseP1Files": {
+          "line": 115,
+          "calls": [
+            "scripts/wf-runner.mjs#normRelPath"
+          ],
+          "lines": 35,
+          "complexity": 21,
+          "sensitiveTags": []
+        },
+        "pathsCollide": {
+          "line": 151,
+          "calls": [],
+          "lines": 8,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "planParallelWaves": {
+          "line": 167,
+          "calls": [
+            "scripts/wf-runner.mjs#pathsCollide"
+          ],
+          "lines": 60,
+          "complexity": 19,
+          "sensitiveTags": []
+        },
         "buildCoderPrompt": {
-          "line": 52,
+          "line": 231,
           "calls": [],
           "lines": 25,
           "complexity": 3,
           "sensitiveTags": []
         },
+        "buildCyclePulsePrompt": {
+          "line": 258,
+          "calls": [],
+          "lines": 23,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
         "buildReviewerPrompt": {
-          "line": 79,
+          "line": 283,
           "calls": [],
           "lines": 17,
           "complexity": 2,
           "sensitiveTags": []
         },
         "hasExplicitP1Scope": {
-          "line": 98,
+          "line": 302,
           "calls": [],
           "lines": 8,
           "complexity": 8,
           "sensitiveTags": []
         },
         "accumulateResultUsage": {
-          "line": 108,
+          "line": 312,
           "calls": [],
           "lines": 31,
           "complexity": 28,
           "sensitiveTags": []
         },
         "agyModeArgs": {
-          "line": 140,
+          "line": 344,
           "calls": [],
           "lines": 6,
           "complexity": 4,
@@ -1108,7 +1158,7 @@
           ]
         },
         "claudePermissionMode": {
-          "line": 147,
+          "line": 351,
           "calls": [],
           "lines": 4,
           "complexity": 2,
@@ -1117,21 +1167,21 @@
           ]
         },
         "shellPath": {
-          "line": 152,
+          "line": 358,
           "calls": [],
           "lines": 4,
           "complexity": 2,
           "sensitiveTags": []
         },
         "wfScriptPath": {
-          "line": 157,
+          "line": 363,
           "calls": [],
           "lines": 5,
           "complexity": 2,
           "sensitiveTags": []
         },
         "runBashScript": {
-          "line": 163,
+          "line": 369,
           "calls": [
             "scripts/wf-runner.mjs#shellPath"
           ],
@@ -1140,7 +1190,7 @@
           "sensitiveTags": []
         },
         "runShellCmd": {
-          "line": 181,
+          "line": 387,
           "calls": [
             "scripts/wf-runner.mjs#shellPath"
           ],
@@ -1148,30 +1198,104 @@
           "complexity": 4,
           "sensitiveTags": []
         },
-        "runWfPulse": {
-          "line": 195,
+        "runProjectTests": {
+          "line": 401,
           "calls": [
             "scripts/wf-runner.mjs#runBashScript",
             "scripts/wf-runner.mjs#wfScriptPath",
-            "scripts/wf-runner.mjs#hasExplicitP1Scope",
+            "scripts/wf-runner.mjs#runShellCmd"
+          ],
+          "lines": 10,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "createRunnerHarness": {
+          "line": 412,
+          "calls": [
+            "scripts/wf-runner.mjs#runBashScript",
             "scripts/wf-runner.mjs#shellPath",
             "scripts/wf-runner.mjs#agyModeArgs",
             "scripts/wf-runner.mjs#claudePermissionMode",
-            "scripts/wf-runner.mjs#accumulateResultUsage",
-            "scripts/wf-runner.mjs#buildCoderPrompt",
-            "scripts/wf-runner.mjs#runShellCmd",
-            "scripts/wf-runner.mjs#buildReviewerPrompt"
+            "scripts/wf-runner.mjs#accumulateResultUsage"
           ],
-          "lines": 438,
-          "complexity": 99,
+          "lines": 253,
+          "complexity": 48,
           "sensitiveTags": [
             "exec",
             "auth/perm",
+            "concurrence"
+          ]
+        },
+        "runWfPulse": {
+          "line": 668,
+          "calls": [
+            "scripts/wf-runner.mjs#createRunnerHarness",
+            "scripts/wf-runner.mjs#runBashScript",
+            "scripts/wf-runner.mjs#wfScriptPath",
+            "scripts/wf-runner.mjs#hasExplicitP1Scope",
+            "scripts/wf-runner.mjs#buildCoderPrompt",
+            "scripts/wf-runner.mjs#runProjectTests",
+            "scripts/wf-runner.mjs#runShellCmd",
+            "scripts/wf-runner.mjs#buildReviewerPrompt"
+          ],
+          "lines": 186,
+          "complexity": 48,
+          "sensitiveTags": [
             "secrets"
+          ]
+        },
+        "ensureCycleBranch": {
+          "line": 857,
+          "calls": [
+            "scripts/wf-runner.mjs#runShellCmd"
+          ],
+          "lines": 15,
+          "complexity": 9,
+          "sensitiveTags": []
+        },
+        "commitWaveChanges": {
+          "line": 873,
+          "calls": [
+            "scripts/wf-runner.mjs#runShellCmd"
+          ],
+          "lines": 23,
+          "complexity": 7,
+          "sensitiveTags": []
+        },
+        "runWfCycle": {
+          "line": 897,
+          "calls": [
+            "scripts/wf-runner.mjs#createRunnerHarness",
+            "scripts/wf-runner.mjs#parseTicketsCsv",
+            "scripts/wf-runner.mjs#extractPulseP1Files",
+            "scripts/wf-runner.mjs#planParallelWaves",
+            "scripts/wf-runner.mjs#ensureCycleBranch",
+            "scripts/wf-runner.mjs#runShellCmd",
+            "scripts/wf-runner.mjs#runBashScript",
+            "scripts/wf-runner.mjs#wfScriptPath",
+            "scripts/wf-runner.mjs#buildCyclePulsePrompt",
+            "scripts/wf-runner.mjs#buildCoderPrompt",
+            "scripts/wf-runner.mjs#runProjectTests",
+            "scripts/wf-runner.mjs#commitWaveChanges",
+            "scripts/wf-runner.mjs#buildReviewerPrompt"
+          ],
+          "lines": 255,
+          "complexity": 76,
+          "sensitiveTags": [
+            "secrets",
+            "concurrence"
           ]
         }
       },
       "links": [
+        {
+          "from": "extractPulseP1Files",
+          "to": "scripts/wf-runner.mjs#normRelPath"
+        },
+        {
+          "from": "planParallelWaves",
+          "to": "scripts/wf-runner.mjs#pathsCollide"
+        },
         {
           "from": "runBashScript",
           "to": "scripts/wf-runner.mjs#shellPath"
@@ -1179,6 +1303,42 @@
         {
           "from": "runShellCmd",
           "to": "scripts/wf-runner.mjs#shellPath"
+        },
+        {
+          "from": "runProjectTests",
+          "to": "scripts/wf-runner.mjs#runBashScript"
+        },
+        {
+          "from": "runProjectTests",
+          "to": "scripts/wf-runner.mjs#wfScriptPath"
+        },
+        {
+          "from": "runProjectTests",
+          "to": "scripts/wf-runner.mjs#runShellCmd"
+        },
+        {
+          "from": "createRunnerHarness",
+          "to": "scripts/wf-runner.mjs#runBashScript"
+        },
+        {
+          "from": "createRunnerHarness",
+          "to": "scripts/wf-runner.mjs#shellPath"
+        },
+        {
+          "from": "createRunnerHarness",
+          "to": "scripts/wf-runner.mjs#agyModeArgs"
+        },
+        {
+          "from": "createRunnerHarness",
+          "to": "scripts/wf-runner.mjs#claudePermissionMode"
+        },
+        {
+          "from": "createRunnerHarness",
+          "to": "scripts/wf-runner.mjs#accumulateResultUsage"
+        },
+        {
+          "from": "runWfPulse",
+          "to": "scripts/wf-runner.mjs#createRunnerHarness"
         },
         {
           "from": "runWfPulse",
@@ -1194,23 +1354,11 @@
         },
         {
           "from": "runWfPulse",
-          "to": "scripts/wf-runner.mjs#shellPath"
-        },
-        {
-          "from": "runWfPulse",
-          "to": "scripts/wf-runner.mjs#agyModeArgs"
-        },
-        {
-          "from": "runWfPulse",
-          "to": "scripts/wf-runner.mjs#claudePermissionMode"
-        },
-        {
-          "from": "runWfPulse",
-          "to": "scripts/wf-runner.mjs#accumulateResultUsage"
-        },
-        {
-          "from": "runWfPulse",
           "to": "scripts/wf-runner.mjs#buildCoderPrompt"
+        },
+        {
+          "from": "runWfPulse",
+          "to": "scripts/wf-runner.mjs#runProjectTests"
         },
         {
           "from": "runWfPulse",
@@ -1219,11 +1367,71 @@
         {
           "from": "runWfPulse",
           "to": "scripts/wf-runner.mjs#buildReviewerPrompt"
+        },
+        {
+          "from": "ensureCycleBranch",
+          "to": "scripts/wf-runner.mjs#runShellCmd"
+        },
+        {
+          "from": "commitWaveChanges",
+          "to": "scripts/wf-runner.mjs#runShellCmd"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#createRunnerHarness"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#parseTicketsCsv"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#extractPulseP1Files"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#planParallelWaves"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#ensureCycleBranch"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#runShellCmd"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#runBashScript"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#wfScriptPath"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#buildCyclePulsePrompt"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#buildCoderPrompt"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#runProjectTests"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#commitWaveChanges"
+        },
+        {
+          "from": "runWfCycle",
+          "to": "scripts/wf-runner.mjs#buildReviewerPrompt"
         }
       ]
     },
     "scripts/wfRunner.test.mjs": {
-      "hash": "a17053c21ef2",
+      "hash": "26ab54b7994c",
       "lang": "ts",
       "exports": [],
       "imports": [
@@ -1784,7 +1992,7 @@
       "links": []
     },
     "src-tauri/src/lib.rs": {
-      "hash": "0405caf8dfa1",
+      "hash": "1fb2d8c1828d",
       "lang": "rust",
       "exports": [
         "expand_home",
@@ -1978,7 +2186,7 @@
         "start_session": {
           "line": 453,
           "calls": [],
-          "lines": 197,
+          "lines": 210,
           "complexity": 40,
           "sensitiveTags": [
             "exec",
@@ -1987,7 +2195,7 @@
           ]
         },
         "push_line": {
-          "line": 650,
+          "line": 663,
           "calls": [],
           "lines": 18,
           "complexity": 2,
@@ -1997,7 +2205,7 @@
           ]
         },
         "mcp_pending": {
-          "line": 668,
+          "line": 681,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -2006,21 +2214,21 @@
           ]
         },
         "mcp_runtime_path": {
-          "line": 673,
+          "line": 686,
           "calls": [],
           "lines": 4,
           "complexity": 1,
           "sensitiveTags": []
         },
         "write_runtime_file": {
-          "line": 677,
+          "line": 690,
           "calls": [],
           "lines": 13,
           "complexity": 3,
           "sensitiveTags": []
         },
         "write_http_json": {
-          "line": 690,
+          "line": 703,
           "calls": [],
           "lines": 8,
           "complexity": 1,
@@ -2029,7 +2237,7 @@
           ]
         },
         "handle_mcp_rpc": {
-          "line": 698,
+          "line": 711,
           "calls": [],
           "lines": 30,
           "complexity": 5,
@@ -2038,7 +2246,7 @@
           ]
         },
         "list_local_models": {
-          "line": 728,
+          "line": 741,
           "calls": [],
           "lines": 61,
           "complexity": 21,
@@ -2049,7 +2257,7 @@
           ]
         },
         "local_ai_ask": {
-          "line": 789,
+          "line": 802,
           "calls": [],
           "lines": 46,
           "complexity": 8,
@@ -2058,7 +2266,7 @@
           ]
         },
         "run_local_shell": {
-          "line": 835,
+          "line": 848,
           "calls": [],
           "lines": 30,
           "complexity": 6,
@@ -2068,7 +2276,7 @@
           ]
         },
         "mcp_reply": {
-          "line": 865,
+          "line": 878,
           "calls": [],
           "lines": 6,
           "complexity": 2,
@@ -2077,7 +2285,7 @@
           ]
         },
         "start_hook_server": {
-          "line": 871,
+          "line": 884,
           "calls": [],
           "lines": 65,
           "complexity": 13,
@@ -2087,7 +2295,7 @@
           ]
         },
         "agy_wf": {
-          "line": 936,
+          "line": 949,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -2096,7 +2304,7 @@
           ]
         },
         "agy_to_claude": {
-          "line": 941,
+          "line": 954,
           "calls": [],
           "lines": 69,
           "complexity": 13,
@@ -2105,7 +2313,7 @@
           ]
         },
         "handle_hook": {
-          "line": 1010,
+          "line": 1023,
           "calls": [],
           "lines": 53,
           "complexity": 14,
@@ -2114,7 +2322,7 @@
           ]
         },
         "hook_settings": {
-          "line": 1063,
+          "line": 1076,
           "calls": [],
           "lines": 23,
           "complexity": 5,
@@ -2123,7 +2331,7 @@
           ]
         },
         "ensure_agy_hooks": {
-          "line": 1086,
+          "line": 1099,
           "calls": [],
           "lines": 21,
           "complexity": 5,
@@ -2132,7 +2340,7 @@
           ]
         },
         "stop_session": {
-          "line": 1107,
+          "line": 1120,
           "calls": [],
           "lines": 11,
           "complexity": 3,
@@ -2141,7 +2349,7 @@
           ]
         },
         "list_sessions": {
-          "line": 1118,
+          "line": 1131,
           "calls": [],
           "lines": 8,
           "complexity": 1,
@@ -2150,7 +2358,7 @@
           ]
         },
         "ai_ask": {
-          "line": 1126,
+          "line": 1139,
           "calls": [],
           "lines": 47,
           "complexity": 20,
@@ -2161,7 +2369,7 @@
           ]
         },
         "open_in_terminal": {
-          "line": 1173,
+          "line": 1186,
           "calls": [],
           "lines": 102,
           "complexity": 22,
@@ -2171,7 +2379,7 @@
           ]
         },
         "term_windows": {
-          "line": 1275,
+          "line": 1288,
           "calls": [],
           "lines": 6,
           "complexity": 1,
@@ -2180,7 +2388,7 @@
           ]
         },
         "term_tabs": {
-          "line": 1281,
+          "line": 1294,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -2189,7 +2397,7 @@
           ]
         },
         "osascript": {
-          "line": 1286,
+          "line": 1299,
           "calls": [],
           "lines": 10,
           "complexity": 3,
@@ -2198,7 +2406,7 @@
           ]
         },
         "run_in_terminal": {
-          "line": 1296,
+          "line": 1309,
           "calls": [],
           "lines": 29,
           "complexity": 11,
@@ -2207,7 +2415,7 @@
           ]
         },
         "terminal_tab_action": {
-          "line": 1325,
+          "line": 1338,
           "calls": [],
           "lines": 30,
           "complexity": 14,
@@ -2216,14 +2424,14 @@
           ]
         },
         "focus_terminal": {
-          "line": 1355,
+          "line": 1368,
           "calls": [],
           "lines": 6,
           "complexity": 1,
           "sensitiveTags": []
         },
         "close_terminal": {
-          "line": 1361,
+          "line": 1374,
           "calls": [],
           "lines": 9,
           "complexity": 2,
@@ -2233,21 +2441,21 @@
           ]
         },
         "open_sessions_window": {
-          "line": 1370,
+          "line": 1383,
           "calls": [],
           "lines": 17,
           "complexity": 2,
           "sensitiveTags": []
         },
         "build_menu": {
-          "line": 1387,
+          "line": 1400,
           "calls": [],
           "lines": 82,
           "complexity": 39,
           "sensitiveTags": []
         },
         "run_code_graph": {
-          "line": 1469,
+          "line": 1482,
           "calls": [],
           "lines": 49,
           "complexity": 11,
@@ -2257,42 +2465,42 @@
           ]
         },
         "llama_port_open": {
-          "line": 1518,
+          "line": 1531,
           "calls": [],
           "lines": 5,
           "complexity": 1,
           "sensitiveTags": []
         },
         "find_llama_server_bin": {
-          "line": 1523,
+          "line": 1536,
           "calls": [],
           "lines": 9,
           "complexity": 3,
           "sensitiveTags": []
         },
         "scan_gguf_dir": {
-          "line": 1532,
+          "line": 1545,
           "calls": [],
           "lines": 15,
           "complexity": 6,
           "sensitiveTags": []
         },
         "discover_llama_models": {
-          "line": 1547,
+          "line": 1560,
           "calls": [],
           "lines": 18,
           "complexity": 2,
           "sensitiveTags": []
         },
         "list_llama_gguf_models": {
-          "line": 1565,
+          "line": 1578,
           "calls": [],
           "lines": 5,
           "complexity": 1,
           "sensitiveTags": []
         },
         "llama_server_status": {
-          "line": 1570,
+          "line": 1583,
           "calls": [],
           "lines": 27,
           "complexity": 5,
@@ -2301,7 +2509,7 @@
           ]
         },
         "start_llama_server": {
-          "line": 1597,
+          "line": 1610,
           "calls": [],
           "lines": 66,
           "complexity": 21,
@@ -2311,7 +2519,7 @@
           ]
         },
         "stop_llama_server": {
-          "line": 1663,
+          "line": 1676,
           "calls": [],
           "lines": 11,
           "complexity": 3,
@@ -2320,7 +2528,7 @@
           ]
         },
         "run": {
-          "line": 1674,
+          "line": 1687,
           "calls": [],
           "lines": 100,
           "complexity": 8,
@@ -4495,7 +4703,7 @@
       ]
     },
     "src/components/Modals.tsx": {
-      "hash": "9ba173c6326e",
+      "hash": "278a28344546",
       "lang": "ts",
       "exports": [
         "Modal",
@@ -5873,7 +6081,7 @@
       ]
     },
     "src/components/TicketsView.tsx": {
-      "hash": "b49fd38f7d4b",
+      "hash": "0168d23ff37b",
       "lang": "ts",
       "exports": [
         "TicketsView"
@@ -5962,8 +6170,8 @@
             "src/components/FeatureAgentsPanel.tsx#FeatureAgentsPanel",
             "src/components/TicketsView.tsx#PromptEditor"
           ],
-          "lines": 499,
-          "complexity": 149,
+          "lines": 503,
+          "complexity": 153,
           "sensitiveTags": [
             "exec",
             "fs-write",
@@ -7154,7 +7362,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "hash": "20ba4d354aec",
+      "hash": "8867e63342f6",
       "lang": "ts",
       "exports": [
         "CliCheck",
@@ -9262,7 +9470,7 @@
       ]
     },
     "src/lib/store.tsx": {
-      "hash": "8b91a5d79c9a",
+      "hash": "ad69491d19a1",
       "lang": "ts",
       "exports": [
         "PlanOptions",
@@ -9414,8 +9622,8 @@
             "src/lib/vault.ts#writeJournal",
             "src/lib/vault.ts#newTicket"
           ],
-          "lines": 821,
-          "complexity": 309,
+          "lines": 828,
+          "complexity": 313,
           "sensitiveTags": [
             "exec",
             "fs-write",
