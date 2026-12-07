@@ -276,46 +276,53 @@ export function WorkflowMap({
                   {cycleWaves.length} vague(s) · plafond {maxParallel} en parallèle
                 </span>
               </div>
-              <div className="wf-waves-list">
-                {cycleWaves.map((w) => {
+              <div className="wf-waves-pipeline">
+                {cycleWaves.map((w, idx) => {
                   const isWaveRunning = w.pulses.some((p) => p.ticket.status === "running");
                   const isWaveDone = w.pulses.every((p) => p.ticket.status === "done");
                   const isWaveFail = w.pulses.some((p) => p.ticket.status === "failed");
                   const waveCls = isWaveRunning ? "running" : isWaveFail ? "failed" : isWaveDone ? "done" : "pending";
                   return (
-                    <div key={w.index} className={`wf-wave-row ${waveCls} ${w.pulses.length > 1 ? "is-parallel" : ""}`}>
-                      <div className="wf-wave-meta">
-                        <b>Vague {w.index}</b>
-                        <span className={`wf-wave-badge ${w.pulses.length > 1 ? "parallel" : "serial"}`}>
-                          {w.pulses.length > 1 ? `∥ ×${w.pulses.length}` : "Série"}
-                        </span>
-                        <span className="wf-wave-reason">{w.reason}</span>
-                      </div>
-                      <div className="wf-wave-lanes">
-                        {w.pulses.map((p) => (
-                          <button
-                            key={p.ticket.id}
-                            type="button"
-                            className={`wf-wave-card st-${p.ticket.status}`}
-                            onClick={() => onOpenTicket?.(p.ticket)}
-                            title={`${p.ticket.id} · ${p.ticket.title} — ${STATUS_LABELS[p.ticket.status]}`}
-                          >
-                            <div className="wf-wave-card-top">
-                              <span className={`dot ${p.ticket.status}`} />
-                              <b>{p.ticket.id}</b>
-                              <span className="wf-wave-card-st">{STATUS_LABELS[p.ticket.status]}</span>
-                            </div>
-                            <div className="wf-wave-card-title">{p.ticket.title}</div>
-                            {p.p1Files.length > 0 && (
-                              <div className="wf-wave-files">
-                                {p.p1Files.slice(0, 3).map((f) => (
-                                  <code key={f}>{f.split("/").pop()}</code>
-                                ))}
-                                {p.p1Files.length > 3 && <code>+{p.p1Files.length - 3}</code>}
+                    <div key={w.index} className="wf-wave-stage">
+                      {idx > 0 && (
+                        <div className={`wf-wave-arrow ${waveCls}`} aria-hidden="true">
+                          →
+                        </div>
+                      )}
+                      <div className={`wf-wave-col ${waveCls} ${w.pulses.length > 1 ? "is-parallel" : ""}`}>
+                        <div className="wf-wave-meta">
+                          <b>Vague {w.index}</b>
+                          <span className={`wf-wave-badge ${w.pulses.length > 1 ? "parallel" : "serial"}`}>
+                            {w.pulses.length > 1 ? `∥ ×${w.pulses.length}` : "Série"}
+                          </span>
+                        </div>
+                        <div className="wf-wave-reason" title={w.reason}>{w.reason}</div>
+                        <div className="wf-wave-lanes">
+                          {w.pulses.map((p) => (
+                            <button
+                              key={p.ticket.id}
+                              type="button"
+                              className={`wf-wave-card st-${p.ticket.status}`}
+                              onClick={() => onOpenTicket?.(p.ticket)}
+                              title={`${p.ticket.id} · ${p.ticket.title} — ${STATUS_LABELS[p.ticket.status]}`}
+                            >
+                              <div className="wf-wave-card-top">
+                                <span className={`dot ${p.ticket.status}`} />
+                                <b>{p.ticket.id}</b>
+                                <span className="wf-wave-card-st">{STATUS_LABELS[p.ticket.status]}</span>
                               </div>
-                            )}
-                          </button>
-                        ))}
+                              <div className="wf-wave-card-title">{p.ticket.title}</div>
+                              {p.p1Files.length > 0 && (
+                                <div className="wf-wave-files">
+                                  {p.p1Files.slice(0, 3).map((f) => (
+                                    <code key={f}>{f.split("/").pop()}</code>
+                                  ))}
+                                  {p.p1Files.length > 3 && <code>+{p.p1Files.length - 3}</code>}
+                                </div>
+                              )}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   );

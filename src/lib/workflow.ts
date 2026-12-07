@@ -210,6 +210,7 @@ export function computeCycleWaves(cycle: Ticket, children: Ticket[], maxParallel
     }
     const wave: CycleWavePulse[] = [];
     const reserved: string[] = [];
+    const conflictFiles = new Set<string>();
     let reason = "";
     for (const cand of ready) {
       if (wave.length >= cap) break;
@@ -217,8 +218,9 @@ export function computeCycleWaves(cycle: Ticket, children: Ticket[], maxParallel
         if (!wave.length) { wave.push(cand); reason = "P1 non précisé"; break; }
         continue;
       }
-      if (cand.p1Files.some((f) => reserved.some((rf) => p1Collide(f, rf)))) {
-        reason ||= "collision P1 évitée";
+      const hit = cand.p1Files.find((f) => reserved.some((rf) => p1Collide(f, rf)));
+      if (hit) {
+        conflictFiles.add(hit.split("/").pop() ?? hit);
         continue;
       }
       wave.push(cand);
@@ -226,10 +228,13 @@ export function computeCycleWaves(cycle: Ticket, children: Ticket[], maxParallel
     }
     if (!wave.length) wave.push(ready[0]);
     for (const p of wave) placed.add(p.ticket.id);
+    if (conflictFiles.size) {
+      reason = `collision P1 (${[...conflictFiles].slice(0, 2).join(", ")})`;
+    }
     waves.push({
       index: waves.length + 1,
       pulses: wave,
-      reason: wave.length > 1 ? `∥ ${wave.length} en parallèle (P1 disjoints)` : forceSerial ? "série imposée" : reason || "série",
+      reason: wave.length > 1 ? `∥ ${wave.length} en parallèle` : forceSerial ? "série imposée" : reason || "série",
     });
   }
   return waves;
