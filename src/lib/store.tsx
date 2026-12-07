@@ -3,6 +3,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import { checkAllClis, type CliStatus } from "./configCheck";
 import { buildSessionPrompt } from "./prompt";
+import { resolvePrompt } from "./promptsConfig";
 import type { HudActionPayload, HudSyncPayload } from "./multiscreen";
 import { proposeCycles, proposeFeatures, proposePulses } from "./ai";
 import {
@@ -574,13 +575,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const useNativeResume = Boolean(resumeId && (targetEngine === "agy" || targetEngine === "claude"));
       const prompt = useNativeResume
         ? cleanReply
-        : [
-            `Réponse utilisateur sur le ticket ${ticket.id} (${ticket.title}) :`,
-            "",
-            cleanReply,
-            "",
-            "Applique cette réponse dans le dépôt et mets à jour le bilan du ticket.",
-          ].join("\n");
+        : resolvePrompt("session_reply_followup", p, settingsRef.current, {
+            ticketId: ticket.id,
+            ticketTitle: ticket.title,
+            replyText: cleanReply,
+          });
 
       const all = await loadTickets(p.slug);
       const pulse = all.find((t) => t.id === ticket.id);

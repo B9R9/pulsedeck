@@ -395,4 +395,50 @@ describe("Prompts de référence (non-régression)", () => {
     const flowLines = consignesMod.consignes(flow, "wf-feat", [feature], 2, flowProject, settings);
     assert.equal(flowLines[0], "Flow custom flow-1");
   });
+
+  it("puls-10 : surcharges session_* (executor, modes, debug, consignes, reply) prises en compte", async () => {
+    const customSettings = {
+      ...settings,
+      prompts: {
+        session_executor_role: "EXEC_CUSTOM {{ticketId}} {{executionMode}} {{weight}}",
+        session_mode_auto: "AUTO_CUSTOM {{ticketsCsv}}",
+        session_mode_manual: "MANUAL_CUSTOM {{ticketsCsv}}",
+        session_debug_note: "DEBUG_CUSTOM",
+        session_consigne_no_wf: "NOWF_1\nNOWF_2",
+        session_consigne_hitl: "HITL_CUSTOM",
+        session_consigne_summary: "SUMMARY_CUSTOM",
+        session_reply_followup: "REPLY_CUSTOM {{ticketId}} {{replyText}}",
+      },
+    };
+    const execCtx = promptMod.assemblePulseExecutionContext(pulseAuto, [skillVerified], projectAuto, customSettings);
+    assert.ok(execCtx.includes("EXEC_CUSTOM puls-1 AUTOPILOT STANDARD"));
+
+    const autoPrompt = await promptMod.generateSessionPrompt(projectAuto, all, pulseAuto, customSettings, [skillVerified]);
+    assert.ok(autoPrompt.includes("AUTO_CUSTOM .pulsesdeck/tickets/tickets.csv"));
+    assert.ok(autoPrompt.includes("EXEC_CUSTOM puls-1 AUTOPILOT STANDARD"));
+
+    const manPrompt = await promptMod.generateSessionPrompt(projectHuman, all, pulseAuto, customSettings, [skillVerified]);
+    assert.ok(manPrompt.includes("MANUAL_CUSTOM .pulsesdeck/tickets/tickets.csv"));
+
+    const dbgPrompt = await promptMod.generateSessionPrompt(projectAuto, all, bugDebug, customSettings, [skillVerified]);
+    assert.ok(dbgPrompt.includes("DEBUG_CUSTOM"));
+
+    assert.deepEqual(consignesMod.consignes(pulseAuto, null, [], 2, projectAuto, customSettings), [
+      "NOWF_1",
+      "NOWF_2",
+      "SUMMARY_CUSTOM",
+    ]);
+    assert.deepEqual(consignesMod.consignes(bugDebug, "wf-debug", [], 2, projectAuto, customSettings), [
+      "DEBUG_CUSTOM",
+      "HITL_CUSTOM",
+    ]);
+
+    const promptsCfgMod = await vite.ssrLoadModule("/src/lib/promptsConfig.ts");
+    const reply = promptsCfgMod.resolvePrompt("session_reply_followup", projectAuto, customSettings, {
+      ticketId: "puls-1",
+      ticketTitle: "Titre",
+      replyText: "OK",
+    });
+    assert.equal(reply, "REPLY_CUSTOM puls-1 OK");
+  });
 });

@@ -91,7 +91,12 @@ export const setPromptOverride = (t: Ticket, v: string | null) => {
  * [3. Minimal Context: context_files du prompt_contract]
  * [4. Pulse Objective & Constraints + Done Criteria]
  */
-export function assemblePulseExecutionContext(ticket: Ticket, skills: ProjectSkill[]): string {
+export function assemblePulseExecutionContext(
+  ticket: Ticket,
+  skills: ProjectSkill[],
+  project?: Project | null,
+  settings?: Settings | null,
+): string {
   const attachedIds = new Set(ticket.skillIds ?? []);
   const activeSkills = skills.filter((s) => attachedIds.has(s.id) || attachedIds.has(s.slug));
   const contract = ticket.promptContract;
@@ -100,11 +105,12 @@ export function assemblePulseExecutionContext(ticket: Ticket, skills: ProjectSki
   const blocks: string[] = [];
 
   blocks.push(
-    [
-      "### [1. System Role: Executor]",
-      `Tu exécutes le ticket atomique \`${ticket.id}\` (${ticket.title}) en mode \`${ticket.executionMode ?? "AUTOPILOT"}\` (poids \`${ticket.weight ?? "STANDARD"}\`).`,
-      "Respecte strictement le périmètre de fichiers autorisés et les critères de sortie ci-dessous.",
-    ].join("\n"),
+    resolvePrompt("session_executor_role", project, settings, {
+      ticketId: ticket.id,
+      ticketTitle: ticket.title,
+      executionMode: ticket.executionMode ?? "AUTOPILOT",
+      weight: ticket.weight ?? "STANDARD",
+    }),
   );
 
   if (activeSkills.length) {
@@ -201,7 +207,7 @@ export async function generateSessionPrompt(
     parentCycleSection = section(`Cycle ${cycle.id} — ${cycle.title}`, `${compact(cycle.body, 2000)}\n\nPlan du cycle :\n${plan}`).trimEnd();
   }
 
-  const taskBody = [ticket.body || "(pas de description)", assemblePulseExecutionContext(ticket, skills)].filter(Boolean).join("\n\n");
+  const taskBody = [ticket.body || "(pas de description)", assemblePulseExecutionContext(ticket, skills, project, settings)].filter(Boolean).join("\n\n");
   const taskSection = section(`${ticket.id} — ${ticket.title} (ta tâche)`, taskBody).trimEnd();
   const childrenSec = childrenSection(all, ticket, children, project).trimEnd();
   const proximitySection = (await resolvePromptProximity(project, ticket, all, chain.map((t) => t.body).join("\n"))).trimEnd();
@@ -218,10 +224,9 @@ export async function generateSessionPrompt(
   const documentationSection = buildDocumentationSection(notes).trimEnd();
 
   const csvPath = project.ticketsCsv.trim() || ".pulsesdeck/tickets/tickets.csv";
-  const modeNote =
-    project.mode === "auto"
-      ? `Mode AUTO : va jusqu'au bout — mets à jour le statut dans ${csvPath} (running → testing pendant les vérifications → done une fois validé) et crée la Pull Request si tout est vert (sinon passe à failed avec une note d'échec).`
-      : `Mode MANUEL : mets à jour le statut dans ${csvPath} (running → testing avant ton rapport HITL) et attends la validation humaine avant de passer à done ou créer la PR.`;
+  const modeNote = resolvePrompt(project.mode === "auto" ? "session_mode_auto" : "session_mode_manual", project, settings, {
+    ticketsCsv: csvPath,
+  });
   const trigger = sessionTriggerFor(ticket, children.length);
   const resolved = resolvePrompt(trigger, project, settings, {
     wfPrefix: wf ? `/${wf} ` : "",
@@ -241,7 +246,7 @@ export async function generateSessionPrompt(
     documentationSection,
     ticketsCsv: csvPath,
     maxParallel: wf === "wf-pulse" ? 1 : project.maxParallel ?? MAX_PARALLEL_PULSES,
-    debugNote: wf === "wf-debug" ? "Cause inconnue : diagnostique sans rien modifier, et termine par la cause racine et le correctif proposé." : "",
+    debugNote: wf === "wf-debug" ? resolvePrompt("session_debug_note", project, settings) : "",
     modeNote,
   });
 

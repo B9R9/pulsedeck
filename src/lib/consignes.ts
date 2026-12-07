@@ -31,11 +31,11 @@ export function consignes(
     if (cleaned) out.push(cleaned);
   }
   if (ticket.type !== "flow" && ticket.type !== "feature" && ticket.type !== "cycle" && !wf) {
-    out.push("Réalise uniquement cette tâche, sans déborder sur les suivantes du plan.", "Appuie-toi sur le code existant du dépôt et ses conventions.");
+    out.push(...resolvePrompt("session_consigne_no_wf", project, settings).split("\n").filter(Boolean));
   }
   if (wf) {
-    if (wf === "wf-debug") out.push("Cause inconnue : diagnostique sans rien modifier, et termine par la cause racine et le correctif proposé.");
-    out.push("La validation humaine finale (HITL) se fait dans PulseDeck après la session : termine par ton rapport HITL, sans attendre de réponse.");
-  } else out.push("Termine par un résumé court : ce qui a été fait, fichiers modifiés, points à vérifier, ce qui reste.");
+    if (wf === "wf-debug") out.push(resolvePrompt("session_debug_note", project, settings));
+    out.push(resolvePrompt("session_consigne_hitl", project, settings));
+  } else out.push(resolvePrompt("session_consigne_summary", project, settings));
   return out;
 }

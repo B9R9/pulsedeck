@@ -268,6 +268,69 @@ export const PROMPT_TRIGGERS: PromptTriggerMeta[] = [
     hint: "Suffixe de formatage imposé en fin de prompt pour les 6 agents d'analyse.",
     defaultValue: "Réponds en français, de façon structurée, concise et actionnable (listes courtes, fichiers exacts si trouvés).",
   },
+  {
+    key: "session_executor_role",
+    label: "Rôle Executor PULSE (fragment)",
+    hint: "Variables : {{ticketId}}, {{ticketTitle}}, {{executionMode}}, {{weight}}.",
+    defaultValue: [
+      "### [1. System Role: Executor]",
+      "Tu exécutes le ticket atomique `{{ticketId}}` ({{ticketTitle}}) en mode `{{executionMode}}` (poids `{{weight}}`).",
+      "Respecte strictement le périmètre de fichiers autorisés et les critères de sortie ci-dessous.",
+    ].join("\n"),
+  },
+  {
+    key: "session_mode_auto",
+    label: "Note de mode AUTO (fragment)",
+    hint: "Injectée via {{modeNote}} en mode auto. Variable : {{ticketsCsv}}.",
+    defaultValue:
+      "Mode AUTO : va jusqu'au bout — mets à jour le statut dans {{ticketsCsv}} (running → testing pendant les vérifications → done une fois validé) et crée la Pull Request si tout est vert (sinon passe à failed avec une note d'échec).",
+  },
+  {
+    key: "session_mode_manual",
+    label: "Note de mode MANUEL (fragment)",
+    hint: "Injectée via {{modeNote}} en mode manuel. Variable : {{ticketsCsv}}.",
+    defaultValue:
+      "Mode MANUEL : mets à jour le statut dans {{ticketsCsv}} (running → testing avant ton rapport HITL) et attends la validation humaine avant de passer à done ou créer la PR.",
+  },
+  {
+    key: "session_debug_note",
+    label: "Note de diagnostic wf-debug (fragment)",
+    hint: "Injectée via {{debugNote}} et dans consignes() pour les bugs à cause inconnue.",
+    defaultValue: "Cause inconnue : diagnostique sans rien modifier, et termine par la cause racine et le correctif proposé.",
+  },
+  {
+    key: "session_consigne_no_wf",
+    label: "Consigne sans workflow (fragment)",
+    hint: "Injectée en mode repli pour une pulse/bug sans workflow /wf-*.",
+    defaultValue: [
+      "Réalise uniquement cette tâche, sans déborder sur les suivantes du plan.",
+      "Appuie-toi sur le code existant du dépôt et ses conventions.",
+    ].join("\n"),
+  },
+  {
+    key: "session_consigne_hitl",
+    label: "Consigne clôture HITL (fragment)",
+    hint: "Injectée en mode repli lorsqu'un workflow /wf-* est actif.",
+    defaultValue: "La validation humaine finale (HITL) se fait dans PulseDeck après la session : termine par ton rapport HITL, sans attendre de réponse.",
+  },
+  {
+    key: "session_consigne_summary",
+    label: "Consigne résumé final (fragment)",
+    hint: "Injectée en mode repli lorsqu'aucun workflow /wf-* n'est actif.",
+    defaultValue: "Termine par un résumé court : ce qui a été fait, fichiers modifiés, points à vérifier, ce qui reste.",
+  },
+  {
+    key: "session_reply_followup",
+    label: "Relance session sans --resume (modèle complet)",
+    hint: "Variables : {{ticketId}}, {{ticketTitle}}, {{replyText}}.",
+    defaultValue: [
+      "Réponse utilisateur sur le ticket {{ticketId}} ({{ticketTitle}}) :",
+      "",
+      "{{replyText}}",
+      "",
+      "Applique cette réponse dans le dépôt et mets à jour le bilan du ticket.",
+    ].join("\n"),
+  },
 ];
 
 const BY_KEY = new Map(PROMPT_TRIGGERS.map((t) => [t.key, t]));
