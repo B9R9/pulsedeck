@@ -10,8 +10,6 @@ export interface FeatureAgent {
   label: string;
   icon: string;
   description: string;
-  /** Modèle de consigne par défaut (personnalisable ultérieurement). */
-  defaultPrompt: string;
 }
 
 const compactBody = (s: string, max: number) => {
@@ -28,83 +26,36 @@ export const FEATURE_AGENTS: FeatureAgent[] = [
     label: "Architecture",
     icon: "🏛",
     description: "Structure technique, modules impactés, contrats partagés et intégration.",
-    defaultPrompt: [
-      "Tu es un architecte logiciel senior.",
-      "Analyse cette feature par rapport au code existant :",
-      "1. Modules / fichiers à créer ou modifier et responsabilités de chacun.",
-      "2. Contrats partagés (types, API, schémas, événements) à poser avant de coder.",
-      "3. Choix structurants et couplages à éviter.",
-      "4. Découpage recommandé en étapes (cycles) sans écrire de code.",
-    ].join("\n"),
   },
   {
     id: "security",
     label: "Sécurité",
     icon: "🛡",
     description: "Surface d'attaque, permissions, validation des entrées et données sensibles.",
-    defaultPrompt: [
-      "Tu es un auditeur sécurité applicative.",
-      "Analyse cette feature sous l'angle sécurité :",
-      "1. Surface d'attaque introduite (entrées utilisateur, IPC, réseau, fichiers, prompts).",
-      "2. Contrôles d'accès, permissions et validations indispensables.",
-      "3. Risques d'injection, fuite de secrets ou contournement.",
-      "4. Mesures concrètes à intégrer dans la spec avant implémentation.",
-    ].join("\n"),
   },
   {
     id: "limits",
     label: "Limites",
     icon: "🚧",
     description: "Cas limites, erreurs, concurrence, volumétrie et modes dégradés.",
-    defaultPrompt: [
-      "Tu es un ingénieur QA / fiabilité.",
-      "Identifie toutes les limites et cas limites de cette feature :",
-      "1. États vides, données invalides, timeouts et pannes partielles.",
-      "2. Concurrence, race conditions, double-clic ou annulation en cours.",
-      "3. Limites de volumétrie / performance et comportement dégradé attendu.",
-      "4. Cas limites à transformer en critères d'acceptation explicites.",
-    ].join("\n"),
   },
   {
     id: "strengths_weaknesses",
     label: "Forces / Faiblesses",
     icon: "⚖",
     description: "Points forts, points faibles, risques cachés et alternatives plus simples.",
-    defaultPrompt: [
-      "Tu es un staff engineer critique et pragmatique.",
-      "Évalue les points forts et les points faibles de cette feature telle que décrite :",
-      "1. Points forts : ce qui est clair, bien aligné avec le produit et le code.",
-      "2. Points faibles : zones floues, sur-ingénierie ou dettes potentielles.",
-      "3. Angles morts et hypothèses implicites à valider.",
-      "4. Alternatives plus simples ou gains rapides possibles.",
-    ].join("\n"),
   },
   {
     id: "audit",
     label: "Audit spec",
     icon: "🔎",
     description: "Complétude de la spec, ambiguïtés, prérequis et critères d'acceptation.",
-    defaultPrompt: [
-      "Tu es un tech lead qui relit une spécification avant lancement.",
-      "Audite la complétude de cette feature :",
-      "1. Ambiguïtés ou décisions produit non tranchées.",
-      "2. Prérequis techniques ou dépendances manquantes.",
-      "3. Critères d'acceptation mesurables (Definition of Done) à ajouter.",
-      "4. Verdict : prête à découper ou points bloquants à clarifier d'abord.",
-    ].join("\n"),
   },
   {
     id: "tests_impact",
     label: "Impact & Tests",
     icon: "🧪",
     description: "Effets de bord sur l'existant et stratégie de tests ciblée.",
-    defaultPrompt: [
-      "Tu es un spécialiste qualité et tests.",
-      "Évalue l'impact de cette feature et sa stratégie de vérification :",
-      "1. Fonctionnalités existantes risquant une régression.",
-      "2. Tests unitaires, d'intégration ou E2E à prévoir (cas nominaux + erreurs).",
-      "3. Données ou mocks nécessaires pour tester sereinement.",
-    ].join("\n"),
   },
 ];
 

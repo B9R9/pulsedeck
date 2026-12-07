@@ -298,18 +298,14 @@ export interface AiMeetingAnalysis {
   actions: string[];
 }
 
-/**
- * Demande à Chronicler / Calibrator (IA) d'analyser la documentation préparée
- * pour un meeting PULSE et de proposer un résumé + des actions concrètes.
- */
-export async function analyzeMeetingWithAi(
+/** Construit le prompt pur de Chronicler pour analyser la documentation d'un meeting PULSE. */
+export function buildMeetingAnalysisPrompt(
   type: PulseRitualType,
   markdownDoc: string,
   project: Project,
-  settings: Settings,
-): Promise<AiMeetingAnalysis> {
+): string {
   const meta = MEETING_META[type];
-  const prompt = `Tu es **Chronicler**, l'agent de synthèse et d'observabilité PULSE pour le projet **${project.name}**.
+  return `Tu es **Chronicler**, l'agent de synthèse et d'observabilité PULSE pour le projet **${project.name}**.
 On prépare le meeting : **${meta.label}** (${meta.purpose}).
 
 Voici la documentation préparée :
@@ -322,6 +318,19 @@ Produis :
 
 Réponds UNIQUEMENT avec un objet JSON valide :
 {"summary": "...", "analysis": ["..."], "actions": ["..."]}`;
+}
+
+/**
+ * Demande à Chronicler / Calibrator (IA) d'analyser la documentation préparée
+ * pour un meeting PULSE et de proposer un résumé + des actions concrètes.
+ */
+export async function analyzeMeetingWithAi(
+  type: PulseRitualType,
+  markdownDoc: string,
+  project: Project,
+  settings: Settings,
+): Promise<AiMeetingAnalysis> {
+  const prompt = buildMeetingAnalysisPrompt(type, markdownDoc, project);
 
   const out = await askAi(projectCwd(project), prompt, settings);
   const fenced = out.match(/```(?:json)?\s*([\s\S]*?)```/);

@@ -323,30 +323,20 @@ export interface TicketSuggestion {
 }
 
 /** Relit ce que l'utilisateur a tapé, explore le code et complète le ticket (titre, description, critères, liens, découpage). */
-export async function suggestTicket(
+export function buildSuggestTicketPrompt(
   project: Project,
   all: Ticket[],
   type: TicketType,
   title: string,
   body: string,
-  parent: Ticket | undefined,
-  settings: Settings,
+  parent?: Ticket,
+  settings?: Settings | null,
+  proximityBlock = "",
   skills: ProjectSkill[] = [],
-): Promise<TicketSuggestion> {
+): string {
   const known = all.slice(0, 80).map((t) => `- ${t.id} (${t.type}) ${t.title}`).join("\n") || "(aucun)";
   const kind = { flow: "flow (parcours / initiative produit à découper en features)", feature: "feature", cycle: "cycle (étape d'une feature)", pulse: "pulse (une session IA)", bug: "fix (correction d'un défaut)" }[type];
-  let proximityBlock = "";
-  const seeds = extractMentionedPaths(`${title}\n${body}\n${parent?.body ?? ""}`);
-  if (seeds.length) {
-    try {
-      const raw = await api.readAbs(`${projectCwd(project)}/.pulsesdeck/code-graph.json`, 2_000_000);
-      if (raw) {
-        const computed = computeProximityFromGraph(JSON.parse(raw) as CodeGraphJson, seeds, 2);
-        if (computed.p1.length || computed.create.length) proximityBlock = `\n${formatProximityMarkdown(computed)}\n`;
-      }
-    } catch { /* ignore */ }
-  }
-  const prompt = `${GROUNDING}
+  return `${GROUNDING}
 
 Projet : ${project.name}
 ${project.body}
@@ -377,6 +367,30 @@ ${type === "bug" ? 'Ajoute "cause": "known" si la cause est identifiée ou plaus
   }
 Réponds UNIQUEMENT avec un objet JSON :
 {"title": "titre amélioré, court", "description": "markdown", "frictionScore": 2, "appetiteMaxCycles": 3, "retryBudget": 5, "humanReviewMinutes": 20, "weight": "STANDARD", "executionMode": "AUTOPILOT", "skillIds": [], "promptContract": {"contextFiles": [], "objective": "", "constraints": [], "doneCriteria": ""}, "links": [{"type": "related", "id": "XXX-1"}], "cause": "known", "cycles": [{"title": "...", "description": "...", "retryBudget": 5, "humanReviewMinutes": 20, "pulses": [{"title": "...", "description": "...", "weight": "STANDARD", "executionMode": "AUTOPILOT", "skillIds": [], "promptContract": {"contextFiles": [], "objective": "", "constraints": [], "doneCriteria": ""}}]}]}`;
+}
+
+export async function suggestTicket(
+  project: Project,
+  all: Ticket[],
+  type: TicketType,
+  title: string,
+  body: string,
+  parent: Ticket | undefined,
+  settings: Settings,
+  skills: ProjectSkill[] = [],
+): Promise<TicketSuggestion> {
+  let proximityBlock = "";
+  const seeds = extractMentionedPaths(`${title}\n${body}\n${parent?.body ?? ""}`);
+  if (seeds.length) {
+    try {
+      const raw = await api.readAbs(`${projectCwd(project)}/.pulsesdeck/code-graph.json`, 2_000_000);
+      if (raw) {
+        const computed = computeProximityFromGraph(JSON.parse(raw) as CodeGraphJson, seeds, 2);
+        if (computed.p1.length || computed.create.length) proximityBlock = `\n${formatProximityMarkdown(computed)}\n`;
+      }
+    } catch { /* ignore */ }
+  }
+  const prompt = buildSuggestTicketPrompt(project, all, type, title, body, parent, settings, proximityBlock, skills);
   const d: any = await trackedAsk(project, settings, "suggest_ticket", parent?.id, prompt, (out) => {
     const parsed = extractJson(out);
     if (!parsed || Array.isArray(parsed)) throw new Error("Réponse inattendue : " + out);
@@ -418,14 +432,13 @@ export interface FrictionCalibrationResult {
   justification: string;
 }
 
-/** Agent Calibrator : évalue l'Indice de Friction (1–5) et l'Appetite (cycles max) d'une Feature. */
-export async function calibrateFeatureFriction(
+/** Construit le prompt pur de l'agent Calibrator pour évaluer Friction et Appetite d'une Feature. */
+export function buildCalibrateFrictionPrompt(
   project: Project,
   feature: Ticket,
   cycles: Ticket[],
   pulses: Ticket[],
-  settings: Settings,
-): Promise<FrictionCalibrationResult> {
+): string {
   const structure = cycles.length
     ? cycles
         .map((c) => {
@@ -435,7 +448,7 @@ export async function calibrateFeatureFriction(
         .join("\n")
     : "(aucun cycle défini)";
 
-  const prompt = `${GROUNDING}
+  return `${GROUNDING}
 
 Tu es **Calibrator**, l'agent de Phase Calibration de la méthode **PULSE**.
 Évalue l'Indice de Friction (1 à 5) et l'Appetite (nombre max de Cycles) pour cette Feature :
@@ -456,6 +469,17 @@ ${structure}
 
 Réponds UNIQUEMENT avec un objet JSON :
 {"frictionScore": 2, "appetiteMaxCycles": 3, "justification": "courte justification factuelle"}`;
+}
+
+/** Agent Calibrator : évalue l'Indice de Friction (1–5) et l'Appetite (cycles max) d'une Feature. */
+export async function calibrateFeatureFriction(
+  project: Project,
+  feature: Ticket,
+  cycles: Ticket[],
+  pulses: Ticket[],
+  settings: Settings,
+): Promise<FrictionCalibrationResult> {
+  const prompt = buildCalibrateFrictionPrompt(project, feature, cycles, pulses);
 
   const d: any = await trackedAsk(project, settings, "calibrate_friction", feature.id, prompt, (out) => {
     const parsed = extractJson(out);
