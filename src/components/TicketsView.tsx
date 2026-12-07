@@ -40,7 +40,7 @@ function PromptEditor({ ticket, tickets, project }: { ticket: Ticket; tickets: T
     setPromptOverride(ticket, null); // le prompt dépend du workflow : on le régénère
     await saveTicket({ ...ticket, workflow: v || undefined });
   };
-  const hasWorkflowChoice = ticket.type !== "feature" && ticket.type !== "cycle";
+  const hasWorkflowChoice = ticket.type !== "flow" && ticket.type !== "feature" && ticket.type !== "cycle";
   return (
     <div className="tv-sec">
       <div className="tv-h"><span>Prompt injecté{custom ? " · modifié" : ""}</span><span>{wf ?? "aucun workflow"}</span></div>
@@ -116,7 +116,7 @@ function TicketDoneSummary({
     return p.startsWith(prefix) ? p.slice(prefix.length) : p;
   };
 
-  const hasChildrenProgress = (ticket.type === "feature" || ticket.type === "cycle") && summary.under.length > 0;
+  const hasChildrenProgress = (ticket.type === "flow" || ticket.type === "feature" || ticket.type === "cycle") && summary.under.length > 0;
   const hasAny =
     hasChildrenProgress ||
     summary.touched.length > 0 ||
@@ -258,7 +258,7 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
   const { branch, pr } = matchTicketGit(ticket.id, gh);
   const busy = !!run.current || !!run.awaiting || !!planning;
   const engineLabel = settings.engine === "agy" ? "AGY" : settings.engine === "local" ? "Local" : "Claude";
-  const hasWorkflowChoice = ticket.type !== "feature" && ticket.type !== "cycle";
+  const hasWorkflowChoice = ticket.type !== "flow" && ticket.type !== "feature" && ticket.type !== "cycle";
   const canSplitCycle = ticket.type === "cycle" && needsPlanning(tickets, ticket);
   const setStatus = async (status: Status) => {
     if (ticket.status === status) return;
@@ -386,6 +386,26 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
           >
             ⚡ LANCER ({engineLabel.toUpperCase()})
           </button>
+          {ticket.type === "flow" && (
+            <>
+              <button
+                className="hud-btn"
+                disabled={busy || !project || kids.some((k) => k.type === "feature")}
+                onClick={() => plan(ticket, { withPulses: false })}
+                title={kids.some((k) => k.type === "feature") ? "Déjà découpé en features" : "Découper ce Flow en Features PULSE"}
+              >
+                ✨ DÉCOUPER EN FEATURES
+              </button>
+              <button
+                className="hud-btn"
+                disabled={busy || !project || kids.some((k) => k.type === "feature")}
+                onClick={() => plan(ticket)}
+                title="Découper en cascade : Features → Cycles → Pulses"
+              >
+                ✨ DÉCOUPER TOUT
+              </button>
+            </>
+          )}
           {ticket.type === "cycle" && (
             <button
               className="hud-btn"

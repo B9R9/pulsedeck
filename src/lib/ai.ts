@@ -8,6 +8,7 @@ import type {
   PulseWeight,
   Settings,
   Ticket,
+  TicketType,
 } from "./types";
 import { askAi, projectCwd } from "./vault";
 import { resolvePrompt } from "./promptsConfig";
@@ -50,10 +51,17 @@ function parseContract(v: unknown): PromptContract | undefined {
   return { contextFiles, objective, constraints, doneCriteria };
 }
 
+function withRationale(description: string, rationale: unknown): string {
+  const desc = description.trim();
+  const r = typeof rationale === "string" ? rationale.trim() : "";
+  if (!r || /##\s*Réflexion/i.test(desc)) return desc;
+  return desc ? `${desc}\n\n## Réflexion & Décisions\n${r}` : `## Réflexion & Décisions\n${r}`;
+}
+
 function parsePulseProposal(p: any): PulseProposal {
   return {
     title: String(p?.title ?? "Pulse"),
-    description: String(p?.description ?? ""),
+    description: withRationale(String(p?.description ?? ""), p?.rationale),
     weight: parseWeight(p?.weight),
     executionMode: parseMode(p?.executionMode),
     skillIds: Array.isArray(p?.skillIds) ? p.skillIds.map(String).filter(Boolean) : undefined,
@@ -64,13 +72,77 @@ function parsePulseProposal(p: any): PulseProposal {
 function parseCycleProposal(c: any, withPulses: boolean): CycleProposal {
   return {
     title: String(c?.title ?? "Cycle"),
-    description: String(c?.description ?? ""),
+    description: withRationale(String(c?.description ?? ""), c?.rationale),
     retryBudget: Number.isFinite(Number(c?.retryBudget)) ? Math.max(1, Math.floor(Number(c.retryBudget))) : undefined,
     humanReviewMinutes: Number.isFinite(Number(c?.humanReviewMinutes))
       ? Math.max(5, Math.floor(Number(c.humanReviewMinutes)))
       : undefined,
     pulses: withPulses && Array.isArray(c?.pulses) ? c.pulses.map(parsePulseProposal) : [],
   };
+}
+
+export interface FeatureProposal {
+  title: string;
+  description: string;
+  frictionScore?: FrictionScore;
+  appetiteMaxCycles?: number;
+  initialHorizonMinutes?: number;
+  dependsOnIndices?: number[];
+}
+
+function parseFeatureProposal(f: any): FeatureProposal {
+  const fr = Number(f?.frictionScore);
+  const ap = Number(f?.appetiteMaxCycles);
+  const hz = Number(f?.initialHorizonMinutes);
+  return {
+    title: String(f?.title ?? "Feature"),
+    description: withRationale(String(f?.description ?? ""), f?.rationale),
+    frictionScore: Number.isFinite(fr) && fr >= 1 && fr <= 5 ? (Math.floor(fr) as FrictionScore) : undefined,
+    appetiteMaxCycles: Number.isFinite(ap) && ap >= 1 ? Math.floor(ap) : undefined,
+    initialHorizonMinutes: Number.isFinite(hz) && hz >= 15 ? Math.floor(hz) : undefined,
+    dependsOnIndices: Array.isArray(f?.dependsOnIndices)
+      ? f.dependsOnIndices.map(Number).filter((n: number) => Number.isInteger(n) && n >= 0)
+      : undefined,
+  };
+}
+
+/** Construit le prompt de découpe d'un Flow en Features PULSE. */
+export function buildProposeFeaturesPrompt(
+  project: Project,
+  flow: Ticket,
+  settings?: Settings | null,
+  proximityBlock = "",
+  skills: ProjectSkill[] = [],
+): string {
+  const schema = `[{"title": "...", "description": "objectif, périmètre, critères de succès", "rationale": "pourquoi cette frontière de feature, friction choisie, risques et hors-périmètre", "frictionScore": 3, "appetiteMaxCycles": 2, "initialHorizonMinutes": 120, "dependsOnIndices": [0]}]`;
+  const instruction = resolvePrompt("ai_propose_features", project, settings, { ticketId: flow.id });
+  return `${GROUNDING}
+
+Projet : ${project.name}
+${compactText(project.body, 1200)}
+
+Flow ${flow.id} : ${flow.title}
+${compactText(flow.body, 8000)}
+${skillsCatalogBlock(skills)}${proximityBlock ? `\n${proximityBlock}\n` : ""}
+${instruction}
+
+Réponds UNIQUEMENT avec un tableau JSON, sans texte autour :
+${schema}`;
+}
+
+/** Demande à l'IA de découper un Flow en Features PULSE. */
+export async function proposeFeatures(
+  project: Project,
+  flow: Ticket,
+  settings: Settings,
+  skills: ProjectSkill[] = [],
+): Promise<FeatureProposal[]> {
+  const proximity = await resolvePromptProximity(project, flow, []);
+  const prompt = buildProposeFeaturesPrompt(project, flow, settings, proximity, skills);
+  const out = await askAi(projectCwd(project), prompt, settings);
+  const data = extractJson(out);
+  if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
+  return data.map(parseFeatureProposal);
 }
 
 function skillsCatalogBlock(skills: ProjectSkill[]): string {
@@ -87,9 +159,13 @@ function extractJson(text: string): unknown {
   return JSON.parse(src.slice(start, end + 1));
 }
 
+const compactText = (s: string, max: number) => {
+  const t = s.trim();
+  return t.length <= max ? t : `${t.slice(0, max).trimEnd()}\n… [tronqué, ${t.length} car. au total]`;
+};
+
 const GROUNDING =
-  "Avant de répondre, consulte en priorité .pulsesdeck/code-graph.json (ou `node scripts/code-graph.mjs --query <mot>`) et docs/code-map.md s'ils existent, " +
-  "puis n'ouvre que les fichiers concernés (P1/P2) pour que ta proposition colle à l'existant. Ne modifie aucun fichier.";
+  "Consulte en priorité .pulsesdeck/code-graph.json (ou `node scripts/code-graph.mjs --query <mot>`) et n'ouvre que les fichiers P1/P2 utiles. Ne modifie aucun fichier.";
 
 /** Construit le prompt de découpe d'une feature en cycles (et optionnellement en pulses). */
 export function buildProposeCyclesPrompt(
@@ -100,21 +176,21 @@ export function buildProposeCyclesPrompt(
   proximityBlock = "",
   skills: ProjectSkill[] = [],
 ): string {
-  const pulseSchema = `{"title": "...", "description": "ce qu'il faut faire, fichiers probables, critère d'acceptation", "weight": "LIGHT|STANDARD|HEAVY", "executionMode": "AUTOPILOT|COPILOT", "skillIds": ["slug"], "promptContract": {"contextFiles": ["src/..."], "objective": "...", "constraints": ["..."], "doneCriteria": "npm run build"}}`;
+  const pulseSchema = `{"title": "...", "description": "ce qu'il faut faire, fichiers probables, critère d'acceptation", "rationale": "pourquoi cette pulse et ce découpage, risques ou alternatives écartées", "weight": "LIGHT|STANDARD|HEAVY", "executionMode": "AUTOPILOT|COPILOT", "skillIds": ["slug"], "promptContract": {"contextFiles": ["src/..."], "objective": "...", "constraints": ["..."], "doneCriteria": "npm run build"}}`;
   const pulsePart = withPulses
     ? `\nUne pulse est une unité de travail atomique PULSE (LIGHT 5m, STANDARD 15m, HEAVY 35m), avec un résultat vérifiable.\nPrévois en général 2 à 5 cycles et 2 à 6 pulses par cycle.`
     : `\nPrévois en général 2 à 5 cycles (sans détailler les pulses).`;
   const schema = withPulses
-    ? `[{"title": "...", "description": "objectif de l'étape, critère de fin", "retryBudget": 5, "humanReviewMinutes": 20, "pulses": [${pulseSchema}]}]`
-    : `[{"title": "...", "description": "objectif de l'étape, critère de fin", "retryBudget": 5, "humanReviewMinutes": 20}]`;
+    ? `[{"title": "...", "description": "objectif de l'étape, critère de fin", "rationale": "pourquoi ce cycle et son ordre, hypothèses clés", "retryBudget": 5, "humanReviewMinutes": 20, "pulses": [${pulseSchema}]}]`
+    : `[{"title": "...", "description": "objectif de l'étape, critère de fin", "rationale": "pourquoi ce cycle et son ordre, hypothèses clés", "retryBudget": 5, "humanReviewMinutes": 20}]`;
   const instruction = resolvePrompt("ai_propose_cycles", project, settings, { ticketId: feature.id });
   return `${GROUNDING}
 
 Projet : ${project.name}
-${project.body}
+${compactText(project.body, 1200)}
 
 Feature ${feature.id} : ${feature.title} (Friction F${feature.frictionScore ?? 2})
-${feature.body}
+${compactText(feature.body, 5000)}
 ${skillsCatalogBlock(skills)}${proximityBlock ? `\n${proximityBlock}\n` : ""}
 ${instruction}${pulsePart}
 
@@ -151,15 +227,15 @@ export function buildProposePulsesPrompt(
   return `${GROUNDING}
 
 Projet : ${project.name}
-${feature ? `Feature ${feature.id} : ${feature.title} (Friction F${feature.frictionScore ?? 2})\n${feature.body}\n` : ""}
+${feature ? `Feature ${feature.id} : ${feature.title} (Friction F${feature.frictionScore ?? 2})\n${compactText(feature.body, 2000)}\n` : ""}
 Cycle ${cycle.id} : ${cycle.title}
-${cycle.body}
+${compactText(cycle.body, 3500)}
 ${skillsCatalogBlock(skills)}${proximityBlock ? `\n${proximityBlock}\n` : ""}
 Pulses déjà prévues dans ce cycle :
 ${existing.map((p) => `- ${p.title}`).join("\n") || "(aucune)"}
 
 ${resolvePrompt("ai_propose_pulses", project, settings, { ticketId: cycle.id })}
-Réponds UNIQUEMENT avec un tableau JSON : [{"title": "...", "description": "...", "weight": "LIGHT|STANDARD|HEAVY", "executionMode": "AUTOPILOT|COPILOT", "skillIds": ["slug"], "promptContract": {"contextFiles": ["src/..."], "objective": "...", "constraints": ["..."], "doneCriteria": "npm run build"}}]`;
+Réponds UNIQUEMENT avec un tableau JSON : [{"title": "...", "description": "...", "rationale": "pourquoi cette pulse, risques ou choix d'implémentation", "weight": "LIGHT|STANDARD|HEAVY", "executionMode": "AUTOPILOT|COPILOT", "skillIds": ["slug"], "promptContract": {"contextFiles": ["src/..."], "objective": "...", "constraints": ["..."], "doneCriteria": "npm run build"}}]`;
 }
 
 /** Demande à Claude les pulses d'un cycle existant. */
@@ -199,7 +275,7 @@ export interface TicketSuggestion {
 export async function suggestTicket(
   project: Project,
   all: Ticket[],
-  type: "feature" | "cycle" | "pulse" | "bug",
+  type: TicketType,
   title: string,
   body: string,
   parent: Ticket | undefined,
@@ -207,7 +283,7 @@ export async function suggestTicket(
   skills: ProjectSkill[] = [],
 ): Promise<TicketSuggestion> {
   const known = all.slice(0, 80).map((t) => `- ${t.id} (${t.type}) ${t.title}`).join("\n") || "(aucun)";
-  const kind = { feature: "feature", cycle: "cycle (étape d'une feature)", pulse: "pulse (une session IA)", bug: "fix (correction d'un défaut)" }[type];
+  const kind = { flow: "flow (parcours / initiative produit à découper en features)", feature: "feature", cycle: "cycle (étape d'une feature)", pulse: "pulse (une session IA)", bug: "fix (correction d'un défaut)" }[type];
   let proximityBlock = "";
   const seeds = extractMentionedPaths(`${title}\n${body}\n${parent?.body ?? ""}`);
   if (seeds.length) {

@@ -123,13 +123,14 @@ export const WORKFLOWS: Record<string, string[][]> = {
   ],
 };
 
-const WORKFLOW_BY_TYPE: Record<string, string> = { feature: "wf-feat", cycle: "wf-cycle", pulse: "wf-pulse" };
+const WORKFLOW_BY_TYPE: Record<string, string> = { flow: "wf-feat", feature: "wf-feat", cycle: "wf-cycle", pulse: "wf-pulse" };
 
 /** wf-hotfix et wf-release sont interdits partout : ils auront leur propre onglet (« none » reste libre). */
 const NOT_FROM_TICKET = ["wf-hotfix", "wf-release"];
 
 /** Workflows interdits par type de ticket. Un override interdit est ignoré. */
 const WORKFLOWS_DENIED: Record<string, string[]> = {
+  flow: ["wf-cycle", "wf-pulse", "wf-fix", "wf-debug", ...NOT_FROM_TICKET],
   feature: ["wf-cycle", "wf-pulse", "wf-fix", "wf-debug", ...NOT_FROM_TICKET],
   cycle: ["wf-feat", "wf-fix", "wf-debug", ...NOT_FROM_TICKET],
   pulse: ["wf-feat", "wf-cycle", "wf-fix", "wf-debug", ...NOT_FROM_TICKET],

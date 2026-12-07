@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-06T09:58:29.852Z",
-  "sha": "20f0e7a",
+  "generatedAt": "2026-12-07T13:25:34.604Z",
+  "sha": "539b687",
   "stats": {
-    "totalFiles": 74,
-    "parsed": 29,
-    "reused": 45
+    "totalFiles": 75,
+    "parsed": 24,
+    "reused": 51
   },
   "analysis": {
-    "totalFunctions": 471,
-    "totalLinks": 640,
+    "totalFunctions": 497,
+    "totalLinks": 647,
     "keyFunctions": [
       {
         "file": "src/components/Hud.tsx",
@@ -17,28 +17,28 @@
         "line": 68,
         "exported": true,
         "callers": 1,
-        "calls": 49,
-        "complexity": 250,
-        "lines": 717,
+        "calls": 48,
+        "complexity": 245,
+        "lines": 746,
         "sensitiveTags": [
           "exec"
         ],
         "reasons": [
-          "connexions (50)",
-          "complexe (C:250, L:717)",
+          "connexions (49)",
+          "complexe (C:245, L:746)",
           "sensible (exec)"
         ],
-        "score": 101
+        "score": 99
       },
       {
         "file": "src/lib/store.tsx",
         "name": "StoreProvider",
-        "line": 179,
+        "line": 233,
         "exported": true,
         "callers": 1,
         "calls": 28,
-        "complexity": 159,
-        "lines": 524,
+        "complexity": 162,
+        "lines": 542,
         "sensitiveTags": [
           "exec",
           "fs-write",
@@ -47,7 +47,7 @@
         ],
         "reasons": [
           "connexions (29)",
-          "complexe (C:159, L:524)",
+          "complexe (C:162, L:542)",
           "sensible (exec, fs-write, auth/perm, network/ipc)"
         ],
         "score": 81
@@ -55,7 +55,7 @@
       {
         "file": "src/lib/vault.ts",
         "name": "saveTicket",
-        "line": 719,
+        "line": 742,
         "exported": true,
         "callers": 13,
         "calls": 8,
@@ -75,7 +75,7 @@
       {
         "file": "src/lib/store.tsx",
         "name": "useStore",
-        "line": 99,
+        "line": 104,
         "exported": true,
         "callers": 19,
         "calls": 0,
@@ -94,14 +94,14 @@
         "exported": true,
         "callers": 1,
         "calls": 22,
-        "complexity": 89,
-        "lines": 256,
+        "complexity": 97,
+        "lines": 276,
         "sensitiveTags": [
           "fs-write"
         ],
         "reasons": [
           "connexions (23)",
-          "complexe (C:89, L:256)",
+          "complexe (C:97, L:276)",
           "sensible (fs-write)"
         ],
         "score": 60
@@ -212,7 +212,7 @@
         "exported": true,
         "callers": 1,
         "calls": 6,
-        "complexity": 248,
+        "complexity": 249,
         "lines": 905,
         "sensitiveTags": [
           "exec",
@@ -222,7 +222,7 @@
         ],
         "reasons": [
           "connexions (7)",
-          "complexe (C:248, L:905)",
+          "complexe (C:249, L:905)",
           "sensible (exec, fs-write, secrets, network/ipc)"
         ],
         "score": 48
@@ -230,18 +230,18 @@
       {
         "file": "src/components/Modals.tsx",
         "name": "TicketModal",
-        "line": 452,
+        "line": 453,
         "exported": true,
         "callers": 1,
         "calls": 14,
-        "complexity": 108,
+        "complexity": 110,
         "lines": 477,
         "sensitiveTags": [
           "fs-write"
         ],
         "reasons": [
           "connexions (15)",
-          "complexe (C:108, L:477)",
+          "complexe (C:110, L:477)",
           "sensible (fs-write)"
         ],
         "score": 48
@@ -268,7 +268,7 @@
       {
         "file": "src/lib/ai.ts",
         "name": "suggestTicket",
-        "line": 199,
+        "line": 271,
         "exported": true,
         "callers": 2,
         "calls": 13,
@@ -284,7 +284,7 @@
       {
         "file": "src/lib/vault.ts",
         "name": "loadTickets",
-        "line": 686,
+        "line": 709,
         "exported": true,
         "callers": 4,
         "calls": 11,
@@ -303,22 +303,40 @@
       {
         "file": "src/components/Modals.tsx",
         "name": "SettingsModal",
-        "line": 1029,
+        "line": 1030,
         "exported": true,
         "callers": 2,
         "calls": 7,
-        "complexity": 100,
-        "lines": 519,
+        "complexity": 102,
+        "lines": 528,
         "sensitiveTags": [
           "secrets",
           "network/ipc"
         ],
         "reasons": [
           "connexions (9)",
-          "complexe (C:100, L:519)",
+          "complexe (C:102, L:528)",
           "sensible (secrets, network/ipc)"
         ],
         "score": 45
+      },
+      {
+        "file": "src/lib/vault.ts",
+        "name": "askAi",
+        "line": 87,
+        "exported": true,
+        "callers": 10,
+        "calls": 2,
+        "complexity": 6,
+        "lines": 12,
+        "sensitiveTags": [
+          "network/ipc"
+        ],
+        "reasons": [
+          "connexions (12)",
+          "sensible (network/ipc)"
+        ],
+        "score": 44
       },
       {
         "file": "src/components/Tree.tsx",
@@ -327,22 +345,37 @@
         "exported": true,
         "callers": 1,
         "calls": 11,
-        "complexity": 69,
-        "lines": 256,
+        "complexity": 77,
+        "lines": 302,
         "sensitiveTags": [
           "fs-write"
         ],
         "reasons": [
           "connexions (12)",
-          "complexe (C:69, L:256)",
+          "complexe (C:77, L:302)",
           "sensible (fs-write)"
         ],
         "score": 44
       },
       {
+        "file": "src/lib/vault.ts",
+        "name": "projectCwd",
+        "line": 205,
+        "exported": true,
+        "callers": 13,
+        "calls": 0,
+        "complexity": 2,
+        "lines": 1,
+        "sensitiveTags": [],
+        "reasons": [
+          "connexions (13)"
+        ],
+        "score": 43
+      },
+      {
         "file": "src/components/Modals.tsx",
         "name": "ProjectModal",
-        "line": 151,
+        "line": 152,
         "exported": true,
         "callers": 1,
         "calls": 8,
@@ -358,40 +391,6 @@
           "sensible (fs-write, auth/perm)"
         ],
         "score": 43
-      },
-      {
-        "file": "src/components/FeatureAgentsPanel.tsx",
-        "name": "FeatureAgentsPanel",
-        "line": 18,
-        "exported": true,
-        "callers": 1,
-        "calls": 10,
-        "complexity": 79,
-        "lines": 285,
-        "sensitiveTags": [
-          "fs-write"
-        ],
-        "reasons": [
-          "connexions (11)",
-          "complexe (C:79, L:285)",
-          "sensible (fs-write)"
-        ],
-        "score": 42
-      },
-      {
-        "file": "src/lib/vault.ts",
-        "name": "projectCwd",
-        "line": 186,
-        "exported": true,
-        "callers": 12,
-        "calls": 0,
-        "complexity": 2,
-        "lines": 1,
-        "sensitiveTags": [],
-        "reasons": [
-          "connexions (12)"
-        ],
-        "score": 40
       }
     ],
     "hubFiles": [
@@ -407,17 +406,17 @@
         "file": "src/lib/vault.ts",
         "imports": 4,
         "importedBy": 22,
-        "exports": 33,
-        "functions": 58,
-        "score": 81
+        "exports": 35,
+        "functions": 60,
+        "score": 83
       },
       {
         "file": "src/lib/api.ts",
         "imports": 1,
-        "importedBy": 25,
+        "importedBy": 23,
         "exports": 26,
         "functions": 0,
-        "score": 77
+        "score": 73
       },
       {
         "file": "src/lib/store.tsx",
@@ -476,20 +475,20 @@
         "score": 26
       },
       {
+        "file": "src/lib/ai.ts",
+        "imports": 5,
+        "importedBy": 4,
+        "exports": 13,
+        "functions": 17,
+        "score": 26
+      },
+      {
         "file": "src/lib/proximity.ts",
         "imports": 3,
         "importedBy": 4,
         "exports": 13,
         "functions": 10,
         "score": 24
-      },
-      {
-        "file": "src/lib/ai.ts",
-        "imports": 5,
-        "importedBy": 4,
-        "exports": 10,
-        "functions": 13,
-        "score": 23
       },
       {
         "file": "src/lib/promptsConfig.ts",
@@ -527,7 +526,7 @@
       },
       {
         "domain": "src-tauri/src",
-        "count": 8
+        "count": 9
       },
       {
         "domain": "scripts/code-graph.mjs",
@@ -1527,7 +1526,7 @@
       "links": []
     },
     "src-tauri/src/lib.rs": {
-      "hash": "86c1dbbe9161",
+      "hash": "b9e2ba620cc9",
       "lang": "rust",
       "exports": [
         "expand_home",
@@ -1539,6 +1538,7 @@
         "src-tauri/src/detect.rs",
         "src-tauri/src/forgejo.rs",
         "src-tauri/src/github.rs",
+        "src-tauri/src/local_agent.rs",
         "src-tauri/src/multiscreen.rs",
         "src-tauri/src/obsidian.rs",
         "src-tauri/src/pty.rs"
@@ -1546,105 +1546,105 @@
       "importedBy": [],
       "functions": {
         "app_config_path": {
-          "line": 30,
+          "line": 31,
           "calls": [],
           "lines": 5,
           "complexity": 1,
           "sensitiveTags": []
         },
         "vault_root": {
-          "line": 35,
+          "line": 36,
           "calls": [],
           "lines": 19,
           "complexity": 6,
           "sensitiveTags": []
         },
         "set_vault": {
-          "line": 54,
+          "line": 55,
           "calls": [],
           "lines": 9,
           "complexity": 3,
           "sensitiveTags": []
         },
         "resolve": {
-          "line": 63,
+          "line": 64,
           "calls": [],
           "lines": 23,
           "complexity": 3,
           "sensitiveTags": []
         },
         "vault_init": {
-          "line": 86,
+          "line": 87,
           "calls": [],
           "lines": 25,
           "complexity": 7,
           "sensitiveTags": []
         },
         "list_md": {
-          "line": 111,
+          "line": 112,
           "calls": [],
           "lines": 16,
           "complexity": 4,
           "sensitiveTags": []
         },
         "walk": {
-          "line": 127,
+          "line": 128,
           "calls": [],
           "lines": 21,
           "complexity": 10,
           "sensitiveTags": []
         },
         "list_dirs": {
-          "line": 148,
+          "line": 149,
           "calls": [],
           "lines": 17,
           "complexity": 8,
           "sensitiveTags": []
         },
         "read_text": {
-          "line": 165,
+          "line": 166,
           "calls": [],
           "lines": 9,
           "complexity": 3,
           "sensitiveTags": []
         },
         "write_text": {
-          "line": 174,
+          "line": 175,
           "calls": [],
           "lines": 10,
           "complexity": 4,
           "sensitiveTags": []
         },
         "read_abs": {
-          "line": 184,
+          "line": 185,
           "calls": [],
           "lines": 19,
           "complexity": 7,
           "sensitiveTags": []
         },
         "write_abs": {
-          "line": 203,
+          "line": 204,
           "calls": [],
           "lines": 16,
           "complexity": 5,
           "sensitiveTags": []
         },
         "latest_file": {
-          "line": 219,
+          "line": 220,
           "calls": [],
           "lines": 38,
           "complexity": 7,
           "sensitiveTags": []
         },
         "check_path": {
-          "line": 257,
+          "line": 258,
           "calls": [],
           "lines": 31,
           "complexity": 4,
           "sensitiveTags": []
         },
         "check_cli": {
-          "line": 288,
+          "line": 289,
           "calls": [],
           "lines": 27,
           "complexity": 6,
@@ -1653,21 +1653,21 @@
           ]
         },
         "trash_file": {
-          "line": 315,
+          "line": 316,
           "calls": [],
           "lines": 17,
           "complexity": 4,
           "sensitiveTags": []
         },
         "shell_quote": {
-          "line": 332,
+          "line": 333,
           "calls": [],
           "lines": 4,
           "complexity": 1,
           "sensitiveTags": []
         },
         "expand_home": {
-          "line": 336,
+          "line": 337,
           "calls": [],
           "lines": 11,
           "complexity": 3,
@@ -1676,7 +1676,7 @@
           ]
         },
         "cli_command": {
-          "line": 347,
+          "line": 348,
           "calls": [],
           "lines": 22,
           "complexity": 4,
@@ -1685,14 +1685,14 @@
           ]
         },
         "write_prompt_file": {
-          "line": 369,
+          "line": 370,
           "calls": [],
           "lines": 12,
           "complexity": 3,
           "sensitiveTags": []
         },
         "check_permission_mode": {
-          "line": 381,
+          "line": 382,
           "calls": [],
           "lines": 7,
           "complexity": 2,
@@ -1701,9 +1701,9 @@
           ]
         },
         "agy_mode_args": {
-          "line": 388,
+          "line": 389,
           "calls": [],
-          "lines": 52,
+          "lines": 53,
           "complexity": 2,
           "sensitiveTags": [
             "auth/perm",
@@ -1711,10 +1711,10 @@
           ]
         },
         "start_session": {
-          "line": 440,
+          "line": 442,
           "calls": [],
-          "lines": 103,
-          "complexity": 24,
+          "lines": 165,
+          "complexity": 30,
           "sensitiveTags": [
             "exec",
             "auth/perm",
@@ -1722,7 +1722,7 @@
           ]
         },
         "push_line": {
-          "line": 543,
+          "line": 607,
           "calls": [],
           "lines": 18,
           "complexity": 2,
@@ -1732,7 +1732,7 @@
           ]
         },
         "mcp_pending": {
-          "line": 561,
+          "line": 625,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -1741,21 +1741,21 @@
           ]
         },
         "mcp_runtime_path": {
-          "line": 566,
+          "line": 630,
           "calls": [],
           "lines": 4,
           "complexity": 1,
           "sensitiveTags": []
         },
         "write_runtime_file": {
-          "line": 570,
+          "line": 634,
           "calls": [],
           "lines": 13,
           "complexity": 3,
           "sensitiveTags": []
         },
         "write_http_json": {
-          "line": 583,
+          "line": 647,
           "calls": [],
           "lines": 8,
           "complexity": 1,
@@ -1764,7 +1764,7 @@
           ]
         },
         "handle_mcp_rpc": {
-          "line": 591,
+          "line": 655,
           "calls": [],
           "lines": 30,
           "complexity": 5,
@@ -1773,7 +1773,7 @@
           ]
         },
         "list_local_models": {
-          "line": 621,
+          "line": 685,
           "calls": [],
           "lines": 61,
           "complexity": 21,
@@ -1784,18 +1784,16 @@
           ]
         },
         "local_ai_ask": {
-          "line": 682,
+          "line": 746,
           "calls": [],
-          "lines": 51,
-          "complexity": 10,
+          "lines": 46,
+          "complexity": 8,
           "sensitiveTags": [
-            "exec",
-            "network/ipc",
             "concurrence"
           ]
         },
         "run_local_shell": {
-          "line": 733,
+          "line": 792,
           "calls": [],
           "lines": 30,
           "complexity": 6,
@@ -1805,7 +1803,7 @@
           ]
         },
         "mcp_reply": {
-          "line": 763,
+          "line": 822,
           "calls": [],
           "lines": 6,
           "complexity": 2,
@@ -1814,7 +1812,7 @@
           ]
         },
         "start_hook_server": {
-          "line": 769,
+          "line": 828,
           "calls": [],
           "lines": 65,
           "complexity": 13,
@@ -1824,7 +1822,7 @@
           ]
         },
         "agy_wf": {
-          "line": 834,
+          "line": 893,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -1833,7 +1831,7 @@
           ]
         },
         "agy_to_claude": {
-          "line": 839,
+          "line": 898,
           "calls": [],
           "lines": 69,
           "complexity": 13,
@@ -1842,7 +1840,7 @@
           ]
         },
         "handle_hook": {
-          "line": 908,
+          "line": 967,
           "calls": [],
           "lines": 53,
           "complexity": 14,
@@ -1851,7 +1849,7 @@
           ]
         },
         "hook_settings": {
-          "line": 961,
+          "line": 1020,
           "calls": [],
           "lines": 23,
           "complexity": 5,
@@ -1860,7 +1858,7 @@
           ]
         },
         "ensure_agy_hooks": {
-          "line": 984,
+          "line": 1043,
           "calls": [],
           "lines": 21,
           "complexity": 5,
@@ -1869,16 +1867,16 @@
           ]
         },
         "stop_session": {
-          "line": 1005,
+          "line": 1064,
           "calls": [],
-          "lines": 9,
+          "lines": 11,
           "complexity": 3,
           "sensitiveTags": [
             "concurrence"
           ]
         },
         "list_sessions": {
-          "line": 1014,
+          "line": 1075,
           "calls": [],
           "lines": 8,
           "complexity": 1,
@@ -1887,7 +1885,7 @@
           ]
         },
         "ai_ask": {
-          "line": 1022,
+          "line": 1083,
           "calls": [],
           "lines": 47,
           "complexity": 20,
@@ -1898,7 +1896,7 @@
           ]
         },
         "open_in_terminal": {
-          "line": 1069,
+          "line": 1130,
           "calls": [],
           "lines": 102,
           "complexity": 22,
@@ -1908,7 +1906,7 @@
           ]
         },
         "term_windows": {
-          "line": 1171,
+          "line": 1232,
           "calls": [],
           "lines": 6,
           "complexity": 1,
@@ -1917,7 +1915,7 @@
           ]
         },
         "term_tabs": {
-          "line": 1177,
+          "line": 1238,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -1926,7 +1924,7 @@
           ]
         },
         "osascript": {
-          "line": 1182,
+          "line": 1243,
           "calls": [],
           "lines": 10,
           "complexity": 3,
@@ -1935,7 +1933,7 @@
           ]
         },
         "run_in_terminal": {
-          "line": 1192,
+          "line": 1253,
           "calls": [],
           "lines": 29,
           "complexity": 11,
@@ -1944,7 +1942,7 @@
           ]
         },
         "terminal_tab_action": {
-          "line": 1221,
+          "line": 1282,
           "calls": [],
           "lines": 30,
           "complexity": 14,
@@ -1953,14 +1951,14 @@
           ]
         },
         "focus_terminal": {
-          "line": 1251,
+          "line": 1312,
           "calls": [],
           "lines": 6,
           "complexity": 1,
           "sensitiveTags": []
         },
         "close_terminal": {
-          "line": 1257,
+          "line": 1318,
           "calls": [],
           "lines": 9,
           "complexity": 2,
@@ -1970,21 +1968,21 @@
           ]
         },
         "open_sessions_window": {
-          "line": 1266,
+          "line": 1327,
           "calls": [],
           "lines": 17,
           "complexity": 2,
           "sensitiveTags": []
         },
         "build_menu": {
-          "line": 1283,
+          "line": 1344,
           "calls": [],
           "lines": 82,
           "complexity": 39,
           "sensitiveTags": []
         },
         "run_code_graph": {
-          "line": 1365,
+          "line": 1426,
           "calls": [],
           "lines": 49,
           "complexity": 11,
@@ -1994,42 +1992,42 @@
           ]
         },
         "llama_port_open": {
-          "line": 1414,
+          "line": 1475,
           "calls": [],
           "lines": 5,
           "complexity": 1,
           "sensitiveTags": []
         },
         "find_llama_server_bin": {
-          "line": 1419,
+          "line": 1480,
           "calls": [],
           "lines": 9,
           "complexity": 3,
           "sensitiveTags": []
         },
         "scan_gguf_dir": {
-          "line": 1428,
+          "line": 1489,
           "calls": [],
           "lines": 15,
           "complexity": 6,
           "sensitiveTags": []
         },
         "discover_llama_models": {
-          "line": 1443,
+          "line": 1504,
           "calls": [],
           "lines": 18,
           "complexity": 2,
           "sensitiveTags": []
         },
         "list_llama_gguf_models": {
-          "line": 1461,
+          "line": 1522,
           "calls": [],
           "lines": 5,
           "complexity": 1,
           "sensitiveTags": []
         },
         "llama_server_status": {
-          "line": 1466,
+          "line": 1527,
           "calls": [],
           "lines": 27,
           "complexity": 5,
@@ -2038,7 +2036,7 @@
           ]
         },
         "start_llama_server": {
-          "line": 1493,
+          "line": 1554,
           "calls": [],
           "lines": 66,
           "complexity": 21,
@@ -2048,7 +2046,7 @@
           ]
         },
         "stop_llama_server": {
-          "line": 1559,
+          "line": 1620,
           "calls": [],
           "lines": 11,
           "complexity": 3,
@@ -2057,7 +2055,7 @@
           ]
         },
         "run": {
-          "line": 1570,
+          "line": 1631,
           "calls": [],
           "lines": 100,
           "complexity": 8,
@@ -2065,6 +2063,181 @@
             "exec",
             "concurrence"
           ]
+        }
+      },
+      "links": []
+    },
+    "src-tauri/src/local_agent.rs": {
+      "hash": "c6f5be350ab4",
+      "lang": "rust",
+      "exports": [
+        "chat_completion",
+        "normalize_endpoint",
+        "normalize_model",
+        "resolve_in_workspace",
+        "run_agent_loop"
+      ],
+      "imports": [],
+      "importedBy": [
+        "src-tauri/src/lib.rs"
+      ],
+      "functions": {
+        "normalize_endpoint": {
+          "line": 11,
+          "calls": [],
+          "lines": 9,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "normalize_model": {
+          "line": 20,
+          "calls": [],
+          "lines": 10,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "resolve_in_workspace": {
+          "line": 30,
+          "calls": [],
+          "lines": 35,
+          "complexity": 9,
+          "sensitiveTags": []
+        },
+        "tool_schemas": {
+          "line": 65,
+          "calls": [],
+          "lines": 100,
+          "complexity": 2,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "collect_files": {
+          "line": 165,
+          "calls": [],
+          "lines": 40,
+          "complexity": 9,
+          "sensitiveTags": []
+        },
+        "tool_list_files": {
+          "line": 205,
+          "calls": [],
+          "lines": 17,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "tool_read_file": {
+          "line": 222,
+          "calls": [],
+          "lines": 32,
+          "complexity": 9,
+          "sensitiveTags": []
+        },
+        "tool_grep_search": {
+          "line": 254,
+          "calls": [],
+          "lines": 37,
+          "complexity": 7,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "tool_write_file": {
+          "line": 291,
+          "calls": [],
+          "lines": 15,
+          "complexity": 9,
+          "sensitiveTags": []
+        },
+        "tool_edit_file": {
+          "line": 306,
+          "calls": [],
+          "lines": 21,
+          "complexity": 11,
+          "sensitiveTags": []
+        },
+        "truncate_output": {
+          "line": 327,
+          "calls": [],
+          "lines": 11,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "tool_run_command": {
+          "line": 338,
+          "calls": [],
+          "lines": 35,
+          "complexity": 7,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "execute_tool": {
+          "line": 373,
+          "calls": [],
+          "lines": 21,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "chat_completion": {
+          "line": 394,
+          "calls": [],
+          "lines": 44,
+          "complexity": 6,
+          "sensitiveTags": [
+            "exec"
+          ]
+        },
+        "parse_tool_args": {
+          "line": 438,
+          "calls": [],
+          "lines": 10,
+          "complexity": 3,
+          "sensitiveTags": []
+        },
+        "compact_tool_history": {
+          "line": 448,
+          "calls": [],
+          "lines": 20,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "run_agent_loop": {
+          "line": 468,
+          "calls": [],
+          "lines": 165,
+          "complexity": 18,
+          "sensitiveTags": []
+        },
+        "temp_dir": {
+          "line": 633,
+          "calls": [],
+          "lines": 8,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "blocks_path_traversal": {
+          "line": 641,
+          "calls": [],
+          "lines": 9,
+          "complexity": 1,
+          "sensitiveTags": [
+            "secrets"
+          ]
+        },
+        "write_read_edit_and_grep_work": {
+          "line": 650,
+          "calls": [],
+          "lines": 14,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "read_only_blocks_write_tools": {
+          "line": 664,
+          "calls": [],
+          "lines": 8,
+          "complexity": 1,
+          "sensitiveTags": []
         }
       },
       "links": []
@@ -2779,7 +2952,7 @@
       ]
     },
     "src/components/CodeMapView.tsx": {
-      "hash": "bda7c81049d2",
+      "hash": "50163785e53d",
       "lang": "ts",
       "exports": [
         "CodeMapView"
@@ -2813,7 +2986,7 @@
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
-            "src/lib/vault.ts#engineBin",
+            "src/lib/vault.ts#askAi",
             "src/components/CodeMapView.tsx#domainOf",
             "src/lib/codeMapMetrics.ts#computeFileMetrics",
             "src/lib/codeMapMetrics.ts#findImportCycles",
@@ -2848,11 +3021,7 @@
         },
         {
           "from": "CodeMapView",
-          "to": "src/lib/api.ts#api"
-        },
-        {
-          "from": "CodeMapView",
-          "to": "src/lib/vault.ts#engineBin"
+          "to": "src/lib/vault.ts#askAi"
         },
         {
           "from": "CodeMapView",
@@ -3041,15 +3210,13 @@
       ]
     },
     "src/components/FilesView.tsx": {
-      "hash": "c5bfdd3b7777",
+      "hash": "cd5d4c09ab60",
       "lang": "ts",
       "exports": [
-        "DEMO_TICKETS",
         "FileEntry",
         "FileViewer",
         "FilesView",
-        "collectFiles",
-        "demoSession"
+        "collectFiles"
       ],
       "imports": [
         "src/lib/api.ts",
@@ -3070,29 +3237,15 @@
           "complexity": 22,
           "sensitiveTags": []
         },
-        "dt": {
-          "line": 43,
-          "calls": [],
-          "lines": 3,
-          "complexity": 2,
-          "sensitiveTags": []
-        },
-        "demoSession": {
-          "line": 58,
-          "calls": [],
-          "lines": 13,
-          "complexity": 4,
-          "sensitiveTags": []
-        },
         "lines": {
-          "line": 75,
+          "line": 37,
           "calls": [],
           "lines": 1,
           "complexity": 2,
           "sensitiveTags": []
         },
         "Diff": {
-          "line": 77,
+          "line": 39,
           "calls": [
             "src/components/FilesView.tsx#lines"
           ],
@@ -3101,17 +3254,17 @@
           "sensitiveTags": []
         },
         "FullFile": {
-          "line": 95,
+          "line": 57,
           "calls": [
             "src/lib/api.ts#api",
             "src/components/FilesView.tsx#lines"
           ],
-          "lines": 22,
-          "complexity": 6,
+          "lines": 21,
+          "complexity": 5,
           "sensitiveTags": []
         },
         "FileViewer": {
-          "line": 119,
+          "line": 80,
           "calls": [
             "src/components/FilesView.tsx#Diff",
             "src/components/FilesView.tsx#FullFile"
@@ -3121,7 +3274,7 @@
           "sensitiveTags": []
         },
         "FilesView": {
-          "line": 139,
+          "line": 100,
           "calls": [
             "src/components/FilesView.tsx#collectFiles",
             "src/components/FilesView.tsx#FileViewer"
@@ -3167,7 +3320,7 @@
       ]
     },
     "src/components/ForgejoView.tsx": {
-      "hash": "ba744b50bd60",
+      "hash": "148743ee8aba",
       "lang": "ts",
       "exports": [
         "ForgejoView"
@@ -3197,10 +3350,10 @@
             "src/lib/api.ts#api",
             "src/lib/vault.ts#saveProject",
             "src/components/ForgejoView.tsx#parseAiOutput",
-            "src/lib/vault.ts#engineBin"
+            "src/lib/vault.ts#askAi"
           ],
           "lines": 905,
-          "complexity": 248,
+          "complexity": 249,
           "sensitiveTags": [
             "exec",
             "fs-write",
@@ -3248,11 +3401,7 @@
         },
         {
           "from": "ForgejoView",
-          "to": "src/lib/api.ts#api"
-        },
-        {
-          "from": "ForgejoView",
-          "to": "src/lib/vault.ts#engineBin"
+          "to": "src/lib/vault.ts#askAi"
         },
         {
           "from": "ForgejoView",
@@ -3626,7 +3775,7 @@
       ]
     },
     "src/components/Hud.tsx": {
-      "hash": "2c6c88c115c3",
+      "hash": "f1301b8b828e",
       "lang": "ts",
       "exports": [
         "Hud"
@@ -3690,10 +3839,8 @@
             "src/components/Hud.tsx#useAssistantLine",
             "src/lib/configCheck.ts#cliWarningFor",
             "src/lib/voice.ts#voiceEnabled",
-            "src/components/FilesView.tsx#DEMO_TICKETS",
             "src/lib/vault.ts#pulsesUnder",
             "src/lib/vault.ts#childrenOf",
-            "src/components/FilesView.tsx#demoSession",
             "src/components/Graph.tsx#fileConflicts",
             "src/components/FilesView.tsx#collectFiles",
             "src/lib/workflow.ts#workflowFor",
@@ -3707,6 +3854,7 @@
             "src/lib/voice.ts#setVoiceEnabled",
             "src/lib/pulseEngine.ts#computePulseAlerts",
             "src/components/Hud.tsx#Onboarding",
+            "src/lib/vault.ts#engineLabel",
             "src/lib/vault.ts#saveSettings",
             "src/components/Tree.tsx#Tree",
             "src/lib/multiscreen.ts#detachPanel",
@@ -3734,21 +3882,21 @@
             "src/components/SkillsRegistryModal.tsx#SkillsRegistryModal",
             "src/components/PageTutorialModal.tsx#PageTutorialModal"
           ],
-          "lines": 717,
-          "complexity": 250,
+          "lines": 746,
+          "complexity": 245,
           "sensitiveTags": [
             "exec"
           ]
         },
         "CliWarningBanner": {
-          "line": 786,
+          "line": 815,
           "calls": [],
           "lines": 42,
           "complexity": 6,
           "sensitiveTags": []
         },
         "Onboarding": {
-          "line": 830,
+          "line": 859,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#cliWarningFor",
@@ -3796,19 +3944,11 @@
         },
         {
           "from": "Hud",
-          "to": "src/components/FilesView.tsx#DEMO_TICKETS"
-        },
-        {
-          "from": "Hud",
           "to": "src/lib/vault.ts#pulsesUnder"
         },
         {
           "from": "Hud",
           "to": "src/lib/vault.ts#childrenOf"
-        },
-        {
-          "from": "Hud",
-          "to": "src/components/FilesView.tsx#demoSession"
         },
         {
           "from": "Hud",
@@ -3873,6 +4013,10 @@
         {
           "from": "Hud",
           "to": "src/components/Hud.tsx#Onboarding"
+        },
+        {
+          "from": "Hud",
+          "to": "src/lib/vault.ts#engineLabel"
         },
         {
           "from": "Hud",
@@ -4069,7 +4213,7 @@
       ]
     },
     "src/components/Modals.tsx": {
-      "hash": "7998ebe35354",
+      "hash": "6855c624e945",
       "lang": "ts",
       "exports": [
         "Modal",
@@ -4102,7 +4246,7 @@
       ],
       "functions": {
         "PromptsEditor": {
-          "line": 32,
+          "line": 33,
           "calls": [
             "src/lib/promptsConfig.ts#PROMPT_TRIGGERS"
           ],
@@ -4111,14 +4255,14 @@
           "sensitiveTags": []
         },
         "Modal": {
-          "line": 133,
+          "line": 134,
           "calls": [],
           "lines": 15,
           "complexity": 3,
           "sensitiveTags": []
         },
         "ProjectModal": {
-          "line": 151,
+          "line": 152,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#verifyProjectConfig",
@@ -4137,7 +4281,7 @@
           ]
         },
         "TicketModal": {
-          "line": 452,
+          "line": 453,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ghTicket.ts#useGhOverview",
@@ -4155,13 +4299,13 @@
             "src/lib/vault.ts#addLink"
           ],
           "lines": 477,
-          "complexity": 108,
+          "complexity": 110,
           "sensitiveTags": [
             "fs-write"
           ]
         },
         "ProposalModal": {
-          "line": 933,
+          "line": 934,
           "calls": [
             "src/components/Modals.tsx#Modal"
           ],
@@ -4170,7 +4314,7 @@
           "sensitiveTags": []
         },
         "SettingsModal": {
-          "line": 1029,
+          "line": 1030,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/api.ts#api",
@@ -4180,15 +4324,15 @@
             "src/components/Modals.tsx#PromptsEditor",
             "src/lib/vault.ts#saveSettings"
           ],
-          "lines": 519,
-          "complexity": 100,
+          "lines": 528,
+          "complexity": 102,
           "sensitiveTags": [
             "secrets",
             "network/ipc"
           ]
         },
         "NewTicketModal": {
-          "line": 1552,
+          "line": 1562,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ai.ts#suggestTicket",
@@ -4196,14 +4340,14 @@
             "src/lib/vault.ts#saveTicket",
             "src/components/Modals.tsx#Modal"
           ],
-          "lines": 211,
-          "complexity": 73,
+          "lines": 255,
+          "complexity": 81,
           "sensitiveTags": [
             "fs-write"
           ]
         },
         "TicketsMapModal": {
-          "line": 1766,
+          "line": 1820,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ticketMap.ts#analyzeTickets",
@@ -5081,7 +5225,7 @@
       ]
     },
     "src/components/TerminalsView.tsx": {
-      "hash": "1e56d33b77c5",
+      "hash": "fe52d743f270",
       "lang": "ts",
       "exports": [
         "TerminalsView"
@@ -5129,7 +5273,7 @@
             "src/components/TerminalsView.tsx#TermPane"
           ],
           "lines": 77,
-          "complexity": 27,
+          "complexity": 28,
           "sensitiveTags": [
             "exec"
           ]
@@ -5175,9 +5319,10 @@
       ]
     },
     "src/components/TicketsBoardView.tsx": {
-      "hash": "9ceb458a3a57",
+      "hash": "463a5a791e6d",
       "lang": "ts",
       "exports": [
+        "DEMO_TICKETS",
         "TicketsBoardView"
       ],
       "imports": [
@@ -5191,16 +5336,23 @@
         "src/components/PanelWindow.tsx"
       ],
       "functions": {
+        "dt": {
+          "line": 11,
+          "calls": [],
+          "lines": 20,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
         "TicketsBoardView": {
-          "line": 12,
+          "line": 44,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/vault.ts#saveTicket",
             "src/lib/vault.ts#rollupStatuses",
             "src/components/AutoModeToggle.tsx#AutoModeToggle"
           ],
-          "lines": 143,
-          "complexity": 17,
+          "lines": 157,
+          "complexity": 21,
           "sensitiveTags": [
             "fs-write"
           ]
@@ -5282,7 +5434,7 @@
       ]
     },
     "src/components/TicketsView.tsx": {
-      "hash": "487f46e23d9f",
+      "hash": "d97f4a54eb1f",
       "lang": "ts",
       "exports": [
         "TicketsView"
@@ -5322,7 +5474,7 @@
             "src/lib/workflow.ts#workflowAllowed"
           ],
           "lines": 42,
-          "complexity": 16,
+          "complexity": 17,
           "sensitiveTags": [
             "fs-write"
           ]
@@ -5335,7 +5487,7 @@
             "src/lib/workflow.ts#sessionEvents"
           ],
           "lines": 148,
-          "complexity": 42,
+          "complexity": 43,
           "sensitiveTags": []
         },
         "TicketsView": {
@@ -5364,8 +5516,8 @@
             "src/components/CarnetView.tsx#CarnetView",
             "src/components/SessionLog.tsx#SessionLog"
           ],
-          "lines": 256,
-          "complexity": 89,
+          "lines": 276,
+          "complexity": 97,
           "sensitiveTags": [
             "fs-write"
           ]
@@ -5511,7 +5663,7 @@
       ]
     },
     "src/components/Tree.tsx": {
-      "hash": "7f5d402cf092",
+      "hash": "8b2410feeb70",
       "lang": "ts",
       "exports": [
         "Tree"
@@ -5543,8 +5695,8 @@
             "src/lib/types.ts#LINK_TYPES",
             "src/components/AutoModeToggle.tsx#AutoModeToggle"
           ],
-          "lines": 256,
-          "complexity": 69,
+          "lines": 302,
+          "complexity": 77,
           "sensitiveTags": [
             "fs-write"
           ]
@@ -5598,7 +5750,7 @@
       ]
     },
     "src/components/WorkflowMap.tsx": {
-      "hash": "63fa7fcb1a8a",
+      "hash": "c85c190a3448",
       "lang": "ts",
       "exports": [
         "WorkflowMap"
@@ -5613,35 +5765,35 @@
       ],
       "functions": {
         "StatusGlyph": {
-          "line": 57,
+          "line": 26,
           "calls": [],
           "lines": 36,
           "complexity": 6,
           "sensitiveTags": []
         },
         "Conduit": {
-          "line": 94,
+          "line": 63,
           "calls": [],
           "lines": 11,
           "complexity": 2,
           "sensitiveTags": []
         },
         "WorkflowMap": {
-          "line": 107,
+          "line": 76,
           "calls": [
             "src/lib/workflow.ts#workflowBranches",
             "src/components/WorkflowMap.tsx#tNodeHasRetry",
             "src/components/WorkflowMap.tsx#StatusGlyph",
             "src/components/WorkflowMap.tsx#Conduit"
           ],
-          "lines": 282,
-          "complexity": 83,
+          "lines": 265,
+          "complexity": 76,
           "sensitiveTags": [
             "exec"
           ]
         },
         "tNodeHasRetry": {
-          "line": 390,
+          "line": 342,
           "calls": [],
           "lines": 3,
           "complexity": 3,
@@ -5692,17 +5844,20 @@
       "links": []
     },
     "src/lib/ai.ts": {
-      "hash": "4910699822c3",
+      "hash": "5dc4e099f6b6",
       "lang": "ts",
       "exports": [
         "CycleProposal",
+        "FeatureProposal",
         "FrictionCalibrationResult",
         "PulseProposal",
         "TicketSuggestion",
         "buildProposeCyclesPrompt",
+        "buildProposeFeaturesPrompt",
         "buildProposePulsesPrompt",
         "calibrateFeatureFriction",
         "proposeCycles",
+        "proposeFeatures",
         "proposePulses",
         "suggestTicket"
       ],
@@ -5721,60 +5876,102 @@
       ],
       "functions": {
         "parseWeight": {
-          "line": 32,
+          "line": 33,
           "calls": [],
           "lines": 4,
           "complexity": 5,
           "sensitiveTags": []
         },
         "parseMode": {
-          "line": 37,
+          "line": 38,
           "calls": [],
           "lines": 4,
           "complexity": 4,
           "sensitiveTags": []
         },
         "parseContract": {
-          "line": 42,
+          "line": 43,
           "calls": [],
           "lines": 10,
           "complexity": 11,
           "sensitiveTags": []
         },
+        "withRationale": {
+          "line": 54,
+          "calls": [],
+          "lines": 6,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
         "parsePulseProposal": {
-          "line": 53,
+          "line": 61,
           "calls": [
+            "src/lib/ai.ts#withRationale",
             "src/lib/ai.ts#parseWeight",
             "src/lib/ai.ts#parseMode",
             "src/lib/ai.ts#parseContract"
           ],
           "lines": 10,
-          "complexity": 10,
+          "complexity": 11,
           "sensitiveTags": []
         },
         "parseCycleProposal": {
-          "line": 64,
-          "calls": [],
+          "line": 72,
+          "calls": [
+            "src/lib/ai.ts#withRationale"
+          ],
           "lines": 11,
-          "complexity": 12,
+          "complexity": 13,
+          "sensitiveTags": []
+        },
+        "parseFeatureProposal": {
+          "line": 93,
+          "calls": [
+            "src/lib/ai.ts#withRationale"
+          ],
+          "lines": 15,
+          "complexity": 19,
+          "sensitiveTags": []
+        },
+        "buildProposeFeaturesPrompt": {
+          "line": 110,
+          "calls": [
+            "src/lib/promptsConfig.ts#resolvePrompt",
+            "src/lib/ai.ts#skillsCatalogBlock"
+          ],
+          "lines": 22,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "proposeFeatures": {
+          "line": 134,
+          "calls": [
+            "src/lib/proximity.ts#resolvePromptProximity",
+            "src/lib/ai.ts#buildProposeFeaturesPrompt",
+            "src/lib/vault.ts#askAi",
+            "src/lib/vault.ts#projectCwd",
+            "src/lib/ai.ts#extractJson"
+          ],
+          "lines": 13,
+          "complexity": 2,
           "sensitiveTags": []
         },
         "skillsCatalogBlock": {
-          "line": 76,
+          "line": 148,
           "calls": [],
           "lines": 4,
           "complexity": 2,
           "sensitiveTags": []
         },
         "extractJson": {
-          "line": 81,
+          "line": 153,
           "calls": [],
           "lines": 8,
           "complexity": 7,
           "sensitiveTags": []
         },
         "buildProposeCyclesPrompt": {
-          "line": 95,
+          "line": 167,
           "calls": [
             "src/lib/promptsConfig.ts#resolvePrompt",
             "src/lib/ai.ts#skillsCatalogBlock"
@@ -5784,13 +5981,12 @@
           "sensitiveTags": []
         },
         "proposeCycles": {
-          "line": 126,
+          "line": 198,
           "calls": [
             "src/lib/proximity.ts#resolvePromptProximity",
             "src/lib/ai.ts#buildProposeCyclesPrompt",
-            "src/lib/api.ts#api",
+            "src/lib/vault.ts#askAi",
             "src/lib/vault.ts#projectCwd",
-            "src/lib/vault.ts#engineBin",
             "src/lib/ai.ts#extractJson",
             "src/lib/ai.ts#parseCycleProposal"
           ],
@@ -5799,7 +5995,7 @@
           "sensitiveTags": []
         },
         "buildProposePulsesPrompt": {
-          "line": 142,
+          "line": 214,
           "calls": [
             "src/lib/ai.ts#skillsCatalogBlock",
             "src/lib/promptsConfig.ts#resolvePrompt"
@@ -5809,13 +6005,12 @@
           "sensitiveTags": []
         },
         "proposePulses": {
-          "line": 166,
+          "line": 238,
           "calls": [
             "src/lib/proximity.ts#resolvePromptProximity",
             "src/lib/ai.ts#buildProposePulsesPrompt",
-            "src/lib/api.ts#api",
+            "src/lib/vault.ts#askAi",
             "src/lib/vault.ts#projectCwd",
-            "src/lib/vault.ts#engineBin",
             "src/lib/ai.ts#extractJson"
           ],
           "lines": 15,
@@ -5823,7 +6018,7 @@
           "sensitiveTags": []
         },
         "suggestTicket": {
-          "line": 199,
+          "line": 271,
           "calls": [
             "src/lib/proximity.ts#extractMentionedPaths",
             "src/lib/api.ts#api",
@@ -5832,7 +6027,7 @@
             "src/lib/proximity.ts#formatProximityMarkdown",
             "src/lib/ai.ts#skillsCatalogBlock",
             "src/lib/promptsConfig.ts#resolvePrompt",
-            "src/lib/vault.ts#engineBin",
+            "src/lib/vault.ts#askAi",
             "src/lib/ai.ts#extractJson",
             "src/lib/ai.ts#parseWeight",
             "src/lib/ai.ts#parseMode",
@@ -5844,11 +6039,10 @@
           "sensitiveTags": []
         },
         "calibrateFeatureFriction": {
-          "line": 293,
+          "line": 365,
           "calls": [
-            "src/lib/api.ts#api",
+            "src/lib/vault.ts#askAi",
             "src/lib/vault.ts#projectCwd",
-            "src/lib/vault.ts#engineBin",
             "src/lib/ai.ts#extractJson"
           ],
           "lines": 51,
@@ -5857,6 +6051,10 @@
         }
       },
       "links": [
+        {
+          "from": "parsePulseProposal",
+          "to": "src/lib/ai.ts#withRationale"
+        },
         {
           "from": "parsePulseProposal",
           "to": "src/lib/ai.ts#parseWeight"
@@ -5868,6 +6066,42 @@
         {
           "from": "parsePulseProposal",
           "to": "src/lib/ai.ts#parseContract"
+        },
+        {
+          "from": "parseCycleProposal",
+          "to": "src/lib/ai.ts#withRationale"
+        },
+        {
+          "from": "parseFeatureProposal",
+          "to": "src/lib/ai.ts#withRationale"
+        },
+        {
+          "from": "buildProposeFeaturesPrompt",
+          "to": "src/lib/promptsConfig.ts#resolvePrompt"
+        },
+        {
+          "from": "buildProposeFeaturesPrompt",
+          "to": "src/lib/ai.ts#skillsCatalogBlock"
+        },
+        {
+          "from": "proposeFeatures",
+          "to": "src/lib/proximity.ts#resolvePromptProximity"
+        },
+        {
+          "from": "proposeFeatures",
+          "to": "src/lib/ai.ts#buildProposeFeaturesPrompt"
+        },
+        {
+          "from": "proposeFeatures",
+          "to": "src/lib/vault.ts#askAi"
+        },
+        {
+          "from": "proposeFeatures",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "proposeFeatures",
+          "to": "src/lib/ai.ts#extractJson"
         },
         {
           "from": "buildProposeCyclesPrompt",
@@ -5887,15 +6121,11 @@
         },
         {
           "from": "proposeCycles",
-          "to": "src/lib/api.ts#api"
+          "to": "src/lib/vault.ts#askAi"
         },
         {
           "from": "proposeCycles",
           "to": "src/lib/vault.ts#projectCwd"
-        },
-        {
-          "from": "proposeCycles",
-          "to": "src/lib/vault.ts#engineBin"
         },
         {
           "from": "proposeCycles",
@@ -5923,15 +6153,11 @@
         },
         {
           "from": "proposePulses",
-          "to": "src/lib/api.ts#api"
+          "to": "src/lib/vault.ts#askAi"
         },
         {
           "from": "proposePulses",
           "to": "src/lib/vault.ts#projectCwd"
-        },
-        {
-          "from": "proposePulses",
-          "to": "src/lib/vault.ts#engineBin"
         },
         {
           "from": "proposePulses",
@@ -5967,11 +6193,7 @@
         },
         {
           "from": "suggestTicket",
-          "to": "src/lib/api.ts#api"
-        },
-        {
-          "from": "suggestTicket",
-          "to": "src/lib/vault.ts#engineBin"
+          "to": "src/lib/vault.ts#askAi"
         },
         {
           "from": "suggestTicket",
@@ -5995,15 +6217,11 @@
         },
         {
           "from": "calibrateFeatureFriction",
-          "to": "src/lib/api.ts#api"
+          "to": "src/lib/vault.ts#askAi"
         },
         {
           "from": "calibrateFeatureFriction",
           "to": "src/lib/vault.ts#projectCwd"
-        },
-        {
-          "from": "calibrateFeatureFriction",
-          "to": "src/lib/vault.ts#engineBin"
         },
         {
           "from": "calibrateFeatureFriction",
@@ -6012,7 +6230,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "hash": "a2dc8748ddb4",
+      "hash": "a3851571a1ed",
       "lang": "ts",
       "exports": [
         "CliCheck",
@@ -6061,14 +6279,12 @@
         "src/components/Tree.tsx",
         "src/lib/ai.ts",
         "src/lib/configCheck.ts",
-        "src/lib/featureAgents.ts",
         "src/lib/ghTicket.ts",
         "src/lib/mcpBridge.ts",
         "src/lib/multiscreen.ts",
         "src/lib/notebook.ts",
         "src/lib/prAi.ts",
         "src/lib/proximity.ts",
-        "src/lib/pulseMeetings.ts",
         "src/lib/store.tsx",
         "src/lib/vault.ts"
       ],
@@ -6237,7 +6453,7 @@
       ]
     },
     "src/lib/configCheck.ts": {
-      "hash": "803fa0129cb4",
+      "hash": "03b787d805d0",
       "lang": "ts",
       "exports": [
         "CheckStatus",
@@ -6276,7 +6492,7 @@
           "line": 38,
           "calls": [],
           "lines": 31,
-          "complexity": 18,
+          "complexity": 19,
           "sensitiveTags": []
         },
         "isAbs": {
@@ -6312,9 +6528,10 @@
             "src/lib/vault.ts#csvPathFor",
             "src/lib/csv.ts#parseCsv"
           ],
-          "lines": 251,
-          "complexity": 64,
+          "lines": 261,
+          "complexity": 70,
           "sensitiveTags": [
+            "network/ipc",
             "concurrence"
           ]
         }
@@ -6407,7 +6624,7 @@
       ]
     },
     "src/lib/csv.ts": {
-      "hash": "3aaa58a6c256",
+      "hash": "e8db6d804622",
       "lang": "ts",
       "exports": [
         "CsvTable",
@@ -6465,12 +6682,12 @@
         "normType": {
           "line": 157,
           "calls": [],
-          "lines": 7,
-          "complexity": 4,
+          "lines": 8,
+          "complexity": 5,
           "sensitiveTags": []
         },
         "normStatus": {
-          "line": 165,
+          "line": 166,
           "calls": [],
           "lines": 8,
           "complexity": 5,
@@ -6485,7 +6702,7 @@
       ]
     },
     "src/lib/featureAgents.ts": {
-      "hash": "b6dbca07c981",
+      "hash": "199a13d23108",
       "lang": "ts",
       "exports": [
         "FEATURE_AGENTS",
@@ -6496,7 +6713,6 @@
         "setFeatureAgentResult"
       ],
       "imports": [
-        "src/lib/api.ts",
         "src/lib/promptsConfig.ts",
         "src/lib/proximity.ts",
         "src/lib/types.ts",
@@ -6507,7 +6723,7 @@
       ],
       "functions": {
         "buildFeatureAgentPrompt": {
-          "line": 107,
+          "line": 106,
           "calls": [
             "src/lib/promptsConfig.ts#resolvePrompt",
             "src/lib/proximity.ts#resolveAggregatedProximity"
@@ -6517,14 +6733,14 @@
           "sensitiveTags": []
         },
         "resultKey": {
-          "line": 156,
+          "line": 155,
           "calls": [],
           "lines": 2,
           "complexity": 1,
           "sensitiveTags": []
         },
         "getFeatureAgentResult": {
-          "line": 159,
+          "line": 158,
           "calls": [
             "src/lib/featureAgents.ts#resultKey"
           ],
@@ -6533,7 +6749,7 @@
           "sensitiveTags": []
         },
         "setFeatureAgentResult": {
-          "line": 167,
+          "line": 166,
           "calls": [
             "src/lib/featureAgents.ts#resultKey"
           ],
@@ -6542,13 +6758,12 @@
           "sensitiveTags": []
         },
         "runFeatureAgent": {
-          "line": 178,
+          "line": 177,
           "calls": [
             "src/lib/proximity.ts#resolvePromptProximity",
             "src/lib/featureAgents.ts#buildFeatureAgentPrompt",
-            "src/lib/api.ts#api",
+            "src/lib/vault.ts#askAi",
             "src/lib/vault.ts#projectCwd",
-            "src/lib/vault.ts#engineBin",
             "src/lib/featureAgents.ts#setFeatureAgentResult"
           ],
           "lines": 16,
@@ -6583,15 +6798,11 @@
         },
         {
           "from": "runFeatureAgent",
-          "to": "src/lib/api.ts#api"
+          "to": "src/lib/vault.ts#askAi"
         },
         {
           "from": "runFeatureAgent",
           "to": "src/lib/vault.ts#projectCwd"
-        },
-        {
-          "from": "runFeatureAgent",
-          "to": "src/lib/vault.ts#engineBin"
         },
         {
           "from": "runFeatureAgent",
@@ -6655,7 +6866,7 @@
       ]
     },
     "src/lib/mcpBridge.ts": {
-      "hash": "da055824609a",
+      "hash": "9488aba29532",
       "lang": "ts",
       "exports": [
         "McpBridgeContext",
@@ -7057,7 +7268,7 @@
       ]
     },
     "src/lib/prAi.ts": {
-      "hash": "18a697390e3b",
+      "hash": "17d8adce8a00",
       "lang": "ts",
       "exports": [
         "PR_AI_ACTIONS",
@@ -7113,8 +7324,7 @@
           "line": 141,
           "calls": [
             "src/lib/prAi.ts#buildPrAiPrompt",
-            "src/lib/api.ts#api",
-            "src/lib/vault.ts#engineBin",
+            "src/lib/vault.ts#askAi",
             "src/lib/prAi.ts#setPrAiResult"
           ],
           "lines": 12,
@@ -7148,11 +7358,7 @@
         },
         {
           "from": "runPrAiAction",
-          "to": "src/lib/api.ts#api"
-        },
-        {
-          "from": "runPrAiAction",
-          "to": "src/lib/vault.ts#engineBin"
+          "to": "src/lib/vault.ts#askAi"
         },
         {
           "from": "runPrAiAction",
@@ -7405,7 +7611,7 @@
       ]
     },
     "src/lib/promptsConfig.ts": {
-      "hash": "aea07f563e7e",
+      "hash": "98c41932ee54",
       "lang": "ts",
       "exports": [
         "PROMPT_TRIGGERS",
@@ -7427,14 +7633,14 @@
       ],
       "functions": {
         "defaultPromptFor": {
-          "line": 231,
+          "line": 238,
           "calls": [],
           "lines": 3,
           "complexity": 3,
           "sensitiveTags": []
         },
         "resolvePrompt": {
-          "line": 242,
+          "line": 249,
           "calls": [
             "src/lib/promptsConfig.ts#defaultPromptFor"
           ],
@@ -7443,7 +7649,7 @@
           "sensitiveTags": []
         },
         "cleanPromptTemplates": {
-          "line": 257,
+          "line": 264,
           "calls": [],
           "lines": 9,
           "complexity": 7,
@@ -7772,7 +7978,7 @@
       ]
     },
     "src/lib/pulseMeetings.ts": {
-      "hash": "f2bf56d1cfe1",
+      "hash": "c55c9c9f4f8a",
       "lang": "ts",
       "exports": [
         "AiMeetingAnalysis",
@@ -7784,7 +7990,6 @@
         "prepareMeetingBrief"
       ],
       "imports": [
-        "src/lib/api.ts",
         "src/lib/pulseEngine.ts",
         "src/lib/types.ts",
         "src/lib/vault.ts"
@@ -7794,7 +7999,7 @@
       ],
       "functions": {
         "prepareMeetingBrief": {
-          "line": 65,
+          "line": 64,
           "calls": [
             "src/lib/pulseEngine.ts#computePulseSpan",
             "src/lib/pulseEngine.ts#computeProjectWip",
@@ -7806,11 +8011,10 @@
           "sensitiveTags": []
         },
         "analyzeMeetingWithAi": {
-          "line": 306,
+          "line": 305,
           "calls": [
-            "src/lib/api.ts#api",
-            "src/lib/vault.ts#projectCwd",
-            "src/lib/vault.ts#engineBin"
+            "src/lib/vault.ts#askAi",
+            "src/lib/vault.ts#projectCwd"
           ],
           "lines": 34,
           "complexity": 10,
@@ -7836,20 +8040,16 @@
         },
         {
           "from": "analyzeMeetingWithAi",
-          "to": "src/lib/api.ts#api"
+          "to": "src/lib/vault.ts#askAi"
         },
         {
           "from": "analyzeMeetingWithAi",
           "to": "src/lib/vault.ts#projectCwd"
-        },
-        {
-          "from": "analyzeMeetingWithAi",
-          "to": "src/lib/vault.ts#engineBin"
         }
       ]
     },
     "src/lib/store.tsx": {
-      "hash": "9bfb82a27658",
+      "hash": "b48676d54c51",
       "lang": "ts",
       "exports": [
         "PlanOptions",
@@ -7890,60 +8090,62 @@
       ],
       "functions": {
         "appendFailureNote": {
-          "line": 32,
+          "line": 33,
           "calls": [],
           "lines": 6,
           "complexity": 3,
           "sensitiveTags": []
         },
         "useStore": {
-          "line": 99,
+          "line": 104,
           "calls": [],
           "lines": 5,
           "complexity": 2,
           "sensitiveTags": []
         },
         "rootOf": {
-          "line": 106,
+          "line": 111,
           "calls": [],
           "lines": 6,
           "complexity": 3,
           "sensitiveTags": []
         },
         "needsPlanning": {
-          "line": 117,
+          "line": 122,
           "calls": [
             "src/lib/vault.ts#childrenOf"
           ],
-          "lines": 7,
-          "complexity": 5,
+          "lines": 12,
+          "complexity": 8,
           "sensitiveTags": []
         },
         "planInto": {
-          "line": 126,
+          "line": 136,
           "calls": [
             "src/lib/vault.ts#newTicket",
             "src/lib/vault.ts#saveTicket",
             "src/lib/vault.ts#childrenOf",
+            "src/lib/ai.ts#proposeFeatures",
+            "src/lib/vault.ts#addLink",
             "src/lib/ai.ts#proposeCycles",
             "src/lib/ai.ts#proposePulses",
             "src/lib/vault.ts#loadTickets"
           ],
-          "lines": 50,
-          "complexity": 26,
+          "lines": 94,
+          "complexity": 48,
           "sensitiveTags": [
             "fs-write"
           ]
         },
         "errMsg": {
-          "line": 177,
+          "line": 231,
           "calls": [],
           "lines": 1,
           "complexity": 2,
           "sensitiveTags": []
         },
         "StoreProvider": {
-          "line": 179,
+          "line": 233,
           "calls": [
             "src/lib/vault.ts#loadProjects",
             "src/lib/vault.ts#loadTickets",
@@ -7974,8 +8176,8 @@
             "src/lib/vault.ts#childrenOf",
             "src/lib/vault.ts#newTicket"
           ],
-          "lines": 524,
-          "complexity": 159,
+          "lines": 542,
+          "complexity": 162,
           "sensitiveTags": [
             "exec",
             "fs-write",
@@ -8000,6 +8202,14 @@
         {
           "from": "planInto",
           "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/ai.ts#proposeFeatures"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/vault.ts#addLink"
         },
         {
           "from": "planInto",
@@ -8186,7 +8396,7 @@
       "links": []
     },
     "src/lib/types.ts": {
-      "hash": "25c575c631ef",
+      "hash": "e66de4ea749a",
       "lang": "ts",
       "exports": [
         "AiEngine",
@@ -8264,7 +8474,7 @@
       ],
       "functions": {
         "isLeaf": {
-          "line": 84,
+          "line": 85,
           "calls": [],
           "lines": 1,
           "complexity": 2,
@@ -8274,16 +8484,18 @@
       "links": []
     },
     "src/lib/vault.ts": {
-      "hash": "ce31f28852ea",
+      "hash": "bc5137b6d096",
       "lang": "ts",
       "exports": [
         "DEFAULT_TYPE_CODE",
         "addLink",
+        "askAi",
         "childrenOf",
         "csvPathFor",
         "deleteTicket",
         "draftFromDetection",
         "engineBin",
+        "engineLabel",
         "getVaultRoot",
         "initVault",
         "linkedBrainNotes",
@@ -8395,8 +8607,27 @@
           "complexity": 4,
           "sensitiveTags": []
         },
-        "loadSettings": {
+        "engineLabel": {
           "line": 81,
+          "calls": [],
+          "lines": 5,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "askAi": {
+          "line": 87,
+          "calls": [
+            "src/lib/api.ts#api",
+            "src/lib/vault.ts#engineBin"
+          ],
+          "lines": 12,
+          "complexity": 6,
+          "sensitiveTags": [
+            "network/ipc"
+          ]
+        },
+        "loadSettings": {
+          "line": 100,
           "calls": [
             "src/lib/api.ts#api",
             "src/lib/promptsConfig.ts#cleanPromptTemplates"
@@ -8406,7 +8637,7 @@
           "sensitiveTags": []
         },
         "saveSettings": {
-          "line": 92,
+          "line": 111,
           "calls": [
             "src/lib/api.ts#api",
             "src/lib/promptsConfig.ts#cleanPromptTemplates"
@@ -8418,14 +8649,14 @@
           ]
         },
         "slugify": {
-          "line": 97,
+          "line": 116,
           "calls": [],
           "lines": 10,
           "complexity": 2,
           "sensitiveTags": []
         },
         "loadProjects": {
-          "line": 110,
+          "line": 129,
           "calls": [
             "src/lib/api.ts#api",
             "src/lib/vault.ts#parseMd",
@@ -8439,7 +8670,7 @@
           ]
         },
         "saveProject": {
-          "line": 152,
+          "line": 171,
           "calls": [
             "src/lib/promptsConfig.ts#cleanPromptTemplates",
             "src/lib/vault.ts#serializeMd",
@@ -8453,14 +8684,14 @@
           ]
         },
         "projectCwd": {
-          "line": 186,
+          "line": 205,
           "calls": [],
           "lines": 1,
           "complexity": 2,
           "sensitiveTags": []
         },
         "draftFromDetection": {
-          "line": 189,
+          "line": 208,
           "calls": [],
           "lines": 29,
           "complexity": 10,
@@ -8469,14 +8700,14 @@
           ]
         },
         "optInt": {
-          "line": 224,
+          "line": 243,
           "calls": [],
           "lines": 5,
           "complexity": 5,
           "sensitiveTags": []
         },
         "optFriction": {
-          "line": 230,
+          "line": 249,
           "calls": [
             "src/lib/vault.ts#optInt"
           ],
@@ -8485,49 +8716,49 @@
           "sensitiveTags": []
         },
         "optWeight": {
-          "line": 235,
+          "line": 254,
           "calls": [],
           "lines": 4,
           "complexity": 5,
           "sensitiveTags": []
         },
         "optMode": {
-          "line": 240,
+          "line": 259,
           "calls": [],
           "lines": 4,
           "complexity": 4,
           "sensitiveTags": []
         },
         "optGateStatus": {
-          "line": 246,
+          "line": 265,
           "calls": [],
           "lines": 4,
           "complexity": 3,
           "sensitiveTags": []
         },
         "optBool": {
-          "line": 251,
+          "line": 270,
           "calls": [],
           "lines": 5,
           "complexity": 7,
           "sensitiveTags": []
         },
         "optSkills": {
-          "line": 257,
+          "line": 276,
           "calls": [],
           "lines": 11,
           "complexity": 6,
           "sensitiveTags": []
         },
         "optContract": {
-          "line": 269,
+          "line": 288,
           "calls": [],
           "lines": 23,
           "complexity": 16,
           "sensitiveTags": []
         },
         "toTicket": {
-          "line": 293,
+          "line": 312,
           "calls": [
             "src/lib/vault.ts#parseMd",
             "src/lib/vault.ts#unlink",
@@ -8547,7 +8778,7 @@
           ]
         },
         "loadTicketsMd": {
-          "line": 332,
+          "line": 351,
           "calls": [
             "src/lib/api.ts#api",
             "src/lib/vault.ts#toTicket",
@@ -8558,21 +8789,21 @@
           "sensitiveTags": []
         },
         "idNum": {
-          "line": 344,
+          "line": 363,
           "calls": [],
           "lines": 1,
           "complexity": 2,
           "sensitiveTags": []
         },
         "ticketPrefix": {
-          "line": 354,
+          "line": 374,
           "calls": [],
           "lines": 5,
           "complexity": 5,
           "sensitiveTags": []
         },
         "nextTicketId": {
-          "line": 361,
+          "line": 381,
           "calls": [
             "src/lib/vault.ts#ticketPrefix",
             "src/lib/vault.ts#idNum"
@@ -8582,7 +8813,7 @@
           "sensitiveTags": []
         },
         "saveTicketMd": {
-          "line": 371,
+          "line": 391,
           "calls": [
             "src/lib/vault.ts#link",
             "src/lib/api.ts#api",
@@ -8595,7 +8826,7 @@
           ]
         },
         "newTicket": {
-          "line": 406,
+          "line": 426,
           "calls": [
             "src/lib/vault.ts#nextTicketId",
             "src/lib/vault.ts#sameKind"
@@ -8605,7 +8836,7 @@
           "sensitiveTags": []
         },
         "sameKind": {
-          "line": 430,
+          "line": 450,
           "calls": [
             "src/lib/types.ts#isLeaf"
           ],
@@ -8614,24 +8845,24 @@
           "sensitiveTags": []
         },
         "childrenOf": {
-          "line": 433,
+          "line": 453,
           "calls": [],
           "lines": 2,
           "complexity": 1,
           "sensitiveTags": []
         },
         "pulsesUnder": {
-          "line": 437,
+          "line": 457,
           "calls": [
             "src/lib/types.ts#isLeaf",
             "src/lib/vault.ts#childrenOf"
           ],
-          "lines": 7,
-          "complexity": 3,
+          "lines": 10,
+          "complexity": 4,
           "sensitiveTags": []
         },
         "rollupStatuses": {
-          "line": 446,
+          "line": 469,
           "calls": [
             "src/lib/vault.ts#childrenOf"
           ],
@@ -8640,21 +8871,21 @@
           "sensitiveTags": []
         },
         "addLink": {
-          "line": 469,
+          "line": 492,
           "calls": [],
           "lines": 4,
           "complexity": 3,
           "sensitiveTags": []
         },
         "wikilinks": {
-          "line": 476,
+          "line": 499,
           "calls": [],
           "lines": 2,
           "complexity": 2,
           "sensitiveTags": []
         },
         "linkedBrainNotes": {
-          "line": 480,
+          "line": 503,
           "calls": [
             "src/lib/api.ts#api"
           ],
@@ -8663,7 +8894,7 @@
           "sensitiveTags": []
         },
         "writeJournal": {
-          "line": 492,
+          "line": 515,
           "calls": [
             "src/lib/vault.ts#link",
             "src/lib/api.ts#api",
@@ -8676,14 +8907,14 @@
           ]
         },
         "csvRoot": {
-          "line": 536,
+          "line": 559,
           "calls": [],
           "lines": 1,
           "complexity": 1,
           "sensitiveTags": []
         },
         "csvPathFor": {
-          "line": 539,
+          "line": 562,
           "calls": [
             "src/lib/vault.ts#csvRoot",
             "src/lib/api.ts#api"
@@ -8693,21 +8924,21 @@
           "sensitiveTags": []
         },
         "serial": {
-          "line": 556,
+          "line": 579,
           "calls": [],
           "lines": 5,
           "complexity": 3,
           "sensitiveTags": []
         },
         "normLinkType": {
-          "line": 562,
+          "line": 585,
           "calls": [],
           "lines": 8,
           "complexity": 11,
           "sensitiveTags": []
         },
         "parseLinks": {
-          "line": 571,
+          "line": 594,
           "calls": [
             "src/lib/vault.ts#normLinkType"
           ],
@@ -8716,7 +8947,7 @@
           "sensitiveTags": []
         },
         "linksToString": {
-          "line": 581,
+          "line": 604,
           "calls": [
             "src/lib/types.ts#LINK_TYPES"
           ],
@@ -8725,7 +8956,7 @@
           "sensitiveTags": []
         },
         "rowToTicket": {
-          "line": 584,
+          "line": 607,
           "calls": [
             "src/lib/csv.ts#normType",
             "src/lib/csv.ts#normStatus",
@@ -8744,7 +8975,7 @@
           "sensitiveTags": []
         },
         "ticketToRow": {
-          "line": 616,
+          "line": 639,
           "calls": [
             "src/lib/vault.ts#linksToString"
           ],
@@ -8753,7 +8984,7 @@
           "sensitiveTags": []
         },
         "readCsv": {
-          "line": 653,
+          "line": 676,
           "calls": [
             "src/lib/api.ts#api",
             "src/lib/csv.ts#parseCsv",
@@ -8766,7 +8997,7 @@
           "sensitiveTags": []
         },
         "writeCsv": {
-          "line": 670,
+          "line": 693,
           "calls": [
             "src/lib/csv.ts#toCsv",
             "src/lib/api.ts#api"
@@ -8778,7 +9009,7 @@
           ]
         },
         "mirror": {
-          "line": 678,
+          "line": 701,
           "calls": [
             "src/lib/vault.ts#saveTicketMd"
           ],
@@ -8787,7 +9018,7 @@
           "sensitiveTags": []
         },
         "loadTickets": {
-          "line": 686,
+          "line": 709,
           "calls": [
             "src/lib/vault.ts#csvPathFor",
             "src/lib/vault.ts#loadTicketsMd",
@@ -8808,7 +9039,7 @@
           ]
         },
         "saveTicket": {
-          "line": 719,
+          "line": 742,
           "calls": [
             "src/lib/vault.ts#csvPathFor",
             "src/lib/vault.ts#saveTicketMd",
@@ -8827,7 +9058,7 @@
           ]
         },
         "deleteTicket": {
-          "line": 738,
+          "line": 761,
           "calls": [
             "src/lib/vault.ts#csvPathFor",
             "src/lib/vault.ts#serial",
@@ -8843,7 +9074,7 @@
           ]
         },
         "watchTickets": {
-          "line": 753,
+          "line": 776,
           "calls": [
             "src/lib/vault.ts#csvPathFor",
             "src/lib/api.ts#api"
@@ -8853,7 +9084,7 @@
           "sensitiveTags": []
         },
         "readProjectJson": {
-          "line": 781,
+          "line": 804,
           "calls": [
             "src/lib/api.ts#api"
           ],
@@ -8862,7 +9093,7 @@
           "sensitiveTags": []
         },
         "writeProjectJson": {
-          "line": 794,
+          "line": 817,
           "calls": [
             "src/lib/api.ts#api"
           ],
@@ -8873,7 +9104,7 @@
           ]
         },
         "loadProjectSkills": {
-          "line": 804,
+          "line": 827,
           "calls": [
             "src/lib/vault.ts#readProjectJson"
           ],
@@ -8882,7 +9113,7 @@
           "sensitiveTags": []
         },
         "saveProjectSkills": {
-          "line": 805,
+          "line": 828,
           "calls": [
             "src/lib/vault.ts#writeProjectJson"
           ],
@@ -8891,7 +9122,7 @@
           "sensitiveTags": []
         },
         "loadPulseRituals": {
-          "line": 806,
+          "line": 829,
           "calls": [
             "src/lib/vault.ts#readProjectJson"
           ],
@@ -8900,7 +9131,7 @@
           "sensitiveTags": []
         },
         "savePulseRituals": {
-          "line": 807,
+          "line": 830,
           "calls": [
             "src/lib/vault.ts#writeProjectJson"
           ],
@@ -8913,6 +9144,18 @@
         {
           "from": "initVault",
           "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "askAi",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "askAi",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "askAi",
+          "to": "src/lib/vault.ts#engineBin"
         },
         {
           "from": "loadSettings",

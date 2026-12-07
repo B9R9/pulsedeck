@@ -237,7 +237,7 @@ export function draftFromDetection(d: DetectedProject): { project: Project; summ
 
 // ---------- tickets ----------
 
-const FOLDER: Record<TicketType, string> = { feature: "features", cycle: "cycles", pulse: "pulses", bug: "bugs" };
+const FOLDER: Record<TicketType, string> = { flow: "flows", feature: "features", cycle: "cycles", pulse: "pulses", bug: "bugs" };
 const TYPES = Object.keys(FOLDER) as TicketType[];
 
 const optInt = (v: unknown): number | undefined => {
@@ -363,6 +363,7 @@ async function loadTicketsMd(slug: string): Promise<Ticket[]> {
 const idNum = (id: string) => Number(id.split("-").pop()) || 0;
 
 export const DEFAULT_TYPE_CODE: Partial<Record<TicketType, string>> = {
+  flow: "flow",
   feature: "feat",
   cycle: "cycl",
   pulse: "puls",
@@ -452,16 +453,19 @@ export const sameKind = (a: TicketType, b: TicketType) => a === b || (isLeaf({ t
 export const childrenOf = (all: Ticket[], id: string) =>
   all.filter((t) => t.parent === id).sort((a, b) => a.order - b.order);
 
-/** Pulses d'une feature ou d'un cycle, dans l'ordre d'exécution (cycle par cycle). */
+/** Pulses d'un flow, d'une feature ou d'un cycle, dans l'ordre d'exécution. */
 export function pulsesUnder(all: Ticket[], t: Ticket): Ticket[] {
   if (isLeaf(t)) return [t];
   if (t.type === "cycle") return childrenOf(all, t.id).filter(isLeaf);
+  if (t.type === "flow") {
+    return childrenOf(all, t.id).flatMap((c) => pulsesUnder(all, c));
+  }
   return childrenOf(all, t.id)
     .filter((x) => x.type === "cycle")
     .flatMap((c) => childrenOf(all, c.id).filter(isLeaf));
 }
 
-/** Recalcule le statut des cycles et features à partir de leurs pulses. Retourne les tickets modifiés. */
+/** Recalcule le statut des cycles, features et flows à partir de leurs enfants. Retourne les tickets modifiés. */
 export function rollupStatuses(all: Ticket[]): Ticket[] {
   const changed: Ticket[] = [];
   const derive = (kids: Ticket[]): Status | null => {
@@ -473,7 +477,7 @@ export function rollupStatuses(all: Ticket[]): Ticket[] {
     if (kids.some((k) => k.status === "done")) return "running";
     return "todo";
   };
-  for (const type of ["cycle", "feature"] as TicketType[]) {
+  for (const type of ["cycle", "feature", "flow"] as TicketType[]) {
     for (const t of all.filter((x) => x.type === type)) {
       const s = derive(childrenOf(all, t.id));
       if (s && s !== t.status) {

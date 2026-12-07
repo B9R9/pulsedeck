@@ -1575,13 +1575,16 @@ export function NewTicketModal({
   const [body, setBody] = useState("");
   const [parent, setParent] = useState<string>(parentId ?? "");
   const [cause, setCause] = useState<"known" | "unknown">("known");
+  const [frictionScore, setFrictionScore] = useState<FrictionScore | undefined>(undefined);
+  const [appetiteMaxCycles, setAppetiteMaxCycles] = useState<number | undefined>(type === "feature" ? 5 : undefined);
   const [sugg, setSugg] = useState<TicketSuggestion | null>(null);
   const [withPlan, setWithPlan] = useState(true);
   const [busy, setBusy] = useState(false);
   const [before, setBefore] = useState<{ title: string; body: string } | null>(null);
   if (!project) return null;
 
-  const parentType: TicketType | null = type === "cycle" ? "feature" : type === "pulse" || type === "bug" ? "cycle" : null;
+  const parentType: TicketType | null =
+    type === "feature" ? "flow" : type === "cycle" ? "feature" : type === "pulse" || type === "bug" ? "cycle" : null;
   const parents = parentType ? tickets.filter((t) => t.type === parentType) : [];
 
   const suggest = async () => {
@@ -1592,6 +1595,8 @@ export function NewTicketModal({
       setTitle(r.title);
       setBody(r.description);
       if (r.cause) setCause(r.cause);
+      if (r.frictionScore !== undefined) setFrictionScore(r.frictionScore);
+      if (r.appetiteMaxCycles !== undefined) setAppetiteMaxCycles(r.appetiteMaxCycles);
       setSugg(r);
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));
@@ -1608,8 +1613,10 @@ export function NewTicketModal({
       const all = [...tickets];
       const t = newTicket(project, all, type, { title: name, body, parent: parent || null });
       if (type === "bug") t.cause = cause;
-      if (sugg?.frictionScore !== undefined) t.frictionScore = sugg.frictionScore;
-      if (sugg?.appetiteMaxCycles !== undefined) t.appetiteMaxCycles = sugg.appetiteMaxCycles;
+      const effectiveFriction = frictionScore ?? sugg?.frictionScore;
+      if (effectiveFriction !== undefined) t.frictionScore = effectiveFriction;
+      const effectiveAppetite = appetiteMaxCycles ?? sugg?.appetiteMaxCycles;
+      if (effectiveAppetite !== undefined) t.appetiteMaxCycles = effectiveAppetite;
       if (sugg?.retryBudget !== undefined) t.retryBudget = sugg.retryBudget;
       if (sugg?.humanReviewMinutes !== undefined) t.humanReviewMinutes = sugg.humanReviewMinutes;
       if (sugg?.weight) t.weight = sugg.weight;
@@ -1657,6 +1664,12 @@ export function NewTicketModal({
   return (
     <Modal title={`Nouveau · ${TYPE_LABELS[type]}`} onClose={onClose} wide>
       <div className="nt">
+        <input
+          className="nt-title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Titre (optionnel — généré par l'IA si vide)"
+        />
         <textarea
           className="nt-body"
           autoFocus
@@ -1665,33 +1678,64 @@ export function NewTicketModal({
           onChange={(e) => setBody(e.target.value)}
           placeholder="Décris ce que tu veux, comme ça vient. L'IA lit le code et rédige le titre, la description et le découpage."
         />
-        {(sugg || title) && (
-          <input className="nt-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Titre" />
-        )}
         <details className="nt-opts">
-          <summary>Options{parent ? ` · ${parent}` : ""}</summary>
-          {parentType && (
-            <label>
-              {TYPE_LABELS[parentType]} parent
-              <select value={parent} onChange={(e) => setParent(e.target.value)}>
-                <option value="">— aucun, élément libre —</option>
-                {parents.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.id} · {p.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {type === "bug" && (
-            <label>
-              Cause
-              <select value={cause} onChange={(e) => setCause(e.target.value as "known" | "unknown")}>
-                <option value="known">Connue ou plausible → /wf-fix</option>
-                <option value="unknown">Inconnue → /wf-debug (lecture seule)</option>
-              </select>
-            </label>
-          )}
+          <summary>Options</summary>
+          <div className="nt-opts-grid">
+            {type === "feature" && (
+              <>
+                <label>
+                  Indice de Friction (1–5)
+                  <select
+                    value={frictionScore ?? ""}
+                    onChange={(e) =>
+                      setFrictionScore(e.target.value ? (Number(e.target.value) as FrictionScore) : undefined)
+                    }
+                  >
+                    <option value="">— Décidée par l'IA (auto) —</option>
+                    <option value={1}>F1 — Déterministe (×1.0)</option>
+                    <option value={2}>F2 — Structurée (×1.2)</option>
+                    <option value={3}>F3 — Exploratoire (×1.5)</option>
+                    <option value={4}>F4 — Complexe (×1.9)</option>
+                    <option value={5}>F5 — R&amp;D / Inconnue (×2.5)</option>
+                  </select>
+                </label>
+                <label>
+                  Appetite (max Cycles)
+                  <input
+                    type="number"
+                    min={1}
+                    value={appetiteMaxCycles ?? ""}
+                    placeholder="5"
+                    onChange={(e) =>
+                      setAppetiteMaxCycles(e.target.value ? Math.max(1, Number(e.target.value)) : undefined)
+                    }
+                  />
+                </label>
+              </>
+            )}
+            {parentType && (
+              <label>
+                {TYPE_LABELS[parentType]} parent
+                <select value={parent} onChange={(e) => setParent(e.target.value)}>
+                  <option value="">— aucun, élément libre —</option>
+                  {parents.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.id} · {p.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {type === "bug" && (
+              <label>
+                Cause
+                <select value={cause} onChange={(e) => setCause(e.target.value as "known" | "unknown")}>
+                  <option value="known">Connue ou plausible → /wf-fix</option>
+                  <option value="unknown">Inconnue → /wf-debug (lecture seule)</option>
+                </select>
+              </label>
+            )}
+          </div>
         </details>
       </div>
       {sugg && (

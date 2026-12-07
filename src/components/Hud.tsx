@@ -67,7 +67,20 @@ const COMMANDS: Record<string, "pause" | "resume" | "stop" | "validate" | "retry
 
 export function Hud() {
   const s = useStore();
-  const { project, projects, tickets, run, planning, focus } = s;
+  const { project, projects, tickets, run, planning, planningStep, planningStartedAt, focus } = s;
+  const [planElapsed, setPlanElapsed] = useState(0);
+  useEffect(() => {
+    if (!planning || !planningStartedAt) {
+      setPlanElapsed(0);
+      return;
+    }
+    const update = () => setPlanElapsed(Math.max(0, Math.floor((Date.now() - planningStartedAt) / 1000)));
+    update();
+    const id = window.setInterval(update, 1000);
+    return () => window.clearInterval(id);
+  }, [planning, planningStartedAt]);
+  const planningTicket = planning ? tickets.find((t) => t.id === planning) : null;
+  const planTimer = `${String(Math.floor(planElapsed / 60)).padStart(2, "0")}:${String(planElapsed % 60).padStart(2, "0")}`;
   const sessions = useSessions();
   const clock = useClock();
   const line = useAssistantLine();
@@ -371,6 +384,27 @@ export function Hud() {
       )}
 
       <main data-tuto="stage-center" className="hud-center">
+        {planning && (
+          <div className="pulse-activity-bar" role="status" aria-live="polite">
+            <span className="pulse-orb" aria-hidden="true" />
+            <div className="pulse-activity-body">
+              <div className="pulse-activity-head">
+                <span className="pulse-activity-tag">PULSE · IA EN COURS</span>
+                <span className="pulse-activity-ticket">
+                  {planning}
+                  {planningTicket ? ` — ${planningTicket.title}` : ""}
+                </span>
+              </div>
+              <div className="pulse-activity-step">
+                {planningStep ?? "Découpe en cours…"}
+              </div>
+            </div>
+            <div className="pulse-activity-meta">
+              <span>{s.settings.engine === "agy" ? "AGY" : s.settings.engine === "local" ? "Local" : "Claude"}</span>
+              <span className="pulse-activity-time">{planTimer}</span>
+            </div>
+          </div>
+        )}
         {!isGeneralTab && !drawerOpen && (
           <button className="hud-btn drawer-open" onClick={toggleDrawer} title="Afficher le flux et le carnet">
             ◂ FLUX / CARNET

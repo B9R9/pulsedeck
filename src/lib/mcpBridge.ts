@@ -26,7 +26,7 @@ export interface McpBridgeContext {
   onTicketsChanged: (slug: string, tickets: Ticket[]) => void;
 }
 
-const VALID_TYPES = new Set<TicketType>(["feature", "cycle", "pulse", "bug"]);
+const VALID_TYPES = new Set<TicketType>(["flow", "feature", "cycle", "pulse", "bug"]);
 const VALID_STATUSES = new Set<Status>(["todo", "running", "testing", "done", "failed"]);
 const VALID_CAUSES = new Set<BugCause>(["known", "unknown"]);
 const VALID_LINKS = new Set<string>(LINK_TYPES);

@@ -4,12 +4,13 @@ import { api } from "./api";
 import { checkAllClis, type CliStatus } from "./configCheck";
 import { buildSessionPrompt } from "./prompt";
 import type { HudActionPayload, HudSyncPayload } from "./multiscreen";
-import { proposeCycles, proposePulses } from "./ai";
+import { proposeCycles, proposeFeatures, proposePulses } from "./ai";
 import { attachMcpBridge } from "./mcpBridge";
 import { say } from "./voice";
 import type { Project, ProjectSkill, PulseRitual, RunMode, Settings, Ticket } from "./types";
 import { isLeaf } from "./types";
 import {
+  addLink,
   childrenOf,
   engineBin,
   initVault,
@@ -81,6 +82,10 @@ interface Store {
   plan: (ticket: Ticket, opts?: PlanOptions) => Promise<void>;
   /** Feature en cours de planification par Claude (null sinon). */
   planning: string | null;
+  /** Détail de l'étape en cours pendant `planning`. */
+  planningStep: string | null;
+  /** Horodatage de début de `planning` (ms). */
+  planningStartedAt: number | null;
   focus: string | null;
   setFocus: (featureId: string | null) => void;
   error: string | null;
@@ -114,7 +119,12 @@ export interface PlanOptions {
   withPulses?: boolean;
 }
 
-export const needsPlanning = (all: Ticket[], t: Ticket, opts: PlanOptions = {}) => {
+export const needsPlanning = (all: Ticket[], t: Ticket, opts: PlanOptions = {}): boolean => {
+  if (t.type === "flow") {
+    const feats = childrenOf(all, t.id).filter((x) => x.type === "feature");
+    if (opts.withPulses === false) return !feats.length;
+    return !feats.length || feats.some((f) => needsPlanning(all, f, opts));
+  }
   if (t.type === "feature" && opts.withPulses === false) {
     return !childrenOf(all, t.id).some((x) => x.type === "cycle");
   }
@@ -130,38 +140,81 @@ async function planInto(
   settings: Settings,
   opts: PlanOptions = {},
   skills: ProjectSkill[] = [],
+  onStep?: (step: string) => void,
 ): Promise<Ticket[]> {
   const withPulses = opts.withPulses ?? true;
-  const add = async (type: "cycle" | "pulse", title: string, body: string, parent: string, extra: Partial<Ticket> = {}) => {
+  const add = async (type: "feature" | "cycle" | "pulse", title: string, body: string, parent: string, extra: Partial<Ticket> = {}) => {
     const x: Ticket = { ...newTicket(p, all, type, { title, body, parent }), ...extra };
     await saveTicket(x);
     all.push(x);
     return x;
   };
-  const feature = t.type === "feature" ? t : all.find((x) => x.id === t.parent);
-  if (t.type === "feature" && !childrenOf(all, t.id).some((x) => x.type === "cycle")) {
-    for (const c of await proposeCycles(p, t, settings, withPulses, skills)) {
-      const ct = await add("cycle", c.title, c.description, t.id, {
-        ...(c.retryBudget !== undefined ? { retryBudget: c.retryBudget } : {}),
-        ...(c.humanReviewMinutes !== undefined ? { humanReviewMinutes: c.humanReviewMinutes } : {}),
+  if (t.type === "flow" && !childrenOf(all, t.id).some((x) => x.type === "feature")) {
+    onStep?.(`Analyse du Flow ${t.id} & découpe en Features…`);
+    const proposedFeatures = await proposeFeatures(p, t, settings, skills);
+    const created: Ticket[] = [];
+    for (const f of proposedFeatures) {
+      onStep?.(`Enregistrement de la feature « ${f.title} »…`);
+      const ft = await add("feature", f.title, f.description, t.id, {
+        ...(f.frictionScore !== undefined ? { frictionScore: f.frictionScore } : {}),
+        ...(f.appetiteMaxCycles !== undefined ? { appetiteMaxCycles: f.appetiteMaxCycles } : {}),
+        ...(f.initialHorizonMinutes !== undefined ? { initialHorizonMinutes: f.initialHorizonMinutes } : {}),
       });
-      if (withPulses) {
-        for (const ps of c.pulses) {
-          await add("pulse", ps.title, ps.description, ct.id, {
-            ...(ps.weight ? { weight: ps.weight } : {}),
-            ...(ps.executionMode ? { executionMode: ps.executionMode } : {}),
-            ...(ps.skillIds?.length ? { skillIds: ps.skillIds } : {}),
-            ...(ps.promptContract ? { promptContract: ps.promptContract } : {}),
-          });
+      created.push(ft);
+    }
+    for (const [idx, f] of proposedFeatures.entries()) {
+      const ft = created[idx];
+      if (!ft || !f.dependsOnIndices?.length) continue;
+      for (const depIdx of f.dependsOnIndices) {
+        const dep = created[depIdx];
+        if (dep && dep.id !== ft.id) addLink(ft, "depends_on", dep.id);
+      }
+      await saveTicket(ft);
+    }
+  }
+  const featuresToSplit =
+    t.type === "flow"
+      ? withPulses
+        ? childrenOf(all, t.id).filter((x) => x.type === "feature")
+        : []
+      : t.type === "feature"
+        ? [t]
+        : [];
+  for (const feat of featuresToSplit) {
+    if (!childrenOf(all, feat.id).some((x) => x.type === "cycle")) {
+      onStep?.(`Analyse du dépôt & découpe de ${feat.id} en cycles…`);
+      const proposedCycles = await proposeCycles(p, feat, settings, withPulses, skills);
+      for (const c of proposedCycles) {
+        onStep?.(`Enregistrement du cycle « ${c.title} »…`);
+        const ct = await add("cycle", c.title, c.description, feat.id, {
+          ...(c.retryBudget !== undefined ? { retryBudget: c.retryBudget } : {}),
+          ...(c.humanReviewMinutes !== undefined ? { humanReviewMinutes: c.humanReviewMinutes } : {}),
+        });
+        if (withPulses) {
+          for (const ps of c.pulses) {
+            await add("pulse", ps.title, ps.description, ct.id, {
+              ...(ps.weight ? { weight: ps.weight } : {}),
+              ...(ps.executionMode ? { executionMode: ps.executionMode } : {}),
+              ...(ps.skillIds?.length ? { skillIds: ps.skillIds } : {}),
+              ...(ps.promptContract ? { promptContract: ps.promptContract } : {}),
+            });
+          }
         }
       }
     }
   }
   if (t.type === "cycle" || withPulses) {
-    const cycles = t.type === "feature" ? childrenOf(all, t.id).filter((x) => x.type === "cycle") : [t];
-    for (const c of cycles) {
+    const cycles =
+      t.type === "flow"
+        ? featuresToSplit.flatMap((feat) => childrenOf(all, feat.id).filter((x) => x.type === "cycle"))
+        : t.type === "feature"
+          ? childrenOf(all, t.id).filter((x) => x.type === "cycle")
+          : [t];
+    for (const [idx, c] of cycles.entries()) {
       if (childrenOf(all, c.id).some(isLeaf)) continue;
-      for (const ps of await proposePulses(p, feature, c, [], settings, skills)) {
+      const parentFeat = all.find((x) => x.id === c.parent);
+      onStep?.(`Découpe du cycle ${idx + 1}/${cycles.length} (« ${c.title} ») en pulses…`);
+      for (const ps of await proposePulses(p, parentFeat, c, [], settings, skills)) {
         await add("pulse", ps.title, ps.description, c.id, {
           ...(ps.weight ? { weight: ps.weight } : {}),
           ...(ps.executionMode ? { executionMode: ps.executionMode } : {}),
@@ -171,6 +224,7 @@ async function planInto(
       }
     }
   }
+  onStep?.("Synchronisation des tickets…");
   return loadTickets(p.slug);
 }
 
@@ -197,6 +251,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [planning, setPlanning] = useState<string | null>(null);
+  const [planningStep, setPlanningStep] = useState<string | null>(null);
+  const [planningStartedAt, setPlanningStartedAt] = useState<number | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const [cliStatus, setCliStatus] = useState<CliStatus>({ checked: false, claude: null, agy: null });
 
@@ -525,9 +581,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const t = all.find((x) => x.id === ticket.id) ?? ticket;
     if (!needsPlanning(all, t, opts)) return setError(`${t.id} est déjà découpé. Supprime ses enfants pour le redécouper, ou ajoute-les à la main.`);
     setPlanning(t.id);
+    setPlanningStartedAt(Date.now());
+    setPlanningStep("Préparation du contexte…");
     say("Je découpe le travail.");
     try {
-      const next = await planInto(p, all, t, settingsRef.current, opts, skillsRef.current);
+      const next = await planInto(p, all, t, settingsRef.current, opts, skillsRef.current, setPlanningStep);
       if (slugRef.current === p.slug) setTickets(next);
       if (t.type === "feature" && opts.withPulses === false) {
         const cycles = childrenOf(next, t.id).filter((x) => x.type === "cycle").length;
@@ -537,6 +595,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     } finally {
       setPlanning(null);
+      setPlanningStep(null);
+      setPlanningStartedAt(null);
     }
   }, []);
 
@@ -692,6 +752,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     build: (r) => build(r).catch((e) => setError(errMsg(e))),
     plan: (t, opts) => plan(t, opts).catch((e) => setError(errMsg(e))),
     planning,
+    planningStep,
+    planningStartedAt,
     focus,
     setFocus,
     error,

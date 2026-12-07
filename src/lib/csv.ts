@@ -154,9 +154,10 @@ export function normalizeHeader(header: string[]): string[] {
   return [...STD_COLS, ...extras.filter((h) => !std.has(h))];
 }
 
-export function normType(v: string): "feature" | "cycle" | "pulse" | "bug" {
+export function normType(v: string): "flow" | "feature" | "cycle" | "pulse" | "bug" {
   const s = v.trim().toLowerCase();
-  if (["feature", "epic", "initiative"].includes(s)) return "feature";
+  if (["flow", "initiative", "parcours"].includes(s)) return "flow";
+  if (["feature", "epic"].includes(s)) return "feature";
   if (["cycle", "stage", "milestone", "étape", "etape"].includes(s)) return "cycle";
   if (["bug", "fix", "defect", "hotfix"].includes(s)) return "bug";
   return "pulse";

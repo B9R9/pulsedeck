@@ -1,4 +1,4 @@
-export type TicketType = "feature" | "cycle" | "pulse" | "bug";
+export type TicketType = "flow" | "feature" | "cycle" | "pulse" | "bug";
 export type Status = "todo" | "running" | "testing" | "done" | "failed";
 export type RunMode = "auto" | "human";
 export type PermissionMode = "default" | "acceptEdits" | "plan" | "bypassPermissions";
@@ -26,6 +26,7 @@ export const STATUS_LABELS: Record<Status, string> = {
  * (l'identifiant interne reste « bug » et les fichiers existants ne changent pas).
  */
 export const TYPE_LABELS: Record<TicketType, string> = {
+  flow: "Flow",
   feature: "Feature",
   cycle: "Cycle",
   pulse: "Pulse",
@@ -85,11 +86,13 @@ export const isLeaf = (t: { type: TicketType }) => t.type === "pulse" || t.type 
 
 /** Déclencheurs dont les consignes/prompts sont configurables (globalement ou par projet). */
 export type PromptTrigger =
+  | "session_flow"
   | "session_feature"
   | "session_cycle_plan"
   | "session_cycle_run"
   | "session_pulse"
   | "session_bug"
+  | "ai_propose_features"
   | "ai_propose_cycles"
   | "ai_propose_pulses"
   | "ai_suggest_ticket"

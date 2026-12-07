@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
 import { useStore } from "../lib/store";
@@ -8,8 +8,8 @@ import { childrenOf, pulsesUnder, saveTicket, sameKind } from "../lib/vault";
 import { AutoModeToggle } from "./AutoModeToggle";
 
 /** Types qu'on peut ajouter sous chaque type. La hiérarchie est facultative : tout peut aussi être posé à la racine. */
-const CHILD_TYPES: Record<TicketType, TicketType[]> = { feature: ["cycle"], cycle: ["pulse", "bug"], pulse: [], bug: [] };
-const ROOT_ORDER: TicketType[] = ["feature", "cycle", "pulse", "bug"];
+const CHILD_TYPES: Record<TicketType, TicketType[]> = { flow: ["feature"], feature: ["cycle"], cycle: ["pulse", "bug"], pulse: [], bug: [] };
+const ROOT_ORDER: TicketType[] = ["flow", "feature", "cycle", "pulse", "bug"];
 
 /**
  * Arbre de gestion manuelle : Features › Cycles › Pulses / Fix, avec cycles, pulses et fix aussi posables seuls.
@@ -22,7 +22,21 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [kinds, setKinds] = useState<TicketType[]>([]);
   const [q, setQ] = useState("");
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const filtering = kinds.length > 0 || q.trim() !== "";
+
+  useEffect(() => {
+    if (!menuFor) return;
+    const close = () => setMenuFor(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    window.addEventListener("click", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuFor]);
+
   if (!project) return null;
 
   const busy = !!run.current || !!run.awaiting || !!planning;
@@ -80,7 +94,7 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
     return (
       <>
         <div
-          className={`tree-row ${t.type} ${t.status} ${t.id === selected ? "focus" : ""} ${t.id === run.current?.ticketId ? "live" : ""}`}
+          className={`tree-row ${t.type} ${t.status} ${t.id === selected ? "focus" : ""} ${t.id === run.current?.ticketId ? "live" : ""} ${menuFor === t.id ? "menu-open" : ""}`}
           style={{ paddingLeft: 6 + depth * 14 }}
           onClick={() => {
             if (!t.parent) s.setFocus(t.id);
@@ -165,49 +179,81 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
             );
           })()}
           {ps.length > 0 && !isLeaf(t) && <span className="tree-count">{done}/{ps.length}</span>}
+          {planning === t.id && (
+            <span className="tree-planning-pill" title={s.planningStep ?? "Découpe IA en cours…"}>
+              <i className="pulse-orb sm" /> IA…
+            </span>
+          )}
           <span className="tree-actions" onClick={(e) => e.stopPropagation()}>
-            <button title="Monter" disabled={index === 0} onClick={() => move(t, -1)}>↑</button>
-            <button title="Descendre" disabled={index === count - 1} onClick={() => move(t, 1)}>↓</button>
-            {childTypes.map((ct) => (
-              <button key={ct} title={`Ajouter : ${TYPE_LABELS[ct]}`} onClick={() => startAdd(t.id, ct)}>
-                {ct === "bug" ? "▲" : "+"}
-              </button>
-            ))}
-            {canHaveKids && (
-              <button
-                title="Découper avec l'IA (sans lancer)"
-                disabled={busy}
-                onClick={() => {
-                  setOpen({ ...open, [t.id]: true });
-                  s.plan(t);
-                }}
-              >
-                ✨
-              </button>
+            <button
+              type="button"
+              className="tree-action-trigger"
+              title="Actions du ticket"
+              aria-expanded={menuFor === t.id}
+              onClick={() => setMenuFor(menuFor === t.id ? null : t.id)}
+            >
+              Actions ▾
+            </button>
+            {menuFor === t.id && (
+              <div className="tree-action-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="go"
+                  disabled={busy}
+                  onClick={() => {
+                    setMenuFor(null);
+                    setOpen({ ...open, [t.id]: true });
+                    s.launch(t, project.mode);
+                  }}
+                >
+                  ⚡ Lancer IA ({s.settings.engine === "agy" ? "AGY" : s.settings.engine === "local" ? "Local" : "Claude"})
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="go"
+                  disabled={busy}
+                  onClick={() => {
+                    setMenuFor(null);
+                    s.openInTerminal(t);
+                    if (s.settings.terminalApp === "integrated") onLaunched();
+                  }}
+                >
+                  ▶ Lancer dans le Terminal
+                </button>
+                {canHaveKids && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={busy}
+                    onClick={() => {
+                      setMenuFor(null);
+                      setOpen({ ...open, [t.id]: true });
+                      s.plan(t);
+                    }}
+                  >
+                    ✨ Découper avec l'IA
+                  </button>
+                )}
+                <div className="tree-action-sep" />
+                <button type="button" role="menuitem" onClick={() => { setMenuFor(null); onEdit(t); }}>
+                  ✎ Modifier la fiche
+                </button>
+                {childTypes.map((ct) => (
+                  <button key={ct} type="button" role="menuitem" onClick={() => { setMenuFor(null); startAdd(t.id, ct); }}>
+                    {ct === "bug" ? "▲" : "+"} Ajouter : {TYPE_LABELS[ct]}
+                  </button>
+                ))}
+                <div className="tree-action-sep" />
+                <button type="button" role="menuitem" disabled={index === 0} onClick={() => { setMenuFor(null); move(t, -1); }}>
+                  ↑ Monter
+                </button>
+                <button type="button" role="menuitem" disabled={index === count - 1} onClick={() => { setMenuFor(null); move(t, 1); }}>
+                  ↓ Descendre
+                </button>
+              </div>
             )}
-            <button title="Modifier la fiche" onClick={() => onEdit(t)}>✎</button>
-            <button
-              title={`Lancer le moteur IA (${s.settings.engine === "agy" ? "AGY" : s.settings.engine === "local" ? "Local" : "Claude"})`}
-              className="go"
-              disabled={busy}
-              onClick={() => {
-                setOpen({ ...open, [t.id]: true });
-                s.launch(t, project.mode);
-              }}
-            >
-              ⚡
-            </button>
-            <button
-              title="Lancer dans le Terminal"
-              className="go"
-              disabled={busy}
-              onClick={() => {
-                s.openInTerminal(t);
-                if (s.settings.terminalApp === "integrated") onLaunched();
-              }}
-            >
-              ▶
-            </button>
           </span>
         </div>
         {canHaveKids && isOpen(t.id) && (
@@ -266,7 +312,7 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
         ),
       )}
       <div className="tree-help faint">
-        Un cycle, une pulse ou un fix peut vivre seul ou sous une feature / un cycle. Clic : sélection. Survol : ✎ modifier, ↑↓, ✨, ⚡ IA, ▶ terminal
+        Un flow, une feature, un cycle, une pulse ou un fix peut vivre seul ou sous son parent. Clic : sélection. Survol : bouton Actions.
       </div>
     </div>
   );

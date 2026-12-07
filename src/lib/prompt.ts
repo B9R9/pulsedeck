@@ -7,9 +7,13 @@ import { resolvePromptProximity } from "./proximity";
 import { MAX_PARALLEL_PULSES, workflowFor } from "./workflow";
 
 const section = (title: string, body: string) => (body.trim() ? `## ${title}\n\n${body.trim()}\n\n` : "");
+const compact = (s: string, max: number) => {
+  const t = s.trim();
+  return t.length <= max ? t : `${t.slice(0, max).trimEnd()}\n… [tronqué, ${t.length} car.]`;
+};
 
 /** Calcule le prochain ID libre (ex. `cycle-4`, `pulse-7`) en respectant le préfixe du projet. */
-function nextIdFor(all: Ticket[], project: Project, childType: "cycle" | "pulse"): string {
+function nextIdFor(all: Ticket[], project: Project, childType: "feature" | "cycle" | "pulse"): string {
   const prefix = (project.ticketCodes?.[childType]?.trim() || childType).toLowerCase();
   const re = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-(\\d+)$`, "i");
   let max = 0;
@@ -27,12 +31,17 @@ function buildDocumentationSection(notes: { name: string; content: string }[]): 
   return section("Documentation", body);
 }
 
-/** Section listant les enfants existants (cycles d'une feature, pulses d'un cycle) + prochain ID libre. */
+/** Section listant les enfants existants (features d'un flow, cycles d'une feature, pulses d'un cycle) + prochain ID libre. */
 function childrenSection(all: Ticket[], ticket: Ticket, children: Ticket[], project: Project): string {
-  if (ticket.type !== "feature" && ticket.type !== "cycle") return "";
-  const isFeature = ticket.type === "feature";
-  const childType = isFeature ? "cycle" : "pulse";
-  const emptyLabel = isFeature ? "*(aucun cycle existant)*" : "*(aucune pulse existante)*";
+  if (ticket.type !== "flow" && ticket.type !== "feature" && ticket.type !== "cycle") return "";
+  const childType: "feature" | "cycle" | "pulse" =
+    ticket.type === "flow" ? "feature" : ticket.type === "feature" ? "cycle" : "pulse";
+  const emptyLabel =
+    childType === "feature"
+      ? "*(aucune feature existante)*"
+      : childType === "cycle"
+        ? "*(aucun cycle existant)*"
+        : "*(aucune pulse existante)*";
   const lines = children.length
     ? children.map((c) => {
         const deps = c.links.depends_on?.length ? ` (depends_on: ${c.links.depends_on.join(", ")})` : "";
@@ -40,7 +49,13 @@ function childrenSection(all: Ticket[], ticket: Ticket, children: Ticket[], proj
       })
     : [`- ${emptyLabel}`];
   lines.push("", `Prochain ID libre suggéré : \`${nextIdFor(all, project, childType)}\``);
-  return section(isFeature ? "Cycles existants & Prochain ID" : "Pulses existantes & Prochain ID", lines.join("\n"));
+  const heading =
+    childType === "feature"
+      ? "Features existantes & Prochain ID"
+      : childType === "cycle"
+        ? "Cycles existants & Prochain ID"
+        : "Pulses existantes & Prochain ID";
+  return section(heading, lines.join("\n"));
 }
 
 /** Repères fichiers & formats PulseDeck utiles aux workflows (non connus des skills génériques). */
@@ -132,6 +147,7 @@ export async function buildSessionPrompt(
 }
 
 function sessionTriggerFor(ticket: Ticket, childrenCount: number): PromptTrigger {
+  if (ticket.type === "flow") return "session_flow";
   if (ticket.type === "feature") return "session_feature";
   if (ticket.type === "cycle") return childrenCount ? "session_cycle_run" : "session_cycle_plan";
   return ticket.type === "bug" ? "session_bug" : "session_pulse";
@@ -150,6 +166,7 @@ export async function generateSessionPrompt(
   for (let cur: Ticket | undefined = ticket; cur; cur = cur.parent ? byId.get(cur.parent) : undefined) {
     chain.unshift(cur);
   }
+  const flow = chain.find((t) => t.type === "flow");
   const feature = chain.find((t) => t.type === "feature");
   const cycle = chain.find((t) => t.type === "cycle");
   const children = all.filter((t) => t.parent === ticket.id).sort((x, y) => x.order - y.order);
@@ -158,24 +175,22 @@ export async function generateSessionPrompt(
   let hierarchyContext = "";
   if (cycle && cycle !== ticket) hierarchyContext += `, dans le cycle ${cycle.id} « ${cycle.title} »`;
   if (feature && feature !== ticket) hierarchyContext += ` de la feature ${feature.id} « ${feature.title} »`;
+  if (flow && flow !== ticket) hierarchyContext += ` (flow ${flow.id})`;
 
   const fjUrl = (project.forgejoUrl || settings?.forgejoUrl || "http://localhost:3000").trim().replace(/\/+$/, "");
   const fjRepos = project.forgejoRepos?.filter(Boolean) ?? [];
   const forgejoSection = fjRepos.length
     ? [
-        "### Dépôts Forgejo du projet (multi-dépôts)",
-        `- Instance Forgejo : ${fjUrl}`,
-        ...fjRepos.map((r) => `- \`${r}\` → \`${fjUrl}/${r}.git\``),
-        "- Règle de push :",
-        "  - Si ta tâche concerne le dépôt principal lié à ce dossier (`git remote get-url forgejo`), commite et pousse normalement (`git push forgejo <branche>`).",
-        "  - Si ta tâche concerne un **autre dépôt** du projet (ex. documentation, module auth, etc.), **ne modifie jamais** le remote `forgejo` de ce dossier et n'y pousse pas son historique. Utilise l'outil backend PulseDeck **`forgejo_publish`** (via MCP `forgejo_publish`, ou `POST http://127.0.0.1:<port>/mcp/rpc` en lisant `~/.pulsedeck-runtime.json` avec `{ \"method\": \"forgejo_publish\", \"params\": { \"targetRepo\": \"owner/repo\", \"branch\": \"...\", \"commitMessage\": \"...\", \"files\": [{ \"path\": \"...\", \"content\": \"...\" }], \"prTitle\": \"...\" } }`). Le backend PulseDeck gère le clone persistant, l'authentification, le commit, le push et la PR automatiquement.",
+        `### Dépôts Forgejo (${fjUrl})`,
+        ...fjRepos.map((r) => `- \`${r}\``),
+        "- Push dépôt principal : `git push forgejo <branche>`. Autre dépôt : utilise l'outil MCP `forgejo_publish` (ne modifie jamais le remote local).",
       ].join("\n")
     : "";
 
-  const projectContextBody = [project.body.trim(), forgejoSection].filter(Boolean).join("\n\n");
+  const projectContextBody = [compact(project.body, 1500), forgejoSection].filter(Boolean).join("\n\n");
   const projectContextSection = section("Contexte du projet", projectContextBody).trimEnd();
   const parentFeatureSection =
-    feature && feature !== ticket ? section(`Feature ${feature.id} — ${feature.title}`, feature.body).trimEnd() : "";
+    feature && feature !== ticket ? section(`Feature ${feature.id} — ${feature.title}`, compact(feature.body, 2000)).trimEnd() : "";
 
   let parentCycleSection = "";
   if (cycle && cycle !== ticket) {
@@ -183,7 +198,7 @@ export async function generateSessionPrompt(
     const plan = siblings
       .map((s) => `${s.order}. ${s.id} ${s.title} — ${STATUS_LABELS[s.status]}${s.id === ticket.id ? "  ← toi" : ""}`)
       .join("\n");
-    parentCycleSection = section(`Cycle ${cycle.id} — ${cycle.title}`, `${cycle.body}\n\nPlan du cycle :\n${plan}`).trimEnd();
+    parentCycleSection = section(`Cycle ${cycle.id} — ${cycle.title}`, `${compact(cycle.body, 2000)}\n\nPlan du cycle :\n${plan}`).trimEnd();
   }
 
   const taskBody = [ticket.body || "(pas de description)", assemblePulseExecutionContext(ticket, skills)].filter(Boolean).join("\n\n");

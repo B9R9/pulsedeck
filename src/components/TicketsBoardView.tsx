@@ -6,7 +6,7 @@ import { rollupStatuses, saveTicket } from "../lib/vault";
 import { AutoModeToggle } from "./AutoModeToggle";
 
 const BOARD_COLUMNS: Status[] = ["todo", "running", "testing", "done", "failed"];
-const TYPE_FILTERS: (TicketType | "all")[] = ["all", "feature", "cycle", "pulse", "bug"];
+const TYPE_FILTERS: (TicketType | "all")[] = ["all", "flow", "feature", "cycle", "pulse", "bug"];
 
 const dt = (
   id: string,
