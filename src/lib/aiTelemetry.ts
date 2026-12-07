@@ -172,6 +172,17 @@ export interface TokenLedgerEntry extends TokenUsage {
   sessionId?: string;
   ok: boolean;
   errorReason?: string;
+  toolCount?: number;
+  bashCount?: number;
+  duplicateReads?: number;
+  peakContextTokens?: number;
+}
+
+export interface SessionToolStats {
+  toolCount: number;
+  bashCount: number;
+  duplicateReads: number;
+  peakContextTokens: number;
 }
 
 const TRACE_REL = ".pulsesdeck/logs/trace.jsonl";
@@ -245,6 +256,57 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
   }
 
   return null;
+}
+
+/** Extrait le nombre d'outils, de commandes shell, de relectures et le pic de contexte d'une session. */
+export function extractSessionToolStats(lines: string[]): SessionToolStats {
+  let toolCount = 0;
+  let bashCount = 0;
+  let duplicateReads = 0;
+  let peakContextTokens = 0;
+  const readPaths = new Set<string>();
+
+  for (const l of lines) {
+    let j: any;
+    try {
+      j = JSON.parse(l);
+    } catch {
+      continue;
+    }
+    if (j?.event === "step_update") {
+      const u = j.step_update;
+      const ctx = Number(u?.usage?.cache_read_tokens) || 0;
+      if (ctx > peakContextTokens) peakContextTokens = ctx;
+      if (u?.step_type === "tool" && u?.state === "DONE") {
+        toolCount++;
+        const name = String(u.tool_name ?? "");
+        if (name === "run_command" || name === "Bash") bashCount++;
+        if (name === "read_file" || name === "view_file" || name === "Read") {
+          const p = String(u.tool_info?.parameters?.Path ?? u.tool_info?.parameters?.file_path ?? "").trim();
+          if (p) {
+            if (readPaths.has(p)) duplicateReads++;
+            else readPaths.add(p);
+          }
+        }
+      }
+    } else if (j?.type === "assistant") {
+      const ctx = Number(j?.message?.usage?.cache_read_input_tokens) || 0;
+      if (ctx > peakContextTokens) peakContextTokens = ctx;
+      for (const c of j?.message?.content ?? []) {
+        if (c?.type !== "tool_use") continue;
+        toolCount++;
+        if (c.name === "Bash" || c.name === "run_command") bashCount++;
+        if (c.name === "Read" || c.name === "read_file") {
+          const p = String(c.input?.file_path ?? c.input?.Path ?? "").trim();
+          if (p) {
+            if (readPaths.has(p)) duplicateReads++;
+            else readPaths.add(p);
+          }
+        }
+      }
+    }
+  }
+  return { toolCount, bashCount, duplicateReads, peakContextTokens };
 }
 
 /** Détecte si une session a échoué (code != 0, jetski auto-denied, status != SUCCESS, is_error) et retourne la raison. */

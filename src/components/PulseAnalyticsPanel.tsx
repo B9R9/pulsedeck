@@ -8,6 +8,7 @@ import {
   detectSessionModel,
   engineDisplayName,
   extractSessionTokens,
+  extractSessionToolStats,
   loadAiEvents,
   loadTokenLedger,
   type AiCallEvent,
@@ -72,6 +73,7 @@ export function PulseAnalyticsPanel() {
       if (project && s.meta.project !== project.slug) continue;
       if (knownSids.has(s.meta.sessionId)) continue;
       const tok = extractSessionTokens(s.lines);
+      const toolStats = extractSessionToolStats(s.lines);
       const detEng = detectSessionEngine(s.lines);
       const detModel = detectSessionModel(s.lines);
       const liveFail = s.running ? null : detectSessionFailure(s.lines, s.exitCode);
@@ -95,6 +97,7 @@ export function PulseAnalyticsPanel() {
         totalTokens: tok?.totalTokens ?? 0,
         costUsd: tok?.costUsd,
         exact: !!tok,
+        ...toolStats,
       });
     }
     return [...liveEntries, ...ledger].sort((a, b) => b.ts.localeCompare(a.ts));
@@ -255,6 +258,22 @@ export function PulseAnalyticsPanel() {
             )}
             {lastSessionEntry.costUsd !== undefined && lastSessionEntry.costUsd > 0 && (
               <span className="tv-chip">💵 Coût : <b>{lastSessionEntry.costUsd.toFixed(2)} $</b></span>
+            )}
+            {(lastSessionEntry.toolCount ?? 0) > 0 && (
+              <span className="tv-chip">
+                🔧 Outils : <b>{lastSessionEntry.toolCount}</b> ({lastSessionEntry.bashCount ?? 0} bash
+                {(lastSessionEntry.duplicateReads ?? 0) > 0 ? `, ${lastSessionEntry.duplicateReads} relecture(s)` : ""})
+              </span>
+            )}
+            {(lastSessionEntry.peakContextTokens ?? 0) > 0 && (
+              <span
+                className="tv-chip"
+                style={{
+                  color: (lastSessionEntry.peakContextTokens ?? 0) > 100_000 ? "#f87171" : undefined,
+                }}
+              >
+                🧠 Pic contexte : <b>{Math.round((lastSessionEntry.peakContextTokens ?? 0) / 1000)}k</b>
+              </span>
             )}
           </div>
           {!lastSessionEntry.ok && lastSessionEntry.errorReason && (
@@ -420,13 +439,18 @@ export function PulseAnalyticsPanel() {
                       <th style={{ padding: "5px 6px" }}>Moteur / Modèle</th>
                       <th style={{ padding: "5px 6px" }}>Entrée / Sortie / Cache</th>
                       <th style={{ padding: "5px 6px" }}>Total</th>
+                      <th style={{ padding: "5px 6px" }}>Outils (bash)</th>
+                      <th style={{ padding: "5px 6px" }}>Pic ctx</th>
                       <th style={{ padding: "5px 6px" }}>Durée</th>
                       <th style={{ padding: "5px 6px" }}>Coût</th>
                       <th style={{ padding: "5px 6px" }}>Statut</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {tokenScopes.bySession.map((e) => (
+                    {tokenScopes.bySession.map((e) => {
+                      const bashRatio = e.toolCount ? Math.round(((e.bashCount ?? 0) / e.toolCount) * 100) : 0;
+                      const peakK = e.peakContextTokens ? Math.round(e.peakContextTokens / 1000) : 0;
+                      return (
                       <tr key={e.id} style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
                         <td style={{ padding: "5px 6px", opacity: 0.75 }}>{e.ts.slice(11, 19)}</td>
                         <td style={{ padding: "5px 6px", fontFamily: "var(--mono)" }}>{e.ticketId ?? e.action}</td>
@@ -442,11 +466,19 @@ export function PulseAnalyticsPanel() {
                           {e.totalTokens.toLocaleString()}
                           {e.exact ? "" : " est."}
                         </td>
+                        <td style={{ padding: "5px 6px", color: bashRatio > 60 || (e.duplicateReads ?? 0) > 2 ? "#fbbf24" : undefined }}>
+                          {e.toolCount ? `${e.toolCount} (${e.bashCount ?? 0}·${bashRatio}%)` : "—"}
+                          {(e.duplicateReads ?? 0) > 0 ? ` · ↺${e.duplicateReads}` : ""}
+                        </td>
+                        <td style={{ padding: "5px 6px", color: peakK > 120 ? "#f87171" : peakK > 85 ? "#fbbf24" : undefined }}>
+                          {peakK > 0 ? `${peakK}k` : "—"}
+                        </td>
                         <td style={{ padding: "5px 6px" }}>{e.durationSec ? `${e.durationSec}s` : "—"}</td>
                         <td style={{ padding: "5px 6px" }}>{e.costUsd ? `${e.costUsd.toFixed(2)} $` : "—"}</td>
                         <td style={{ padding: "5px 6px", color: e.ok ? "#34d399" : "#f87171" }}>{e.ok ? "OK" : "Échec"}</td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

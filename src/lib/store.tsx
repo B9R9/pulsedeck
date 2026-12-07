@@ -14,6 +14,7 @@ import {
   detectSessionModel,
   extractSessionResumeId,
   extractSessionTokens,
+  extractSessionToolStats,
   modelForSettings,
   recordAiEvent,
   recordTokenUsage,
@@ -665,6 +666,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const detEng = detectSessionEngine(lines);
           const resolvedEng = (detEng === "agy" || detEng === "claude" || detEng === "local" ? detEng : settingsRef.current.engine) as Settings["engine"];
           const detModel = detectSessionModel(lines) ?? modelForSettings(settingsRef.current);
+          const toolStats = extractSessionToolStats(lines);
           const durMs = rec?.meta.startedAt ? Math.max(1000, Date.now() - rec.meta.startedAt) : 0;
           const dur = durMs > 0 ? Math.max(1, Math.round(durMs / 1000)) : undefined;
           const failReason = !success
@@ -687,6 +689,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             totalTokens: tok?.totalTokens ?? 0,
             costUsd: tok?.costUsd,
             exact: !!tok,
+            ...toolStats,
           });
           await recordAiEvent(proj, {
             action: `session:${pulse.type}`,
@@ -791,6 +794,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const detEng = detectSessionEngine(rec.lines);
       const resolvedEng = (detEng === "agy" || detEng === "claude" || detEng === "local" ? detEng : settingsRef.current.engine) as Settings["engine"];
       const detModel = detectSessionModel(rec.lines) ?? modelForSettings(settingsRef.current);
+      const toolStats = extractSessionToolStats(rec.lines);
       const durMs = rec.meta.startedAt ? Math.max(1000, Date.now() - rec.meta.startedAt) : 0;
       const dur = durMs > 0 ? Math.max(1, Math.round(durMs / 1000)) : undefined;
       const failReason = !success
@@ -813,6 +817,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         totalTokens: tok?.totalTokens ?? 0,
         costUsd: tok?.costUsd,
         exact: !!tok,
+        ...toolStats,
       });
       await recordAiEvent(p, {
         action: `terminal:${t.type}`,
