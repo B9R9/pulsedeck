@@ -175,7 +175,7 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
   let sumOut = 0;
   let sumCacheRead = 0;
   let sumCacheCreate = 0;
-  let hasAssistantUsage = false;
+  let hasStepUsage = false;
 
   for (const l of lines) {
     let j: any;
@@ -184,10 +184,18 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
     } catch {
       continue;
     }
-    if (j?.type === "result" || (typeof j?.status === "string" && j?.usage)) lastResult = j;
-    const u = j?.type === "assistant" ? j?.message?.usage : null;
+    const resObj = j?.event === "result" && j?.result && typeof j.result === "object" ? j.result : j;
+    if (j?.type === "result" || j?.event === "result" || (typeof resObj?.status === "string" && resObj?.usage)) {
+      lastResult = resObj;
+    }
+    const u =
+      j?.type === "assistant"
+        ? j?.message?.usage
+        : j?.event === "step_update" && j?.step_update?.state === "DONE"
+          ? j?.step_update?.usage
+          : null;
     if (u && typeof u === "object") {
-      hasAssistantUsage = true;
+      hasStepUsage = true;
       sumIn += Number(u.input_tokens) || 0;
       sumOut += (Number(u.output_tokens) || 0) + (Number(u.thinking_tokens) || 0);
       sumCacheRead += Number(u.cache_read_input_tokens ?? u.cache_read_tokens) || 0;
@@ -201,10 +209,7 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
     const outputTokens = (Number(ru.output_tokens) || 0) + (Number(ru.thinking_tokens) || 0);
     const cacheReadTokens = Number(ru.cache_read_input_tokens ?? ru.cache_read_tokens) || 0;
     const cacheCreationTokens = Number(ru.cache_creation_input_tokens) || 0;
-    const totalTokens =
-      typeof ru.total_tokens === "number" && ru.total_tokens > 0
-        ? ru.total_tokens
-        : inputTokens + outputTokens + cacheReadTokens + cacheCreationTokens;
+    const totalTokens = inputTokens + outputTokens + cacheReadTokens + cacheCreationTokens;
     return {
       inputTokens,
       outputTokens,
@@ -216,7 +221,7 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
     };
   }
 
-  if (hasAssistantUsage) {
+  if (hasStepUsage) {
     return {
       inputTokens: sumIn,
       outputTokens: sumOut,
@@ -229,6 +234,15 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
   }
 
   return null;
+}
+
+/** Détecte le moteur IA depuis les lignes d'une session (AGY, Claude ou Local). */
+export function detectSessionEngine(lines: string[]): string {
+  for (const l of lines) {
+    if (l.includes('"event":"step_update"') || l.includes('"event":"result"')) return "AGY";
+    if (l.includes('"type":"system"') || l.includes('"type":"assistant"')) return "Claude";
+  }
+  return "—";
 }
 
 /** Ajoute une ligne JSONL dans `.pulsesdeck/logs/trace.jsonl` (log pur et dur). */

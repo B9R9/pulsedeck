@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T15:14:28.276Z",
-  "sha": "6ba8ca9",
+  "generatedAt": "2026-12-07T15:22:26.617Z",
+  "sha": "1f74e5b",
   "stats": {
     "totalFiles": 77,
-    "parsed": 3,
-    "reused": 74
+    "parsed": 6,
+    "reused": 71
   },
   "analysis": {
-    "totalFunctions": 524,
-    "totalLinks": 718,
+    "totalFunctions": 525,
+    "totalLinks": 720,
     "keyFunctions": [
       {
         "file": "src/components/Hud.tsx",
@@ -18,14 +18,14 @@
         "exported": true,
         "callers": 1,
         "calls": 49,
-        "complexity": 267,
-        "lines": 875,
+        "complexity": 280,
+        "lines": 892,
         "sensitiveTags": [
           "exec"
         ],
         "reasons": [
           "connexions (50)",
-          "complexe (C:267, L:875)",
+          "complexe (C:280, L:892)",
           "sensible (exec)"
         ],
         "score": 101
@@ -37,8 +37,8 @@
         "exported": true,
         "callers": 1,
         "calls": 32,
-        "complexity": 213,
-        "lines": 650,
+        "complexity": 218,
+        "lines": 656,
         "sensitiveTags": [
           "exec",
           "fs-write",
@@ -47,7 +47,7 @@
         ],
         "reasons": [
           "connexions (33)",
-          "complexe (C:213, L:650)",
+          "complexe (C:218, L:656)",
           "sensible (exec, fs-write, auth/perm, network/ipc)"
         ],
         "score": 87
@@ -90,7 +90,7 @@
       {
         "file": "src/components/TicketsView.tsx",
         "name": "TicketsView",
-        "line": 245,
+        "line": 304,
         "exported": true,
         "callers": 1,
         "calls": 22,
@@ -244,7 +244,7 @@
       {
         "file": "src/components/Modals.tsx",
         "name": "TicketModal",
-        "line": 514,
+        "line": 534,
         "exported": true,
         "callers": 1,
         "calls": 14,
@@ -375,7 +375,7 @@
       {
         "file": "src/components/Modals.tsx",
         "name": "SettingsModal",
-        "line": 1091,
+        "line": 1111,
         "exported": true,
         "callers": 2,
         "calls": 6,
@@ -443,20 +443,20 @@
         "score": 45
       },
       {
+        "file": "src/lib/aiTelemetry.ts",
+        "imports": 3,
+        "importedBy": 6,
+        "exports": 18,
+        "functions": 16,
+        "score": 33
+      },
+      {
         "file": "src/components/Hud.tsx",
         "imports": 30,
         "importedBy": 1,
         "exports": 1,
         "functions": 5,
         "score": 33
-      },
-      {
-        "file": "src/lib/aiTelemetry.ts",
-        "imports": 3,
-        "importedBy": 5,
-        "exports": 17,
-        "functions": 15,
-        "score": 30
       },
       {
         "file": "src/lib/multiscreen.ts",
@@ -499,19 +499,19 @@
         "score": 26
       },
       {
+        "file": "src/components/TicketsView.tsx",
+        "imports": 16,
+        "importedBy": 1,
+        "exports": 1,
+        "functions": 3,
+        "score": 19
+      },
+      {
         "file": "src/lib/promptsConfig.ts",
         "imports": 1,
         "importedBy": 6,
         "exports": 5,
         "functions": 3,
-        "score": 18
-      },
-      {
-        "file": "src/lib/configCheck.ts",
-        "imports": 5,
-        "importedBy": 3,
-        "exports": 7,
-        "functions": 6,
         "score": 18
       }
     ],
@@ -3775,7 +3775,7 @@
       ]
     },
     "src/components/Hud.tsx": {
-      "hash": "b1e956e12140",
+      "hash": "48d2abfee80e",
       "lang": "ts",
       "exports": [
         "Hud"
@@ -3883,21 +3883,21 @@
             "src/components/Modals.tsx#PromptsModal",
             "src/components/PageTutorialModal.tsx#PageTutorialModal"
           ],
-          "lines": 875,
-          "complexity": 267,
+          "lines": 892,
+          "complexity": 280,
           "sensitiveTags": [
             "exec"
           ]
         },
         "CliWarningBanner": {
-          "line": 944,
+          "line": 961,
           "calls": [],
           "lines": 42,
           "complexity": 6,
           "sensitiveTags": []
         },
         "Onboarding": {
-          "line": 988,
+          "line": 1005,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#cliWarningFor",
@@ -4218,7 +4218,7 @@
       ]
     },
     "src/components/Modals.tsx": {
-      "hash": "f1fe6a134910",
+      "hash": "87a2ab074bc0",
       "lang": "ts",
       "exports": [
         "Modal",
@@ -4270,21 +4270,21 @@
             "src/components/Modals.tsx#Modal",
             "src/components/Modals.tsx#PromptsEditor"
           ],
-          "lines": 76,
-          "complexity": 25,
+          "lines": 96,
+          "complexity": 27,
           "sensitiveTags": [
             "fs-write"
           ]
         },
         "Modal": {
-          "line": 215,
+          "line": 235,
           "calls": [],
           "lines": 15,
           "complexity": 3,
           "sensitiveTags": []
         },
         "ProjectModal": {
-          "line": 233,
+          "line": 253,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#verifyProjectConfig",
@@ -4302,7 +4302,7 @@
           ]
         },
         "TicketModal": {
-          "line": 514,
+          "line": 534,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ghTicket.ts#useGhOverview",
@@ -4326,7 +4326,7 @@
           ]
         },
         "ProposalModal": {
-          "line": 995,
+          "line": 1015,
           "calls": [
             "src/components/Modals.tsx#Modal"
           ],
@@ -4335,7 +4335,7 @@
           "sensitiveTags": []
         },
         "SettingsModal": {
-          "line": 1091,
+          "line": 1111,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/api.ts#api",
@@ -4352,7 +4352,7 @@
           ]
         },
         "NewTicketModal": {
-          "line": 1610,
+          "line": 1630,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ai.ts#suggestTicket",
@@ -4367,7 +4367,7 @@
           ]
         },
         "TicketsMapModal": {
-          "line": 1868,
+          "line": 1888,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ticketMap.ts#analyzeTickets",
@@ -5147,7 +5147,7 @@
       "links": []
     },
     "src/components/SessionLog.tsx": {
-      "hash": "0a6fe1bee10b",
+      "hash": "1d51ff3af719",
       "lang": "ts",
       "exports": [
         "SessionLog"
@@ -5191,8 +5191,8 @@
             "src/components/SessionLog.tsx#toolSummary",
             "src/components/SessionLog.tsx#short"
           ],
-          "lines": 122,
-          "complexity": 84,
+          "lines": 123,
+          "complexity": 87,
           "sensitiveTags": []
         }
       },
@@ -5565,7 +5565,7 @@
       ]
     },
     "src/components/TicketsView.tsx": {
-      "hash": "8c8c772a9218",
+      "hash": "68c3cb9aa70e",
       "lang": "ts",
       "exports": [
         "TicketsView"
@@ -5577,6 +5577,7 @@
         "src/components/ProximityPanel.tsx",
         "src/components/SessionLog.tsx",
         "src/lib/ai.ts",
+        "src/lib/aiTelemetry.ts",
         "src/lib/api.ts",
         "src/lib/ghTicket.ts",
         "src/lib/notebook.ts",
@@ -5592,7 +5593,7 @@
       ],
       "functions": {
         "PromptEditor": {
-          "line": 21,
+          "line": 22,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/workflow.ts#workflowFor",
@@ -5611,18 +5612,20 @@
           ]
         },
         "TicketDoneSummary": {
-          "line": 65,
+          "line": 66,
           "calls": [
             "src/lib/vault.ts#pulsesUnder",
             "src/components/FilesView.tsx#collectFiles",
+            "src/lib/aiTelemetry.ts#detectSessionEngine",
+            "src/lib/aiTelemetry.ts#extractSessionTokens",
             "src/lib/workflow.ts#sessionEvents"
           ],
-          "lines": 178,
-          "complexity": 59,
+          "lines": 236,
+          "complexity": 68,
           "sensitiveTags": []
         },
         "TicketsView": {
-          "line": 245,
+          "line": 304,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ghTicket.ts#useGhOverview",
@@ -5698,6 +5701,14 @@
         {
           "from": "TicketDoneSummary",
           "to": "src/components/FilesView.tsx#collectFiles"
+        },
+        {
+          "from": "TicketDoneSummary",
+          "to": "src/lib/aiTelemetry.ts#detectSessionEngine"
+        },
+        {
+          "from": "TicketDoneSummary",
+          "to": "src/lib/aiTelemetry.ts#extractSessionTokens"
         },
         {
           "from": "TicketDoneSummary",
@@ -6397,7 +6408,7 @@
       ]
     },
     "src/lib/aiTelemetry.ts": {
-      "hash": "5f769d113cd9",
+      "hash": "a4b69d8ed628",
       "lang": "ts",
       "exports": [
         "AiCallEvent",
@@ -6410,6 +6421,7 @@
         "classifyAiError",
         "clearAiEvents",
         "clearTokenLedger",
+        "detectSessionEngine",
         "extractSessionTokens",
         "loadAiEvents",
         "loadTokenLedger",
@@ -6425,6 +6437,7 @@
       ],
       "importedBy": [
         "src/components/PulseAnalyticsPanel.tsx",
+        "src/components/TicketsView.tsx",
         "src/lib/ai.ts",
         "src/lib/featureAgents.ts",
         "src/lib/pulseEngine.ts",
@@ -6513,12 +6526,19 @@
         "extractSessionTokens": {
           "line": 172,
           "calls": [],
-          "lines": 61,
-          "complexity": 36,
+          "lines": 66,
+          "complexity": 48,
+          "sensitiveTags": []
+        },
+        "detectSessionEngine": {
+          "line": 240,
+          "calls": [],
+          "lines": 7,
+          "complexity": 6,
           "sensitiveTags": []
         },
         "appendTraceLog": {
-          "line": 235,
+          "line": 249,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api"
@@ -6530,7 +6550,7 @@
           ]
         },
         "saveSessionRawLog": {
-          "line": 250,
+          "line": 264,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api"
@@ -6542,7 +6562,7 @@
           ]
         },
         "loadTokenLedger": {
-          "line": 270,
+          "line": 284,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -6553,7 +6573,7 @@
           "sensitiveTags": []
         },
         "recordTokenUsage": {
-          "line": 292,
+          "line": 306,
           "calls": [
             "src/lib/aiTelemetry.ts#loadTokenLedger",
             "src/lib/vault.ts#projectCwd",
@@ -6567,7 +6587,7 @@
           ]
         },
         "clearTokenLedger": {
-          "line": 318,
+          "line": 332,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -6580,7 +6600,7 @@
           ]
         },
         "aggregateTokensByScope": {
-          "line": 341,
+          "line": 355,
           "calls": [],
           "lines": 70,
           "complexity": 13,
@@ -8664,7 +8684,7 @@
       ]
     },
     "src/lib/store.tsx": {
-      "hash": "ac8f000eeca7",
+      "hash": "308866c7fbca",
       "lang": "ts",
       "exports": [
         "PlanOptions",
@@ -8803,8 +8823,8 @@
             "src/lib/vault.ts#childrenOf",
             "src/lib/vault.ts#newTicket"
           ],
-          "lines": 650,
-          "complexity": 213,
+          "lines": 656,
+          "complexity": 218,
           "sensitiveTags": [
             "exec",
             "fs-write",

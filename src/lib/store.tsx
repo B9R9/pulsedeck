@@ -856,6 +856,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const j = JSON.parse(e.payload.line);
           if (j.type === "result") {
             results.current.set(e.payload.sessionId, j);
+          } else if (j.event === "result" && j.result && typeof j.result === "object") {
+            results.current.set(e.payload.sessionId, {
+              ...j.result,
+              is_error: j.result.status !== "SUCCESS",
+              result: j.result.response ?? j.result.text ?? "",
+            });
           } else if (typeof j.status === "string" && (j.response !== undefined || j.usage !== undefined)) {
             results.current.set(e.payload.sessionId, {
               ...j,

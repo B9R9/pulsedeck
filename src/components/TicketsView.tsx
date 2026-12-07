@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { detectSessionEngine, extractSessionTokens } from "../lib/aiTelemetry";
 import { api } from "../lib/api";
 import { calibrateFeatureFriction } from "../lib/ai";
 import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
@@ -90,7 +91,21 @@ function TicketDoneSummary({
     const cmdBuckets = { explore: 0, testBuild: 0, git: 0, wf: 0, other: 0 };
     let failedCmds = 0;
     let lastReport = "";
+    const engines = new Set<string>();
+    let tokIn = 0;
+    let tokOut = 0;
+    let tokCache = 0;
+    let costUsd = 0;
     for (const s of sessions) {
+      const eng = detectSessionEngine(s.lines);
+      if (eng !== "—") engines.add(eng);
+      const tok = extractSessionTokens(s.lines);
+      if (tok) {
+        tokIn += tok.inputTokens;
+        tokOut += tok.outputTokens;
+        tokCache += tok.cacheReadTokens + tok.cacheCreationTokens;
+        costUsd += tok.costUsd ?? 0;
+      }
       const evs = sessionEvents(s);
       if (!lastReport) {
         for (let i = evs.length - 1; i >= 0; i--) {
@@ -118,7 +133,22 @@ function TicketDoneSummary({
         }
       }
     }
-    return { under, donePulses, touched, readCount, commands, cmdBuckets, failedCmds, lastReport };
+    return {
+      under,
+      donePulses,
+      touched,
+      readCount,
+      commands,
+      cmdBuckets,
+      failedCmds,
+      lastReport,
+      engines: [...engines],
+      tokIn,
+      tokOut,
+      tokCache,
+      tokTotal: tokIn + tokOut + tokCache,
+      costUsd,
+    };
   }, [ticket, tickets, sessions]);
 
   const relPath = (p: string) => {
@@ -151,6 +181,35 @@ function TicketDoneSummary({
         <div className="tv-none">Aucune action enregistrée pour le moment sur ce ticket.</div>
       ) : (
         <div className="tv-done-grid">
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 11, gridColumn: "1 / -1" }}>
+            <span className="tv-chip">
+              ⏱ Réel ({ticket.id}) :{" "}
+              <b>
+                {ticket.actualDurationSeconds
+                  ? `${Math.round(ticket.actualDurationSeconds / 60)}m (${ticket.actualDurationSeconds}s)`
+                  : "—"}
+              </b>
+            </span>
+            <span className="tv-chip">
+              🤖 Moteur : <b>{summary.engines.length ? summary.engines.join(" / ") : "—"}</b>
+            </span>
+            <span className="tv-chip">
+              🪙 Tokens ({ticket.id}) :{" "}
+              <b>
+                {summary.tokTotal > 0
+                  ? `${summary.tokIn.toLocaleString()} in · ${summary.tokOut.toLocaleString()} out${summary.tokCache > 0 ? ` · ${summary.tokCache.toLocaleString()} cache` : ""}`
+                  : "—"}
+              </b>
+            </span>
+            {summary.costUsd > 0 && (
+              <span className="tv-chip">
+                💵 Coût : <b>{summary.costUsd.toFixed(2)} $</b>
+              </span>
+            )}
+            <span className="tv-chip">
+              🔄 Retries : <b>{ticket.retryCount ?? 0}</b>
+            </span>
+          </div>
           {hasChildrenProgress && (
             <div className="tv-done-block">
               <div className="tv-done-sub">

@@ -144,19 +144,20 @@ function Line({ raw, showHooks }: { raw: string; showHooks: boolean }) {
         }
         return null;
       }
-      if (typeof j.status === "string" && (j.response !== undefined || j.usage !== undefined)) {
-        const isErr = j.status !== "SUCCESS";
-        const u = j.usage;
+      const agyRes = j.event === "result" && j.result && typeof j.result === "object" ? j.result : j;
+      if (typeof agyRes.status === "string" && (agyRes.response !== undefined || agyRes.usage !== undefined)) {
+        const isErr = agyRes.status !== "SUCCESS";
+        const u = agyRes.usage;
         const tokIn = typeof u?.input_tokens === "number" ? u.input_tokens : 0;
         const tokOut = (typeof u?.output_tokens === "number" ? u.output_tokens : 0) + (typeof u?.thinking_tokens === "number" ? u.thinking_tokens : 0);
         const tokCache = typeof u?.cache_read_tokens === "number" ? u.cache_read_tokens : 0;
         return (
           <div className={isErr ? "log-result err" : "log-result"}>
             <strong>{isErr ? "Échec" : "Terminé"}</strong>
-            {typeof j.duration_seconds === "number" && ` · ${j.duration_seconds.toFixed(1)}s`}
-            {typeof j.num_turns === "number" && ` · ${j.num_turns} tours`}
+            {typeof agyRes.duration_seconds === "number" && ` · ${agyRes.duration_seconds.toFixed(1)}s`}
+            {typeof agyRes.num_turns === "number" && ` · ${agyRes.num_turns} tours`}
             {(tokIn > 0 || tokOut > 0) && ` · ${tokIn.toLocaleString()} in / ${tokOut.toLocaleString()} out${tokCache > 0 ? ` / ${tokCache.toLocaleString()} cache` : ""} tok`}
-            {j.response && <div className="log-text">{j.response}</div>}
+            {agyRes.response && <div className="log-text">{agyRes.response}</div>}
           </div>
         );
       }
