@@ -203,13 +203,14 @@ fn read_abs(path: String, max_bytes: Option<u64>) -> Result<Option<String>, Stri
 #[tauri::command]
 fn write_abs(path: String, content: String) -> Result<(), String> {
     let p = PathBuf::from(expand_home(&path));
-    if p.extension().and_then(|e| e.to_str()) != Some("csv") {
-        return Err("write_abs : seuls les fichiers .csv sont autorisés".into());
+    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+    if !matches!(ext, "csv" | "json" | "jsonl" | "md") {
+        return Err("write_abs : extension non autorisée (csv, json, jsonl, md uniquement)".into());
     }
     if let Some(d) = p.parent() {
         fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
-    let tmp = p.with_extension("csv.pulsetmp");
+    let tmp = p.with_extension(format!("{ext}.pulsetmp"));
     fs::write(&tmp, content).map_err(|e| e.to_string())?;
     fs::rename(&tmp, &p).map_err(|e| e.to_string())
 }

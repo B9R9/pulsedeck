@@ -534,7 +534,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const res = results.current.get(sessionId);
       const rec = (await api.listSessions()).find((x) => x.meta.sessionId === sessionId);
       const stderrFailure = (rec?.lines ?? [])
-        .map((l) => { try { const j = JSON.parse(l); return typeof j.text === "string" ? j.text : l; } catch { return l; } })
+        .map((l) => {
+          try {
+            const j = JSON.parse(l);
+            return j?.type === "stderr" && typeof j.text === "string" ? j.text : "";
+          } catch {
+            return l;
+          }
+        })
         .find((txt) => /jetski: no output produced|auto-denied/i.test(txt));
       const success = code === 0 && !stderrFailure && (res ? !res.is_error : true);
       const all = await loadTickets(r.project!);
