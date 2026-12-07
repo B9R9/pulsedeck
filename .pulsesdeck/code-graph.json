@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T14:10:12.241Z",
-  "sha": "a987acb",
+  "generatedAt": "2026-12-07T14:12:35.788Z",
+  "sha": "b8442e2",
   "stats": {
     "totalFiles": 77,
-    "parsed": 1,
-    "reused": 76
+    "parsed": 3,
+    "reused": 74
   },
   "analysis": {
     "totalFunctions": 524,
@@ -37,8 +37,8 @@
         "exported": true,
         "callers": 1,
         "calls": 32,
-        "complexity": 190,
-        "lines": 619,
+        "complexity": 200,
+        "lines": 631,
         "sensitiveTags": [
           "exec",
           "fs-write",
@@ -47,7 +47,7 @@
         ],
         "reasons": [
           "connexions (33)",
-          "complexe (C:190, L:619)",
+          "complexe (C:200, L:631)",
           "sensible (exec, fs-write, auth/perm, network/ipc)"
         ],
         "score": 87
@@ -5147,7 +5147,7 @@
       "links": []
     },
     "src/components/SessionLog.tsx": {
-      "hash": "4a22cbad3f96",
+      "hash": "0a6fe1bee10b",
       "lang": "ts",
       "exports": [
         "SessionLog"
@@ -5166,7 +5166,7 @@
             "src/components/SessionLog.tsx#Line"
           ],
           "lines": 15,
-          "complexity": 3,
+          "complexity": 4,
           "sensitiveTags": []
         },
         "short": {
@@ -5191,8 +5191,8 @@
             "src/components/SessionLog.tsx#toolSummary",
             "src/components/SessionLog.tsx#short"
           ],
-          "lines": 82,
-          "complexity": 48,
+          "lines": 122,
+          "complexity": 84,
           "sensitiveTags": []
         }
       },
@@ -6397,7 +6397,7 @@
       ]
     },
     "src/lib/aiTelemetry.ts": {
-      "hash": "d575b6aacecd",
+      "hash": "5f769d113cd9",
       "lang": "ts",
       "exports": [
         "AiCallEvent",
@@ -6513,12 +6513,12 @@
         "extractSessionTokens": {
           "line": 172,
           "calls": [],
-          "lines": 57,
-          "complexity": 26,
+          "lines": 61,
+          "complexity": 36,
           "sensitiveTags": []
         },
         "appendTraceLog": {
-          "line": 231,
+          "line": 235,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api"
@@ -6530,7 +6530,7 @@
           ]
         },
         "saveSessionRawLog": {
-          "line": 246,
+          "line": 250,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api"
@@ -6542,7 +6542,7 @@
           ]
         },
         "loadTokenLedger": {
-          "line": 266,
+          "line": 270,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -6553,7 +6553,7 @@
           "sensitiveTags": []
         },
         "recordTokenUsage": {
-          "line": 288,
+          "line": 292,
           "calls": [
             "src/lib/aiTelemetry.ts#loadTokenLedger",
             "src/lib/vault.ts#projectCwd",
@@ -6567,7 +6567,7 @@
           ]
         },
         "clearTokenLedger": {
-          "line": 314,
+          "line": 318,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -6580,7 +6580,7 @@
           ]
         },
         "aggregateTokensByScope": {
-          "line": 337,
+          "line": 341,
           "calls": [],
           "lines": 70,
           "complexity": 13,
@@ -8664,7 +8664,7 @@
       ]
     },
     "src/lib/store.tsx": {
-      "hash": "f886ca1088df",
+      "hash": "c36a9300cacc",
       "lang": "ts",
       "exports": [
         "PlanOptions",
@@ -8803,8 +8803,8 @@
             "src/lib/vault.ts#childrenOf",
             "src/lib/vault.ts#newTicket"
           ],
-          "lines": 619,
-          "complexity": 190,
+          "lines": 631,
+          "complexity": 200,
           "sensitiveTags": [
             "exec",
             "fs-write",

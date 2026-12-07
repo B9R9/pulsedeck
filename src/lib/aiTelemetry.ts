@@ -168,7 +168,7 @@ const LEDGER_REL = ".pulsesdeck/token-ledger.json";
 const MAX_LEDGER = 500;
 const ledgerLsKey = (slug: string) => `pulsedeck.tokenLedger.${slug}`;
 
-/** Extrait la consommation exacte de tokens depuis les lignes stream-json d'une session Claude Code. */
+/** Extrait la consommation exacte de tokens depuis les lignes stream-json (Claude Code ou AGY). */
 export function extractSessionTokens(lines: string[]): TokenUsage | null {
   let lastResult: any = null;
   let sumIn = 0;
@@ -184,13 +184,13 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
     } catch {
       continue;
     }
-    if (j?.type === "result") lastResult = j;
+    if (j?.type === "result" || (typeof j?.status === "string" && j?.usage)) lastResult = j;
     const u = j?.type === "assistant" ? j?.message?.usage : null;
     if (u && typeof u === "object") {
       hasAssistantUsage = true;
       sumIn += Number(u.input_tokens) || 0;
-      sumOut += Number(u.output_tokens) || 0;
-      sumCacheRead += Number(u.cache_read_input_tokens) || 0;
+      sumOut += (Number(u.output_tokens) || 0) + (Number(u.thinking_tokens) || 0);
+      sumCacheRead += Number(u.cache_read_input_tokens ?? u.cache_read_tokens) || 0;
       sumCacheCreate += Number(u.cache_creation_input_tokens) || 0;
     }
   }
@@ -198,15 +198,19 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
   const ru = lastResult?.usage;
   if (ru && typeof ru === "object") {
     const inputTokens = Number(ru.input_tokens) || 0;
-    const outputTokens = Number(ru.output_tokens) || 0;
-    const cacheReadTokens = Number(ru.cache_read_input_tokens) || 0;
+    const outputTokens = (Number(ru.output_tokens) || 0) + (Number(ru.thinking_tokens) || 0);
+    const cacheReadTokens = Number(ru.cache_read_input_tokens ?? ru.cache_read_tokens) || 0;
     const cacheCreationTokens = Number(ru.cache_creation_input_tokens) || 0;
+    const totalTokens =
+      typeof ru.total_tokens === "number" && ru.total_tokens > 0
+        ? ru.total_tokens
+        : inputTokens + outputTokens + cacheReadTokens + cacheCreationTokens;
     return {
       inputTokens,
       outputTokens,
       cacheReadTokens,
       cacheCreationTokens,
-      totalTokens: inputTokens + outputTokens + cacheReadTokens + cacheCreationTokens,
+      totalTokens,
       costUsd: typeof lastResult.total_cost_usd === "number" ? lastResult.total_cost_usd : undefined,
       exact: true,
     };

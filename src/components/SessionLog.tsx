@@ -6,7 +6,7 @@ export function SessionLog({ lines }: { lines: string[] }) {
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [lines.length]);
-  const hasStream = lines.some((l) => l.startsWith('{"type":"system"') || l.startsWith('{"type":"assistant"'));
+  const hasStream = lines.some((l) => l.startsWith('{"type":"system"') || l.startsWith('{"type":"assistant"') || l.includes('"event":"step_update"'));
   return (
     <div className="log">
       {lines.map((l, i) => (
@@ -92,8 +92,13 @@ function Line({ raw, showHooks }: { raw: string; showHooks: boolean }) {
     case "result": {
       const u = j.usage;
       const tokIn = typeof u?.input_tokens === "number" ? u.input_tokens : 0;
-      const tokOut = typeof u?.output_tokens === "number" ? u.output_tokens : 0;
-      const tokCache = (typeof u?.cache_read_input_tokens === "number" ? u.cache_read_input_tokens : 0) + (typeof u?.cache_creation_input_tokens === "number" ? u.cache_creation_input_tokens : 0);
+      const tokOut = (typeof u?.output_tokens === "number" ? u.output_tokens : 0) + (typeof u?.thinking_tokens === "number" ? u.thinking_tokens : 0);
+      const tokCache =
+        (typeof u?.cache_read_input_tokens === "number"
+          ? u.cache_read_input_tokens
+          : typeof u?.cache_read_tokens === "number"
+            ? u.cache_read_tokens
+            : 0) + (typeof u?.cache_creation_input_tokens === "number" ? u.cache_creation_input_tokens : 0);
       return (
         <div className={j.is_error ? "log-result err" : "log-result"}>
           <strong>{j.is_error ? "Échec" : "Terminé"}</strong>
@@ -120,7 +125,42 @@ function Line({ raw, showHooks }: { raw: string; showHooks: boolean }) {
     }
     case "stderr":
       return <div className="log-err">{j.text}</div>;
-    default:
+    default: {
+      if (j.event === "step_update") {
+        const u = j.step_update ?? {};
+        if (u.step_type === "agent_response" && u.text_delta) {
+          return <div className="log-text">{u.text_delta}</div>;
+        }
+        if (u.step_type === "tool" && u.tool_info) {
+          if (u.state === "ACTIVE") {
+            const p = u.tool_info.parameters ?? {};
+            const cmd = p.CommandLine ? { command: p.CommandLine } : p;
+            return <div className="log-tool">⚙ {toolSummary(u.tool_name ?? "outil", cmd)}</div>;
+          }
+          if (u.state === "DONE") {
+            const out = String(u.tool_info.output ?? "");
+            if (/exited with code [1-9]/.test(out)) return <div className="log-err">✗ {short(out, 240)}</div>;
+          }
+        }
+        return null;
+      }
+      if (typeof j.status === "string" && (j.response !== undefined || j.usage !== undefined)) {
+        const isErr = j.status !== "SUCCESS";
+        const u = j.usage;
+        const tokIn = typeof u?.input_tokens === "number" ? u.input_tokens : 0;
+        const tokOut = (typeof u?.output_tokens === "number" ? u.output_tokens : 0) + (typeof u?.thinking_tokens === "number" ? u.thinking_tokens : 0);
+        const tokCache = typeof u?.cache_read_tokens === "number" ? u.cache_read_tokens : 0;
+        return (
+          <div className={isErr ? "log-result err" : "log-result"}>
+            <strong>{isErr ? "Échec" : "Terminé"}</strong>
+            {typeof j.duration_seconds === "number" && ` · ${j.duration_seconds.toFixed(1)}s`}
+            {typeof j.num_turns === "number" && ` · ${j.num_turns} tours`}
+            {(tokIn > 0 || tokOut > 0) && ` · ${tokIn.toLocaleString()} in / ${tokOut.toLocaleString()} out${tokCache > 0 ? ` / ${tokCache.toLocaleString()} cache` : ""} tok`}
+            {j.response && <div className="log-text">{j.response}</div>}
+          </div>
+        );
+      }
       return null;
+    }
   }
 }

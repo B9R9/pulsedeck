@@ -611,8 +611,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const rec = (await api.listSessions()).find((x) => x.meta.sessionId === sessionId);
     if (!rec) return;
     if (settingsRef.current.terminalAutoClose) api.closeTerminal(sessionId).catch(() => {});
-    const lastResult = [...rec.lines].reverse().map((l) => { try { return JSON.parse(l); } catch { return null; } }).find((j) => j?.type === "result");
-    const success = code === 0 && !lastResult?.is_error;
+    const lastResult = [...rec.lines]
+      .reverse()
+      .map((l) => { try { return JSON.parse(l); } catch { return null; } })
+      .find((j) => j?.type === "result" || typeof j?.status === "string");
+    const isErr = lastResult?.is_error || (typeof lastResult?.status === "string" && lastResult.status !== "SUCCESS");
+    const success = code === 0 && !isErr;
     const all = await loadTickets(rec.meta.project);
     const t = all.find((x) => x.id === rec.meta.ticketId);
     if (!t || t.status === "done") return;
@@ -829,7 +833,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       listen<{ sessionId: string; line: string }>("session-event", (e) => {
         try {
           const j = JSON.parse(e.payload.line);
-          if (j.type === "result") results.current.set(e.payload.sessionId, j);
+          if (j.type === "result") {
+            results.current.set(e.payload.sessionId, j);
+          } else if (typeof j.status === "string" && (j.response !== undefined || j.usage !== undefined)) {
+            results.current.set(e.payload.sessionId, {
+              ...j,
+              is_error: j.status !== "SUCCESS",
+              result: j.response ?? j.text ?? "",
+            });
+          }
         } catch {
           /* ligne non JSON */
         }
