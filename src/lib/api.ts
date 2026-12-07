@@ -196,6 +196,10 @@ export const api = {
     }),
   stopSession: (sessionId: string) => invoke<void>("stop_session", { sessionId }),
   listSessions: () => invoke<SessionRecord[]>("list_sessions"),
+  prepareCycleWorktree: (repoCwd: string, cycleId: string, cycleTitle: string) =>
+    invoke<string>("prepare_cycle_worktree", { repoCwd, cycleId, cycleTitle }),
+  cleanupCycleWorktree: (repoCwd: string, cycleId: string) =>
+    invoke<boolean>("cleanup_cycle_worktree", { repoCwd, cycleId }),
   aiAsk: (cwd: string, prompt: string, claudePath: string, engine: string) =>
     invoke<string>("ai_ask", { cwd, prompt, claudePath, engine }),
   openInTerminal: (a: {

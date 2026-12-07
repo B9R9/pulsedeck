@@ -457,6 +457,29 @@ export function Hud() {
             </div>
           </div>
         )}
+        {(run.activeRuns?.length ?? 0) > 1 && (
+          <div className="pulse-activity-bar" role="status" style={{ borderColor: "rgba(34,211,238,0.45)" }}>
+            <div className="pulse-activity-body" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span className="pulse-activity-tag">⚡ {run.activeRuns!.length} CYCLES EN PARALLÈLE</span>
+              {run.activeRuns!.map((ar) => (
+                <button
+                  key={ar.sessionId}
+                  type="button"
+                  className="hud-btn"
+                  style={{ padding: "2px 8px", fontSize: 11 }}
+                  onClick={() => {
+                    setTicketSel(ar.ticketId);
+                    s.setFocus(ar.ticketId);
+                    setStageView("workflow");
+                  }}
+                >
+                  {ar.ticketId}
+                  {ar.worktree ? " · WT" : ""}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {awaitingTicket && (
           <div className="hitl-banner" role="alert">
             <div className="hitl-banner-body">

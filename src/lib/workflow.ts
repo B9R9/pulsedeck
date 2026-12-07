@@ -240,6 +240,37 @@ export function computeCycleWaves(cycle: Ticket, children: Ticket[], maxParallel
   return waves;
 }
 
+/** Vérifie si un cycle peut être lancé en parallèle d'autres runs actifs selon les limites WIP PULSE et `depends_on`. */
+export function canLaunchParallelCycle(
+  cycle: Ticket,
+  allTickets: Ticket[],
+  activeRuns: { ticketId: string; mode?: string }[],
+  mode: "auto" | "human",
+  limits: { autopilot?: number; copilot?: number } = {},
+): { ok: true } | { ok: false; reason: string } {
+  if (cycle.type !== "cycle") {
+    return { ok: false, reason: "Seuls plusieurs cycles peuvent tourner en parallèle dans des worktrees isolés." };
+  }
+  if (activeRuns.some((r) => r.ticketId === cycle.id)) {
+    return { ok: false, reason: `Le cycle ${cycle.id} est déjà en cours d'exécution.` };
+  }
+  const byId = new Map(allTickets.map((t) => [t.id, t]));
+  for (const depId of cycle.links.depends_on ?? []) {
+    const dep = byId.get(depId);
+    if (dep && dep.status !== "done") {
+      return { ok: false, reason: `${cycle.id} dépend de ${depId} (statut : ${dep.status}).` };
+    }
+  }
+  const maxActive = mode === "auto" ? Math.max(1, limits.autopilot ?? 2) : Math.max(1, limits.copilot ?? 1);
+  if (activeRuns.length >= maxActive) {
+    return {
+      ok: false,
+      reason: `Limite WIP PULSE atteinte (${activeRuns.length}/${maxActive} cycle${maxActive > 1 ? "s" : ""} en parallèle en mode ${mode === "auto" ? "Autopilot" : "Co-pilot"}).`,
+    };
+  }
+  return { ok: true };
+}
+
 /** Message affiché sous le sélecteur : block = lancement impossible, warn = recommandation. children = pulses du ticket. */
 export function workflowNotice(ticket: { type: string }, wf: string | null, children: number, max = MAX_PARALLEL_PULSES):{ level: "block" | "warn"; text: string } | null {
   if (ticket.type !== "cycle") return null;

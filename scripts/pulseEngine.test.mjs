@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { computeDriftAuditReport, computeProjectWip, computePulseAlerts, computePulseSpan, computeTicketEstimate } from "../src/lib/pulseEngine.ts";
+import { canLaunchParallelCycle } from "../src/lib/workflow.ts";
 
 const makeTicket = (overrides) => ({
   id: "id-1",
@@ -151,4 +152,23 @@ test("computeTicketEstimate and computePulseAlerts report estimates, gates, cont
   const alerts = computePulseAlerts(all);
   assert.ok(alerts.some((a) => a.kind === "GATE_READY" && a.cycleId === "cycl-1"));
   assert.ok(alerts.some((a) => a.kind === "MISSING_CONTRACT" && a.ticketId === "puls-2"));
+});
+
+test("canLaunchParallelCycle enforces WIP limits, depends_on and duplicate cycle guard", () => {
+  const c1 = makeTicket({ id: "cycl-1", type: "cycle", status: "running" });
+  const c2 = makeTicket({ id: "cycl-2", type: "cycle", status: "todo" });
+  const c3 = makeTicket({ id: "cycl-3", type: "cycle", status: "todo", links: { depends_on: ["cycl-1"] } });
+  const p1 = makeTicket({ id: "puls-1", type: "pulse", status: "todo" });
+  const all = [c1, c2, c3, p1];
+
+  // Auto: plafond 2 -> cycl-2 OK quand cycl-1 tourne
+  assert.deepEqual(canLaunchParallelCycle(c2, all, [{ ticketId: "cycl-1" }], "auto", { autopilot: 2 }), { ok: true });
+  // Co-pilot (human): plafond 1 -> bloqué
+  assert.equal(canLaunchParallelCycle(c2, all, [{ ticketId: "cycl-1" }], "human", { copilot: 1 }).ok, false);
+  // Déjà actif -> bloqué
+  assert.equal(canLaunchParallelCycle(c1, all, [{ ticketId: "cycl-1" }], "auto", { autopilot: 2 }).ok, false);
+  // Dépendance non terminée -> bloqué
+  assert.equal(canLaunchParallelCycle(c3, all, [{ ticketId: "cycl-1" }], "auto", { autopilot: 2 }).ok, false);
+  // Ticket non-cycle -> bloqué
+  assert.equal(canLaunchParallelCycle(p1, all, [{ ticketId: "cycl-1" }], "auto", { autopilot: 2 }).ok, false);
 });

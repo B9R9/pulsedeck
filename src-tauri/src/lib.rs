@@ -390,6 +390,75 @@ fn write_wf_runner_file() -> Result<PathBuf, String> {
     Ok(file)
 }
 
+#[tauri::command]
+fn prepare_cycle_worktree(repo_cwd: String, cycle_id: String, cycle_title: String) -> Result<String, String> {
+    let repo = PathBuf::from(expand_home(&repo_cwd));
+    if !repo.is_dir() {
+        return Err(format!("Dossier du dépôt introuvable : {}", repo.display()));
+    }
+    let wt_root = repo.join(".pulsesdeck/worktrees");
+    fs::create_dir_all(&wt_root).map_err(|e| e.to_string())?;
+    let safe_id: String = cycle_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c.to_ascii_lowercase() } else { '-' })
+        .collect();
+    let wt_path = wt_root.join(&safe_id);
+    if !wt_path.exists() {
+        let slug: String = cycle_title
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
+            .collect();
+        let slug = slug.trim_matches('-').chars().take(36).collect::<String>();
+        let branch = if slug.is_empty() { format!("feat/{safe_id}") } else { format!("feat/{safe_id}-{slug}") };
+        let add = Command::new("git")
+            .args(["worktree", "add", "-B", &branch, &wt_path.to_string_lossy(), "HEAD"])
+            .current_dir(&repo)
+            .output()
+            .map_err(|e| format!("git worktree add impossible : {e}"))?;
+        if !add.status.success() {
+            return Err(format!(
+                "git worktree add a échoué : {}",
+                String::from_utf8_lossy(&add.stderr).trim()
+            ));
+        }
+    }
+    // Partage node_modules par symlink pour que tsc/vite/node --test tournent sans réinstallation.
+    let src_nm = repo.join("node_modules");
+    let dst_nm = wt_path.join("node_modules");
+    if src_nm.exists() && !dst_nm.exists() {
+        #[cfg(unix)]
+        let _ = std::os::unix::fs::symlink(&src_nm, &dst_nm);
+    }
+    Ok(wt_path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn cleanup_cycle_worktree(repo_cwd: String, cycle_id: String) -> Result<bool, String> {
+    let repo = PathBuf::from(expand_home(&repo_cwd));
+    let safe_id: String = cycle_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c.to_ascii_lowercase() } else { '-' })
+        .collect();
+    let wt_path = repo.join(".pulsesdeck/worktrees").join(&safe_id);
+    if !wt_path.exists() {
+        return Ok(false);
+    }
+    let st = Command::new("git")
+        .args(["status", "--porcelain"])
+        .current_dir(&wt_path)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !String::from_utf8_lossy(&st.stdout).trim().is_empty() {
+        return Ok(false);
+    }
+    let rm = Command::new("git")
+        .args(["worktree", "remove", &wt_path.to_string_lossy()])
+        .current_dir(&repo)
+        .output()
+        .map_err(|e| e.to_string())?;
+    Ok(rm.status.success())
+}
+
 fn check_permission_mode(mode: &str) -> Result<&str, String> {
     match mode {
         "default" | "acceptEdits" | "plan" | "bypassPermissions" => Ok(mode),
@@ -1745,6 +1814,8 @@ pub fn run() {
             start_session,
             stop_session,
             list_sessions,
+            prepare_cycle_worktree,
+            cleanup_cycle_worktree,
             ai_ask,
             open_in_terminal,
             focus_terminal,

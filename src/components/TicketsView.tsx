@@ -10,7 +10,7 @@ import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/type
 import { useNotebook } from "../lib/notebook";
 import { childrenOf, pulsesUnder, rollupStatuses, saveTicket } from "../lib/vault";
 import { generateSessionPrompt, getPromptOverride, setPromptOverride } from "../lib/prompt";
-import { WORKFLOW_LABELS, workflowAllowed, workflowFor, workflowNotice } from "../lib/workflow";
+import { WORKFLOW_LABELS, canLaunchParallelCycle, workflowAllowed, workflowFor, workflowNotice } from "../lib/workflow";
 import { sessionEvents } from "../lib/workflow";
 import { CarnetView } from "./CarnetView";
 import { collectFiles } from "./FilesView";
@@ -387,6 +387,17 @@ export function TicketsView({
 
   const { branch, pr } = matchTicketGit(ticket.id, gh);
   const busy = !!run.current || !!run.awaiting || !!planning;
+  const activeRuns = run.activeRuns ?? (run.current ? [run.current] : []);
+  const canLaunchParallel =
+    !!project &&
+    ticket.type === "cycle" &&
+    !run.awaiting &&
+    !planning &&
+    canLaunchParallelCycle(ticket, tickets, activeRuns, project.mode, {
+      autopilot: project.maxParallelAutopilotCycles,
+      copilot: project.maxParallelCopilotCycles,
+    }).ok;
+  const launchDisabled = !project || (busy && !canLaunchParallel);
   const engineLabel = settings.engine === "agy" ? "AGY" : settings.engine === "local" ? "Local" : "Claude";
   const hasWorkflowChoice = ticket.type !== "flow" && ticket.type !== "feature" && ticket.type !== "cycle";
   const canSplitCycle = ticket.type === "cycle" && needsPlanning(tickets, ticket);
@@ -510,7 +521,7 @@ export function TicketsView({
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
           <button
             className="hud-btn primary"
-            disabled={busy || !project}
+            disabled={launchDisabled}
             onClick={() => project && launch(ticket, project.mode)}
             title={
               ticket.type === "cycle"

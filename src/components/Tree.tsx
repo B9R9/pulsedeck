@@ -5,6 +5,7 @@ import { useStore } from "../lib/store";
 import type { LinkType, Ticket, TicketType } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS, isLeaf } from "../lib/types";
 import { childrenOf, pulsesUnder, saveTicket, sameKind } from "../lib/vault";
+import { canLaunchParallelCycle } from "../lib/workflow";
 import { AutoModeToggle } from "./AutoModeToggle";
 
 /** Types qu'on peut ajouter sous chaque type. La hiérarchie est facultative : tout peut aussi être posé à la racine. */
@@ -45,6 +46,7 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
   if (!project) return null;
 
   const busy = !!run.current || !!run.awaiting || !!planning;
+  const activeRuns = run.activeRuns ?? (run.current ? [run.current] : []);
   const isOpen = (id: string) => open[id] ?? (id === focus || tickets.some((t) => t.parent === id && t.id === run.current?.ticketId));
   const toggle = (id: string) => setOpen({ ...open, [id]: !isOpen(id) });
   const ids = new Set(tickets.map((t) => t.id));
@@ -208,7 +210,18 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
                   type="button"
                   role="menuitem"
                   className="go"
-                  disabled={busy}
+                  disabled={
+                    busy &&
+                    !(
+                      t.type === "cycle" &&
+                      !run.awaiting &&
+                      !planning &&
+                      canLaunchParallelCycle(t, tickets, activeRuns, project.mode, {
+                        autopilot: project.maxParallelAutopilotCycles,
+                        copilot: project.maxParallelCopilotCycles,
+                      }).ok
+                    )
+                  }
                   onClick={() => {
                     setMenuFor(null);
                     setOpen({ ...open, [t.id]: true });
@@ -221,7 +234,18 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
                   type="button"
                   role="menuitem"
                   className="go"
-                  disabled={busy}
+                  disabled={
+                    busy &&
+                    !(
+                      t.type === "cycle" &&
+                      !run.awaiting &&
+                      !planning &&
+                      canLaunchParallelCycle(t, tickets, activeRuns, project.mode, {
+                        autopilot: project.maxParallelAutopilotCycles,
+                        copilot: project.maxParallelCopilotCycles,
+                      }).ok
+                    )
+                  }
                   onClick={() => {
                     setMenuFor(null);
                     s.openInTerminal(t);
@@ -234,7 +258,18 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
                   <button
                     type="button"
                     role="menuitem"
-                    disabled={busy}
+                    disabled={
+                    busy &&
+                    !(
+                      t.type === "cycle" &&
+                      !run.awaiting &&
+                      !planning &&
+                      canLaunchParallelCycle(t, tickets, activeRuns, project.mode, {
+                        autopilot: project.maxParallelAutopilotCycles,
+                        copilot: project.maxParallelCopilotCycles,
+                      }).ok
+                    )
+                  }
                     onClick={() => {
                       setMenuFor(null);
                       setOpen({ ...open, [t.id]: true });

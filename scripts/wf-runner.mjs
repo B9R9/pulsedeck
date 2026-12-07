@@ -504,9 +504,10 @@ function createRunnerHarness(opts) {
     if (!runLog || opts.dryRun) return;
     runBashScript(opts.cwd, path.join(wfDir, "wf-log.sh"), [runLog, node, status, note]);
   };
+  const csvAbs = path.isAbsolute(opts.ticketsCsv) ? opts.ticketsCsv : path.join(opts.cwd, opts.ticketsCsv);
   const setTicketStatus = (ticketId, status) => {
     if (!ticketId || opts.dryRun) return;
-    runBashScript(opts.cwd, path.join(wfDir, "ticket-status.sh"), [ticketId, status]);
+    runBashScript(opts.cwd, path.join(wfDir, "ticket-status.sh"), [ticketId, status, csvAbs]);
   };
 
   /** Invocation IA isolée et sûre en parallèle (`Promise.all`) : chaque appel possède son accumulateur local. */

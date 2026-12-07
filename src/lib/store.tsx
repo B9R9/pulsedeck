@@ -3,7 +3,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import { checkAllClis, type CliStatus } from "./configCheck";
 import { buildSessionPrompt } from "./prompt";
-import { workflowFor } from "./workflow";
+import { canLaunchParallelCycle, workflowFor } from "./workflow";
 import { resolvePrompt } from "./promptsConfig";
 import type { HudActionPayload, HudSyncPayload } from "./multiscreen";
 import { proposeCycles, proposeFeatures, proposePulses } from "./ai";
@@ -62,12 +62,22 @@ function appendFailureNote(body: string, reason: string): string {
   return body.trim() ? `${body.trim()}\n\n${note}` : note;
 }
 
+export interface ActiveRunEntry {
+  ticketId: string;
+  sessionId: string;
+  cwd: string;
+  mode: RunMode;
+  worktree?: boolean;
+}
+
 export interface RunState {
   project: string | null;
   mode: RunMode;
   /** Pulses restant à exécuter, dans l'ordre. */
   queue: string[];
   current: { ticketId: string; sessionId: string } | null;
+  /** Sessions actives en parallèle (ex. plusieurs cycles isolés dans des git worktrees). */
+  activeRuns?: ActiveRunEntry[];
   /** Mode humain : pulse terminée qui attend la validation avant la suite. */
   awaiting: string | null;
   error: string | null;
@@ -504,7 +514,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   const startPulse = useCallback(
-    async (pulseId: string, base: RunState) => {
+    async (pulseId: string, base: RunState, customCwd?: string, useWorktree = false) => {
       const p = projectsRef.current.find((x) => x.slug === base.project);
       if (!p) throw new Error("projet introuvable");
       const all = await loadTickets(p.slug);
@@ -516,7 +526,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       pulse.status = "running";
       await saveTicket(pulse);
       for (const t of rollupStatuses(all, pulse.id)) await saveTicket(t);
-      setRun({ ...base, current: { ticketId: pulseId, sessionId }, awaiting: null, error: null });
+      const repoCwd = projectCwd(p);
+      const runCwd = customCwd ?? repoCwd;
+      const prevActive = (runRef.current.activeRuns ?? (runRef.current.current ? [{ ...runRef.current.current, cwd: repoCwd, mode: runRef.current.mode }] : []));
+      const entry: ActiveRunEntry = { ticketId: pulseId, sessionId, cwd: runCwd, mode: base.mode, worktree: useWorktree };
+      const nextActive = [...prevActive.filter((x) => x.sessionId !== sessionId), entry];
+      setRun({ ...base, current: { ticketId: pulseId, sessionId }, activeRuns: nextActive, awaiting: null, error: null });
       setFocus(rootOf(all, pulse));
       if (slugRef.current === p.slug) setTickets(all);
       const effWf = workflowFor(p, pulse);
@@ -525,12 +540,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           (effWf === "wf-pulse" || effWf === "wf-cycle") &&
           settingsRef.current.engine !== "local",
       );
+      const csvRelOrAbs = p.ticketsCsv.trim() || ".pulsesdeck/tickets/tickets.csv";
+      const ticketsCsvAbs =
+        useWorktree && !csvRelOrAbs.startsWith("/") ? `${repoCwd}/${csvRelOrAbs}` : csvRelOrAbs;
       await api.startSession({
         sessionId,
         ticketId: pulse.id,
         project: p.slug,
-        title: scriptedRunner ? `${pulse.title} (Runner)` : pulse.title,
-        cwd: projectCwd(p),
+        title: scriptedRunner ? `${pulse.title} (Runner${useWorktree ? " · WT" : ""})` : pulse.title,
+        cwd: runCwd,
         prompt,
         permissionMode: p.permissionMode,
         claudePath: engineBin(settingsRef.current),
@@ -542,7 +560,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         runMode: base.mode,
         workflow: effWf ?? "wf-pulse",
         maxParallel: p.maxParallel ?? 2,
-        ticketsCsv: p.ticketsCsv.trim() || ".pulsesdeck/tickets/tickets.csv",
+        ticketsCsv: ticketsCsvAbs,
       });
     },
     [setRun],
@@ -564,14 +582,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const launch = useCallback(
     async (ticket: Ticket, mode: RunMode) => {
-      if (runRef.current.current) return setError("Une exécution est déjà en cours. Arrête-la avant d'en lancer une autre.");
       const p = projectsRef.current.find((x) => x.slug === ticket.project);
       if (!p) return setError("Projet introuvable.");
       let all = await loadTickets(ticket.project);
       const t = all.find((x) => x.id === ticket.id) ?? ticket;
+      const curActive =
+        runRef.current.activeRuns ??
+        (runRef.current.current ? [{ ...runRef.current.current, cwd: projectCwd(p), mode: runRef.current.mode }] : []);
+
+      if (curActive.length > 0) {
+        if (t.type !== "cycle") {
+          return setError("Une exécution est déjà en cours. Arrête-la avant d'en lancer une autre.");
+        }
+        const gate = canLaunchParallelCycle(t, all, curActive, mode, {
+          autopilot: p.maxParallelAutopilotCycles,
+          copilot: p.maxParallelCopilotCycles,
+        });
+        if (!gate.ok) return setError(gate.reason);
+        const wtCwd = await api.prepareCycleWorktree(projectCwd(p), t.id, t.title);
+        setInfo(`Cycle ${t.id} lancé en parallèle dans un worktree isolé (.pulsesdeck/worktrees/${t.id}).`);
+        await startPulse(
+          t.id,
+          { project: ticket.project, mode, queue: runRef.current.queue, current: runRef.current.current, activeRuns: curActive, awaiting: null, error: null },
+          wtCwd,
+          true,
+        );
+        return;
+      }
+
       // Un cycle lance directement /wf-cycle (qui orchestre lui-même ses pulses en parallèle + gate + audit).
       if (t.type === "cycle") {
-        await next({ project: ticket.project, mode, queue: [t.id], current: null, awaiting: null, error: null });
+        await next({ project: ticket.project, mode, queue: [t.id], current: null, activeRuns: [], awaiting: null, error: null });
         return;
       }
       // Découpage automatique : feature → cycles → pulses.
@@ -674,7 +715,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const finishPulse = useCallback(
     async (sessionId: string, code: number | null) => {
       const r = runRef.current;
-      if (!r.current || r.current.sessionId !== sessionId) return;
+      const activeList =
+        r.activeRuns && r.activeRuns.length > 0
+          ? r.activeRuns
+          : r.current
+            ? [{ ...r.current, cwd: "", mode: r.mode, worktree: false }]
+            : [];
+      const finishedRun = activeList.find((x) => x.sessionId === sessionId);
+      if (!finishedRun) return;
       const res = results.current.get(sessionId);
       const rec = (await api.listSessions()).find((x) => x.meta.sessionId === sessionId);
       const stderrFailure = (rec?.lines ?? [])
@@ -689,7 +737,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         .find((txt) => /jetski: no output produced|auto-denied/i.test(txt));
       const success = code === 0 && !stderrFailure && (res ? !res.is_error : true);
       const all = await loadTickets(r.project!);
-      const pulse = all.find((t) => t.id === r.current!.ticketId);
+      const pulse = all.find((t) => t.id === finishedRun.ticketId);
       if (pulse) {
         const proj = r.project ? projectsRef.current.find((x) => x.slug === r.project) : undefined;
         if (proj) {
@@ -785,21 +833,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }).catch(() => {});
       }
       if (slugRef.current === r.project) setTickets(all);
-      const base = { ...r, current: null };
+      const remaining = activeList.filter((x) => x.sessionId !== sessionId);
+      if (finishedRun.worktree && pulse) {
+        const proj = r.project ? projectsRef.current.find((x) => x.slug === r.project) : undefined;
+        if (proj) api.cleanupCycleWorktree(projectCwd(proj), pulse.id).catch(() => {});
+      }
+      const nextCurrent = remaining[0] ? { ticketId: remaining[0].ticketId, sessionId: remaining[0].sessionId } : null;
+      const base = { ...r, current: nextCurrent, activeRuns: remaining };
       if (!success) {
         const reason = stderrFailure || String(res?.result ?? "") || `Code de sortie ${code ?? "inconnu"}.`;
         setRun({
           ...base,
           queue: [],
-          error: `Échec sur ${r.current.ticketId} : ${reason.slice(0, 260)}`,
-          failedTicketId: r.current.ticketId,
+          error: `Échec sur ${finishedRun.ticketId} : ${reason.slice(0, 260)}`,
+          failedTicketId: finishedRun.ticketId,
         });
-        say(`Échec sur ${pulse?.title ?? r.current.ticketId}. J'attends tes instructions.`);
+        say(`Échec sur ${pulse?.title ?? finishedRun.ticketId}. J'attends tes instructions.`);
+      } else if (remaining.length > 0) {
+        setRun(base);
+        say(`${pulse?.title ?? finishedRun.ticketId} terminé (${remaining.length} autre cycle toujours en cours).`);
       } else if (r.mode === "auto") {
         if (!base.queue.length) say("Feature terminée. Tout est livré.");
         await next(base);
       } else {
-        setRun({ ...base, awaiting: r.current.ticketId });
+        setRun({ ...base, awaiting: finishedRun.ticketId });
         say(`${pulse?.title ?? "Pulse"} terminée. J'attends ton feu vert.`);
       }
     },
@@ -902,9 +959,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return setRun({ ...r, mode: "auto" });
       }
       if (c === "stop") {
-        if (r.current) {
+        const active = r.activeRuns?.length ? r.activeRuns : r.current ? [r.current] : [];
+        if (active.length) {
           setRun({ ...r, queue: [], error: null, failedTicketId: null });
-          await api.stopSession(r.current.sessionId);
+          for (const ar of active) await api.stopSession(ar.sessionId);
         } else setRun({ ...r, queue: [], awaiting: null, error: null, failedTicketId: null });
         return;
       }
@@ -1097,7 +1155,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       listen<{ sessionId: string; code: number | null }>("session-exit", (e) => {
         const { sessionId, code } = e.payload;
         const r = runRef.current;
-        const p = r.current?.sessionId === sessionId ? finishPulse(sessionId, code) : finishTerminal(sessionId, code);
+        const isManagedRun = r.current?.sessionId === sessionId || Boolean(r.activeRuns?.some((x) => x.sessionId === sessionId));
+        const p = isManagedRun ? finishPulse(sessionId, code) : finishTerminal(sessionId, code);
         p.catch((err) => setError(errMsg(err)));
       }),
       listen<RunnerCommand>("runner-command", (e) => {
