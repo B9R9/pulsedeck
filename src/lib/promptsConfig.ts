@@ -242,3 +242,29 @@ export function cleanPromptTemplates(raw: unknown): PromptTemplates | undefined 
   }
   return Object.keys(out).length ? out : undefined;
 }
+
+/** Estime le nombre de tokens d'un texte (~4 caractères par token). */
+export function estimateTokens(text: string): number {
+  return text.length === 0 ? 0 : Math.ceil(text.length / 4);
+}
+
+function extractVariableNames(text: string): Set<string> {
+  const names = new Set<string>();
+  for (const match of text.matchAll(/\{\{(\w+)\}\}/g)) {
+    names.add(match[1]);
+  }
+  return names;
+}
+
+/**
+ * Compare les variables `{{clé}}` entre deux textes et retourne les variables
+ * disparues (`missing`) et apparues (`added`) dans l'ordre de première apparition.
+ */
+export function diffVariables(before: string, after: string): { missing: string[]; added: string[] } {
+  const beforeVars = extractVariableNames(before);
+  const afterVars = extractVariableNames(after);
+  return {
+    missing: [...beforeVars].filter((name) => !afterVars.has(name)),
+    added: [...afterVars].filter((name) => !beforeVars.has(name)),
+  };
+}
