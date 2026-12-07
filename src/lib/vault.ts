@@ -739,14 +739,18 @@ export async function loadTickets(slug: string): Promise<Ticket[]> {
     } else {
       const existingIds = f.rows.map((r) => (r.id ?? "").trim()).filter(Boolean);
       let fixed = false;
-      tickets = f.rows.map((r) => {
+      const byId = new Map<string, Ticket>();
+      for (const r of f.rows) {
+        if (!r.id?.trim() && !(r.title ?? "").trim()) continue;
         if (!r.id?.trim()) {
           r.id = nextTicketId(p, normType(r.type ?? ""), existingIds);
           existingIds.push(r.id);
           fixed = true;
         }
-        return rowToTicket(p, r, r.id.trim());
-      });
+        const id = r.id.trim();
+        byId.set(id, rowToTicket(p, r, id));
+      }
+      tickets = [...byId.values()];
       if (fixed) await writeCsv(path, f);
       else lastSeen.set(path, f.text);
     }

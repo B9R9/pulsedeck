@@ -17,7 +17,12 @@ const ROOT_ORDER: TicketType[] = ["flow", "feature", "cycle", "pulse", "bug"];
  */
 export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLaunched, onSelect, selected }: { selected: string | null; onSelect: (t: Ticket) => void; focus: string | null; onEdit: (t: Ticket) => void; onCreate: (parent: string | null, type: TicketType) => void; terminals: Record<string, string>; onOpenTerminal: (sessionId: string) => void; onLaunched: () => void }) {
   const s = useStore();
-  const { project, tickets, run, planning } = s;
+  const { project, tickets: rawTickets, run, planning } = s;
+  const tickets = useMemo(() => {
+    const byId = new Map<string, Ticket>();
+    for (const t of rawTickets) byId.set(t.id, t);
+    return [...byId.values()];
+  }, [rawTickets]);
   const gh = useGhOverview(project?.repo);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [kinds, setKinds] = useState<TicketType[]>([]);
@@ -85,7 +90,10 @@ export function Tree({ focus, onEdit, onCreate, terminals, onOpenTerminal, onLau
     await s.reloadTickets();
   };
 
+  const rendered = new Set<string>();
   const row = (t: Ticket, depth: number, index: number, count: number) => {
+    if (rendered.has(t.id)) return null;
+    rendered.add(t.id);
     const kids = childrenOf(tickets, t.id);
     const ps = isLeaf(t) ? [] : pulsesUnder(tickets, t);
     const done = ps.filter((p) => p.status === "done").length;
