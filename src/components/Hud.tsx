@@ -799,6 +799,7 @@ export function Hud() {
               )}
               {feature && (
                 <div className="legend">
+                  <span><i className="lg flow tier-feature" style={{ background: "#38bdf8" }} /> flow → feature</span>
                   <span><i className="lg flow tier-cycle" /> feature → cycle</span>
                   <span><i className="lg flow tier-pulse" /> cycle → pulse</span>
                   <span><i className="lg flow tier-file" /> pulse → fichier</span>

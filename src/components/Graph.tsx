@@ -8,7 +8,7 @@ import { sessionEvents } from "../lib/workflow";
 // Vue réseau : la feature au centre, ses cycles en orbite, les pulses autour,
 // les liens entre tickets (avec flèches, couleurs et survol), et ce que fait l'agent en direct.
 
-type Kind = "cycle" | "pulse" | "external" | "file" | "note" | "agent";
+type Kind = "feature" | "cycle" | "pulse" | "external" | "file" | "note" | "agent";
 
 export interface AgentInfo {
   name: string;
@@ -40,13 +40,16 @@ interface GEdge {
   linkType?: LinkType;
   active?: boolean;
   status?: string;
-  /** Niveau du flux : feature→cycle, cycle→pulse, pulse→fichier. */
-  tier?: "cycle" | "pulse" | "file";
+  /** Niveau du flux : flow→feature, feature→cycle, cycle→pulse, pulse→fichier. */
+  tier?: "feature" | "cycle" | "pulse" | "file";
   conflict?: boolean;
 }
 
+const R_FEAT = 155;
 const R_CYCLE = 165;
+const R_CYCLE_FLOW = 270;
 const R_PULSE = 285;
+const R_PULSE_FLOW = 375;
 const R_FILE = 340;
 const R_NOTE = 410;
 const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -175,18 +178,10 @@ export function Graph({
     };
 
     const flowFeatures = feature.type === "flow" ? childrenOf(tickets, feature.id).filter((t) => t.type === "feature") : [];
-    const cycles =
-      feature.type === "flow"
-        ? [
-            ...childrenOf(tickets, feature.id).filter((t) => t.type === "cycle"),
-            ...flowFeatures.flatMap((f) => {
-              const cs = childrenOf(tickets, f.id).filter((t) => t.type === "cycle");
-              return cs.length ? cs : [f];
-            }),
-          ]
-        : feature.type === "feature"
-          ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle")
-          : [];
+    const directCycles =
+      feature.type === "flow" || feature.type === "feature"
+        ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle")
+        : [];
     const directLeaves =
       feature.type === "flow" || feature.type === "feature"
         ? childrenOf(tickets, feature.id).filter(isLeaf)
@@ -201,12 +196,102 @@ export function Graph({
       });
     } else if (isLeaf(feature)) {
       addLeaf(feature, -90, feature.id, center, R_CYCLE + 40);
-    }
+    } else if (feature.type === "flow" && flowFeatures.length > 0) {
+      // Hiérarchie complète 3 anneaux : Flow (centre) → Features → Cycles → Pulses.
+      const topItems = flowFeatures.length + directCycles.length + (directLeaves.length ? 1 : 0);
+      const sector = 360 / Math.max(topItems, 1);
+      flowFeatures.forEach((f, fi) => {
+        const fAngle = -90 + fi * sector;
+        const fp = polar(R_FEAT, fAngle);
+        pos.set(f.id, { ...fp, angle: fAngle });
+        const fCycles = childrenOf(tickets, f.id).filter((t) => t.type === "cycle");
+        const fDirectLeaves = childrenOf(tickets, f.id).filter(isLeaf);
+        const fPulsesAll = [
+          ...fDirectLeaves,
+          ...fCycles.flatMap((c) => childrenOf(tickets, c.id).filter(isLeaf)),
+        ];
+        const fLive = f.id === currentId || fCycles.some((c) => c.id === currentId) || fPulsesAll.some((x) => x.id === currentId);
+        nodes.push({
+          id: f.id,
+          kind: "feature",
+          ...fp,
+          label: `${f.id} ${trunc(f.title, 22)}`,
+          title: `${f.id} · ${f.title}`,
+          status: f.status,
+          ticket: f,
+        });
+        edges.push({ id: `t-${f.id}`, fromId: feature.id, toId: f.id, a: center, b: fp, kind: "tree", tier: "feature", active: fLive, status: f.status });
+        maxR = Math.max(maxR, R_FEAT);
 
-    const n = Math.max(cycles.length + (directLeaves.length ? 1 : 0), 1);
-    const sector = 360 / n;
+        const cSpan = Math.min(sector * 0.84, 34 * Math.max(fCycles.length - 1, 1));
+        fCycles.forEach((c, ci) => {
+          const cAngle = fCycles.length === 1 ? fAngle : fAngle - cSpan / 2 + (cSpan * ci) / (fCycles.length - 1);
+          const cp = polar(R_CYCLE_FLOW, cAngle);
+          pos.set(c.id, { ...cp, angle: cAngle });
+          const cPulses = childrenOf(tickets, c.id).filter(isLeaf);
+          const cLive = c.id === currentId || cPulses.some((x) => x.id === currentId);
+          nodes.push({
+            id: c.id,
+            kind: "cycle",
+            ...cp,
+            label: `${String(ci + 1).padStart(2, "0")} ${trunc(c.title, 22)}`,
+            title: `${c.id} · ${c.title}`,
+            status: c.status,
+            ticket: c,
+          });
+          edges.push({ id: `t-${c.id}`, fromId: f.id, toId: c.id, a: fp, b: cp, kind: "tree", tier: "cycle", active: cLive, status: c.status });
+          maxR = Math.max(maxR, R_CYCLE_FLOW);
 
-    cycles.forEach((c, i) => {
+          const pSector = fCycles.length ? Math.max(16, (sector * 0.88) / fCycles.length) : sector * 0.84;
+          const pSpan = Math.min(pSector, 16 * Math.max(cPulses.length - 1, 1));
+          const dense = cPulses.length > 4 || (cPulses.length > 1 && pSpan / (cPulses.length - 1) < 12);
+          cPulses.forEach((pl, k) => {
+            const pa = cPulses.length === 1 ? cAngle : cAngle - pSpan / 2 + (pSpan * k) / (cPulses.length - 1);
+            const pr = dense ? R_PULSE_FLOW + (k % 2) * 44 : R_PULSE_FLOW;
+            addLeaf(pl, pa, c.id, cp, pr);
+          });
+        });
+
+        if (fDirectLeaves.length) {
+          const lSpan = Math.min(sector * 0.72, 20 * Math.max(fDirectLeaves.length - 1, 1));
+          fDirectLeaves.forEach((pl, k) => {
+            const pa = fDirectLeaves.length === 1 ? fAngle : fAngle - lSpan / 2 + (lSpan * k) / (fDirectLeaves.length - 1);
+            addLeaf(pl, pa, f.id, fp, R_CYCLE_FLOW + (k % 2) * 38);
+          });
+        }
+      });
+
+      directCycles.forEach((c, i) => {
+        const angle = -90 + (flowFeatures.length + i) * sector;
+        const p = polar(R_CYCLE, angle);
+        pos.set(c.id, { ...p, angle });
+        nodes.push({ id: c.id, kind: "cycle", ...p, label: `${String(i + 1).padStart(2, "0")} ${trunc(c.title, 24)}`, title: `${c.id} · ${c.title}`, status: c.status, ticket: c });
+        const pulses = childrenOf(tickets, c.id).filter(isLeaf);
+        const live = c.id === currentId || pulses.some((x) => x.id === currentId);
+        edges.push({ id: `t-${c.id}`, fromId: feature.id, toId: c.id, a: center, b: p, kind: "tree", tier: "cycle", active: live, status: c.status });
+        const span = Math.min(sector * 0.84, 24 * Math.max(pulses.length - 1, 1));
+        const dense = pulses.length > 5 || (pulses.length > 1 && span / (pulses.length - 1) < 16);
+        pulses.forEach((pl, k) => {
+          const a = pulses.length === 1 ? angle : angle - span / 2 + (span * k) / (pulses.length - 1);
+          const r = dense ? R_PULSE + (k % 2) * 48 : R_PULSE;
+          addLeaf(pl, a, c.id, p, r);
+        });
+      });
+
+      if (directLeaves.length) {
+        const baseAngle = -90 + (flowFeatures.length + directCycles.length) * sector;
+        const span = Math.min(sector * 0.84, 24 * Math.max(directLeaves.length - 1, 1));
+        directLeaves.forEach((pl, k) => {
+          const a = directLeaves.length === 1 ? baseAngle : baseAngle - span / 2 + (span * k) / (directLeaves.length - 1);
+          const r = directLeaves.length > 6 && k % 2 === 1 ? R_CYCLE + 70 : R_CYCLE + 25;
+          addLeaf(pl, a, feature.id, center, r);
+        });
+      }
+    } else {
+      const n = Math.max(directCycles.length + (directLeaves.length ? 1 : 0), 1);
+      const sector = 360 / n;
+
+      directCycles.forEach((c, i) => {
       const angle = -90 + i * sector;
       const p = polar(R_CYCLE, angle);
       pos.set(c.id, { ...p, angle });
@@ -223,15 +308,16 @@ export function Graph({
       });
     });
 
-    // Pulses ou bugs directement rattachés à la feature (sans cycle).
-    if (directLeaves.length) {
-      const baseAngle = cycles.length ? -90 + cycles.length * sector : -90;
-      const span = cycles.length ? Math.min(sector * 0.84, 24 * Math.max(directLeaves.length - 1, 1)) : 360 * (1 - 1 / Math.max(directLeaves.length, 1));
-      directLeaves.forEach((pl, k) => {
-        const a = directLeaves.length === 1 ? baseAngle : baseAngle - span / 2 + (span * k) / Math.max(directLeaves.length - 1, 1);
-        const r = directLeaves.length > 6 && k % 2 === 1 ? R_CYCLE + 70 : R_CYCLE + 25;
-        addLeaf(pl, a, feature.id, center, r);
-      });
+      // Pulses ou bugs directement rattachés à la feature (sans cycle).
+      if (directLeaves.length) {
+        const baseAngle = directCycles.length ? -90 + directCycles.length * sector : -90;
+        const span = directCycles.length ? Math.min(sector * 0.84, 24 * Math.max(directLeaves.length - 1, 1)) : 360 * (1 - 1 / Math.max(directLeaves.length, 1));
+        directLeaves.forEach((pl, k) => {
+          const a = directLeaves.length === 1 ? baseAngle : baseAngle - span / 2 + (span * k) / Math.max(directLeaves.length - 1, 1);
+          const r = directLeaves.length > 6 && k % 2 === 1 ? R_CYCLE + 70 : R_CYCLE + 25;
+          addLeaf(pl, a, feature.id, center, r);
+        });
+      }
     }
 
     // Liens entre tickets (bloque, dépend de, …) — y compris vers des tickets hors de la feature courante.
@@ -300,26 +386,31 @@ export function Graph({
       return { path, e, angle: (Math.atan2(v.y, v.x) * 180) / Math.PI };
     }).sort((x, y) => x.angle - y.angle);
     const GAP = 7;
+    // Rayon de référence stable (uniquement basé sur la structure des tickets, jamais sur les agents éphémères)
+    // pour éviter tout effet de zoom/redimensionnement brusque quand les agents apparaissent/disparaissent.
+    const stableMaxR = maxR;
+
+    const rFileBase = Math.max(R_FILE, stableMaxR + 48);
     filePlaced.forEach((f, k) => {
       if (k > 0 && f.angle < filePlaced[k - 1].angle + GAP) f.angle = filePlaced[k - 1].angle + GAP;
-      const p = polar(R_FILE + (k % 3) * 36, f.angle);
+      const p = polar(rFileBase + (k % 3) * 34, f.angle);
       const id = `f-${f.path}`;
       nodes.push({ id, kind: "file", ...p, label: `${conflicts.has(f.path) ? "⚠ " : ""}${trunc(f.path.split("/").pop() ?? f.path, 18)}`, title: f.path, write: f.e.write, conflict: conflicts.has(f.path) });
       for (const l of f.e.links) edges.push({ id: `e-${id}-${l.ticketId}`, fromId: l.ticketId, toId: id, a: pos.get(l.ticketId)!, b: p, kind: "file", tier: "file", conflict: conflicts.has(f.path) && f.e.write, active: l.active });
     });
 
-    // Agents du workflow en cours : placés sur une orbite dédiée à l'extérieur du nœud actif pour éviter toute collision.
+    // Agents du workflow en cours : dédupliqués et placés sur une orbite dédiée à l'extérieur sans modifier stableMaxR.
+    const uniqueAgents = Array.from(new Map(agents.map((ag) => [ag.name, ag])).values());
     const live = currentId ? pos.get(currentId) : undefined;
-    if (live && agents.length) {
+    if (live && uniqueAgents.length) {
       const liveR = Math.hypot(live.x, live.y);
       const baseAngle = liveR < 10 ? -90 : live.angle;
-      const baseR = liveR < 10 ? Math.max(maxR + 75, R_CYCLE + 115) : Math.max(liveR + 108, R_FILE + 45);
-      const step = agents.length > 4 ? 22 : 28;
-      const span = Math.min(step * (agents.length - 1), 140);
-      agents.forEach((ag, k) => {
-        const a = agents.length === 1 ? baseAngle : baseAngle - span / 2 + (span * k) / (agents.length - 1);
-        const r = baseR + (agents.length > 2 ? (k % 2) * 38 : 0);
-        maxR = Math.max(maxR, r + 48);
+      const baseR = liveR < 10 ? Math.max(stableMaxR + 70, R_CYCLE + 115) : Math.max(liveR + 96, stableMaxR + 65);
+      const step = uniqueAgents.length > 4 ? 22 : 28;
+      const span = Math.min(step * (uniqueAgents.length - 1), 140);
+      uniqueAgents.forEach((ag, k) => {
+        const a = uniqueAgents.length === 1 ? baseAngle : baseAngle - span / 2 + (span * k) / (uniqueAgents.length - 1);
+        const r = baseR + (uniqueAgents.length > 2 ? (k % 2) * 38 : 0);
         const p = polar(r, a);
         const id = `a-${ag.name}`;
         nodes.push({ id, kind: "agent", ...p, label: ag.name, title: `Agent ${ag.name}${ag.note ? ` — ${ag.note}` : ""}`, status: ag.status, agent: ag });
@@ -365,7 +456,8 @@ export function Graph({
     return set;
   }, [hoveredId, edges]);
 
-  const pad = Math.max(0, maxR - R_PULSE);
+  // ViewBox stable (basé sur la hiérarchie + marge fixe pour fichiers/agents, sans saut de zoom en cours de run).
+  const pad = Math.max(0, maxR - R_PULSE) + 95;
   const vx = 560 + pad;
   const vy = 470 + pad * 0.85;
 
@@ -466,6 +558,12 @@ export function Graph({
           >
             <title>{n.status ? `${n.title} — ${STATUS_LABELS[n.status as keyof typeof STATUS_LABELS] ?? n.status}` : n.title}</title>
             <g className="pop">
+              {n.kind === "feature" && (
+                <>
+                  <polygon points="0,-24 21,-12 21,12 0,24 -21,12 -21,-12" className="feat-hex" />
+                  <polygon points="0,-14 12,-7 12,7 0,14 -12,7 -12,-7" className="feat-inner" />
+                </>
+              )}
               {n.kind === "cycle" && <circle r="22" />}
               {n.kind === "cycle" && <circle r="31" className="halo" />}
               {n.kind === "cycle" && <circle r="12" className="inner" />}
@@ -512,9 +610,9 @@ export function Graph({
               {n.kind !== "agent" && (
                 <text
                   className="glabel"
-                  x={n.kind === "cycle" ? 0 : n.x >= 0 ? 24 : -24}
-                  y={n.kind === "cycle" ? -38 : 4}
-                  textAnchor={n.kind === "cycle" ? "middle" : n.x >= 0 ? "start" : "end"}
+                  x={n.kind === "cycle" || n.kind === "feature" ? 0 : n.x >= 0 ? 24 : -24}
+                  y={n.kind === "feature" ? -34 : n.kind === "cycle" ? -38 : 4}
+                  textAnchor={n.kind === "cycle" || n.kind === "feature" ? "middle" : n.x >= 0 ? "start" : "end"}
                 >
                   {n.kind === "pulse" ? `${n.id}  ${n.label}` : n.label}
                 </text>

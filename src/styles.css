@@ -309,9 +309,16 @@ label.check input { width: auto; margin-top: 2px; }
 .edge.note path { stroke: rgb(var(--note-rgb) / 0.45); stroke-dasharray: 1 4; }
 .particle { fill: #fff; filter: drop-shadow(0 0 5px var(--active)); }
 .gnode { cursor: default; transition: opacity 0.2s; }
-.gnode.cycle, .gnode.pulse, .gnode.external { cursor: pointer; }
+.gnode.feature, .gnode.cycle, .gnode.pulse, .gnode.external { cursor: pointer; }
 .gnode .pop { animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 .gnode circle, .gnode rect, .gnode polygon { fill: var(--node-fill); stroke: var(--accent); stroke-width: 1.5; }
+.gnode.feature polygon.feat-hex { stroke: #38bdf8; stroke-width: 2.6; fill: rgba(56, 189, 248, 0.14); }
+.gnode.feature polygon.feat-inner { stroke: #38bdf8; stroke-width: 1.2; fill: rgba(56, 189, 248, 0.25); }
+.gnode.feature .glabel { fill: #7dd3fc; font-size: 13.5px; font-weight: 700; }
+.gnode.feature.done polygon.feat-hex { stroke: var(--ok); fill: rgb(var(--ok-rgb) / 0.2); }
+.gnode.feature.running polygon.feat-hex { stroke: var(--active); fill: rgb(var(--accent-rgb) / 0.3); }
+.gnode.feature.failed polygon.feat-hex { stroke: var(--fail); fill: rgb(var(--fail-rgb) / 0.25); }
+.edge.tier-feature path { stroke: rgba(56, 189, 248, 0.55); stroke-width: 2.4; }
 .gnode.cycle circle { stroke: var(--agent); stroke-width: 3; }
 .gnode.cycle circle.halo { stroke-width: 1.5; }
 .gnode.cycle circle.inner { stroke-width: 1.5; fill: rgb(var(--agent-rgb) / 0.25); }
