@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { api, type VaultStatus } from "../lib/api";
 import { checkAllClis, cliWarningFor, verifyProjectConfig, type CliStatus, type ConfigCheckItem } from "../lib/configCheck";
 import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
-import { calibrateFeatureFriction, suggestTicket, type CycleProposal, type PulseProposal, type TicketSuggestion } from "../lib/ai";
+import { calibrateFeatureFriction, reviewPrompt, suggestTicket, type CycleProposal, type PulseProposal, type TicketSuggestion } from "../lib/ai";
 import { computePulseAlerts, computeTicketEstimate } from "../lib/pulseEngine";
 import { useStore } from "../lib/store";
 import { analyzeTickets, exportTicketMapHtml } from "../lib/ticketMap";
@@ -33,6 +33,8 @@ import { addLink, deleteTicket, newTicket, draftFromDetection, saveProject, save
 
 /** Éditeur réutilisable des prompts par déclencheur (global ou surcharge projet) en vue maître-détail. */
 function PromptsEditor({
+  project,
+  settings,
   value,
   fallback,
   limits,
@@ -41,6 +43,8 @@ function PromptsEditor({
   onLimitsChange,
   note,
 }: {
+  project: Project;
+  settings: Settings;
   value: PromptTemplates | undefined;
   fallback?: PromptTemplates | undefined;
   limits?: PromptLimits;
@@ -57,6 +61,55 @@ function PromptsEditor({
   const tokenCount = estimateTokens(effectiveText);
   const activeLimit = limits?.[active.key];
   const isOverLimit = activeLimit !== undefined && tokenCount > activeLimit;
+
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewResult, setReviewResult] = useState<{ before: string; critique: string; proposal: string } | null>(null);
+  const reviewReqIdRef = useRef(0);
+
+  // Changer de prompt, de portée, de limite ou éditer le texte invalide toute proposition en cours ou affichée.
+  useEffect(() => {
+    reviewReqIdRef.current += 1;
+    setReviewing(false);
+    setReviewResult(null);
+    setReviewError(null);
+  }, [selected, effectiveText, resetLabel, activeLimit]);
+
+  const runReview = async () => {
+    if (!effectiveText.trim()) return;
+    const reqId = ++reviewReqIdRef.current;
+    const beforeSnapshot = effectiveText;
+    setReviewing(true);
+    setReviewError(null);
+    setReviewResult(null);
+    try {
+      const res = await reviewPrompt(project, settings, active.key, beforeSnapshot, activeLimit);
+      if (reqId !== reviewReqIdRef.current) return;
+      setReviewResult({ before: beforeSnapshot, critique: res.critique, proposal: res.proposal });
+    } catch (e) {
+      if (reqId !== reviewReqIdRef.current) return;
+      setReviewError(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (reqId === reviewReqIdRef.current) {
+        setReviewing(false);
+      }
+    }
+  };
+
+  const applyReview = () => {
+    if (!reviewResult) return;
+    const nextProposal = reviewResult.proposal;
+    reviewReqIdRef.current += 1;
+    setReviewResult(null);
+    setReviewError(null);
+    setOne(active.key, nextProposal);
+  };
+
+  const ignoreReview = () => {
+    reviewReqIdRef.current += 1;
+    setReviewResult(null);
+    setReviewError(null);
+  };
 
   const setOne = (key: PromptTrigger, v: string) => {
     const next: PromptTemplates = { ...(value ?? {}) };
@@ -154,15 +207,24 @@ function PromptsEditor({
             )}
             {note?.(active.key) && <div style={{ fontSize: 12, color: "var(--accent)" }}>{note(active.key)}</div>}
           </div>
-          {cur ? (
-            <button type="button" onClick={() => setOne(active.key, "")}>
-              {resetLabel}
+          <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={runReview}
+              disabled={reviewing || !effectiveText.trim()}
+            >
+              {reviewing ? "Revue en cours…" : "Revue IA"}
             </button>
-          ) : (
-            <button type="button" onClick={() => setOne(active.key, ph)}>
-              Modifier ce modèle
-            </button>
-          )}
+            {cur ? (
+              <button type="button" onClick={() => setOne(active.key, "")}>
+                {resetLabel}
+              </button>
+            ) : (
+              <button type="button" onClick={() => setOne(active.key, ph)}>
+                Modifier ce modèle
+              </button>
+            )}
+          </div>
         </div>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <span className="muted" style={{ fontSize: 12, fontFamily: "var(--mono, monospace)" }}>
@@ -211,6 +273,98 @@ function PromptsEditor({
           placeholder={ph}
           onChange={(e) => setOne(active.key, e.target.value)}
         />
+        {reviewing && (
+          <div className="muted" role="status" style={{ fontSize: 12 }}>
+            Analyse et optimisation du prompt en cours…
+          </div>
+        )}
+        {reviewError && (
+          <div
+            role="alert"
+            style={{
+              fontSize: 12,
+              color: "var(--fail)",
+              border: "1px solid var(--fail)",
+              borderRadius: 6,
+              padding: "6px 10px",
+              background: "rgb(var(--fail-rgb) / 0.08)",
+            }}
+          >
+            Revue IA impossible : {reviewError}
+          </div>
+        )}
+        {reviewResult && (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 10,
+              border: "1px solid var(--accent)",
+              borderRadius: 8,
+              padding: 12,
+              background: "var(--bg-2, rgba(255,255,255,0.03))",
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <strong style={{ fontSize: 12 }}>Critique IA</strong>
+              <div style={{ fontSize: 12, lineHeight: 1.45 }}>
+                {reviewResult.critique || "Aucune critique détaillée fournie."}
+              </div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div className="row" style={{ justifyContent: "space-between", fontSize: 11 }}>
+                  <strong>Avant</strong>
+                  <span className="muted" style={{ fontFamily: "var(--mono, monospace)" }}>
+                    ≈ {estimateTokens(reviewResult.before)} tokens
+                  </span>
+                </div>
+                <textarea
+                  readOnly
+                  rows={8}
+                  aria-label="Prompt avant revue"
+                  value={reviewResult.before}
+                  style={{
+                    minHeight: 160,
+                    lineHeight: 1.4,
+                    fontFamily: active.key.startsWith("session_") ? "var(--mono, monospace)" : undefined,
+                    fontSize: 12,
+                    opacity: 0.85,
+                  }}
+                />
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div className="row" style={{ justifyContent: "space-between", fontSize: 11 }}>
+                  <strong>Après</strong>
+                  <span className="muted" style={{ fontFamily: "var(--mono, monospace)" }}>
+                    ≈ {estimateTokens(reviewResult.proposal)} tokens
+                    {activeLimit !== undefined ? ` / ${activeLimit} max` : ""}
+                  </span>
+                </div>
+                <textarea
+                  readOnly
+                  rows={8}
+                  aria-label="Prompt après revue"
+                  value={reviewResult.proposal}
+                  style={{
+                    minHeight: 160,
+                    lineHeight: 1.4,
+                    fontFamily: active.key.startsWith("session_") ? "var(--mono, monospace)" : undefined,
+                    fontSize: 12,
+                  }}
+                />
+              </div>
+            </div>
+            <div className="row end" style={{ gap: 8 }}>
+              <button type="button" onClick={ignoreReview}>
+                Ignorer
+              </button>
+              <button type="button" className="primary" onClick={applyReview}>
+                Appliquer
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -308,6 +462,8 @@ export function PromptsModal({
         {isGlobal ? "Prompts par défaut de tous les projets." : "Vide = hérite du réglage global."}
       </p>
       <PromptsEditor
+        project={project}
+        settings={settings}
         value={isGlobal ? globalDraft : projectDraft}
         fallback={isGlobal ? undefined : globalDraft}
         limits={limitsDraft}
