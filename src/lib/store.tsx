@@ -24,7 +24,7 @@ import {
 } from "./aiTelemetry";
 import { attachMcpBridge } from "./mcpBridge";
 import { say } from "./voice";
-import type { Project, ProjectSkill, PulseRitual, RunMode, SessionRecord, Settings, Ticket } from "./types";
+import type { AgentDefinition, Project, ProjectSkill, PulseRitual, RunMode, SessionRecord, Settings, Ticket } from "./types";
 import { isLeaf } from "./types";
 import {
   computeProximityFromGraph,
@@ -38,6 +38,7 @@ import {
   engineBin,
   initVault,
   loadProjects,
+  loadProjectAgents,
   loadProjectSkills,
   loadPulseRituals,
   loadSettings,
@@ -47,6 +48,7 @@ import {
   pulsesUnder,
   rollupStatuses,
   newTicket,
+  saveProjectAgents,
   saveProjectSkills,
   savePulseRituals,
   saveTicket,
@@ -92,6 +94,10 @@ interface Store {
   reloadSkills: () => Promise<void>;
   saveSkill: (skill: ProjectSkill) => Promise<void>;
   deleteSkill: (id: string) => Promise<void>;
+  agents: AgentDefinition[];
+  reloadAgents: () => Promise<void>;
+  saveAgent: (agent: AgentDefinition) => Promise<void>;
+  deleteAgent: (id: string) => Promise<void>;
   rituals: PulseRitual[];
   reloadRituals: () => Promise<void>;
   saveRitual: (ritual: PulseRitual) => Promise<void>;
@@ -323,6 +329,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [slug, setSlug] = useState<string | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [skills, setSkills] = useState<ProjectSkill[]>([]);
+  const [agents, setAgents] = useState<AgentDefinition[]>([]);
   const [rituals, setRituals] = useState<PulseRitual[]>([]);
   const [run, setRunState] = useState<RunState>(IDLE);
   const [error, setError] = useState<string | null>(null);
@@ -338,11 +345,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const projectsRef = useRef(projects);
   const settingsRef = useRef(settings);
   const skillsRef = useRef(skills);
+  const agentsRef = useRef(agents);
   const slugRef = useRef(slug);
   const results = useRef(new Map<string, any>());
   projectsRef.current = projects;
   settingsRef.current = settings;
   skillsRef.current = skills;
+  agentsRef.current = agents;
   slugRef.current = slug;
 
   const setRun = useCallback((r: RunState) => {
@@ -383,6 +392,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const next = current.filter((s) => s.id !== id);
     await saveProjectSkills(slugRef.current, next);
     setSkills(next);
+  }, []);
+
+  const reloadAgents = useCallback(async () => {
+    if (!slugRef.current) return setAgents([]);
+    setAgents(await loadProjectAgents(slugRef.current));
+  }, []);
+
+  const saveAgent = useCallback(async (agent: AgentDefinition) => {
+    if (!slugRef.current) return;
+    const current = await loadProjectAgents(slugRef.current);
+    const idx = current.findIndex((a) => a.id === agent.id);
+    const next = idx >= 0 ? current.map((a) => (a.id === agent.id ? agent : a)) : [...current, agent];
+    await saveProjectAgents(slugRef.current, next);
+    setAgents(next);
+  }, []);
+
+  const deleteAgent = useCallback(async (id: string) => {
+    if (!slugRef.current) return;
+    const current = await loadProjectAgents(slugRef.current);
+    const next = current.filter((a) => a.id !== id);
+    await saveProjectAgents(slugRef.current, next);
+    setAgents(next);
   }, []);
 
   const reloadRituals = useCallback(async () => {
@@ -438,8 +469,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (slug) localStorage.setItem("pulsedeck.project", slug);
     reloadTickets().catch((e) => setError(errMsg(e)));
     reloadSkills().catch((e) => setError(errMsg(e)));
+    reloadAgents().catch((e) => setError(errMsg(e)));
     reloadRituals().catch((e) => setError(errMsg(e)));
-  }, [slug, reloadTickets, reloadSkills, reloadRituals]);
+  }, [slug, reloadTickets, reloadSkills, reloadAgents, reloadRituals]);
 
   // Synchro : le CSV du projet peut changer hors de l'app (agent, git pull, éditeur).
   useEffect(() => {
@@ -1103,6 +1135,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     reloadSkills,
     saveSkill,
     deleteSkill,
+    agents,
+    reloadAgents,
+    saveAgent,
+    deleteAgent,
     rituals,
     reloadRituals,
     saveRitual,
