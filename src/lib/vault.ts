@@ -1,6 +1,7 @@
 import YAML from "yaml";
 import { api, type DetectedProject } from "./api";
 import type {
+  AgentDefinition,
   CycleGateStatus,
   FrictionScore,
   LinkType,
@@ -17,6 +18,7 @@ import type {
 } from "./types";
 import { LINK_TYPES, isLeaf } from "./types";
 import { STD_COLS, normType, normStatus, normalizeHeader, normalizeRow, parseCsv, toCsv } from "./csv";
+import { DEFAULT_AGENTS, normalizeAgents } from "./featureAgents";
 import { cleanPromptLimits, cleanPromptTemplates } from "./promptsConfig";
 
 // Le vault est la source de vérité : un fichier Markdown + frontmatter YAML par élément.
@@ -855,3 +857,32 @@ export const loadProjectSkills = (slug: string) => readProjectJson<ProjectSkill[
 export const saveProjectSkills = (slug: string, skills: ProjectSkill[]) => writeProjectJson(slug, "skills.json", skills);
 export const loadPulseRituals = (slug: string) => readProjectJson<PulseRitual[]>(slug, "rituals.json", []);
 export const savePulseRituals = (slug: string, rituals: PulseRitual[]) => writeProjectJson(slug, "rituals.json", rituals);
+
+// ---------- Registre unifié des agents ----------
+
+const AGENTS_FILE = "agents.json";
+
+const cloneDefaultAgents = (): AgentDefinition[] => normalizeAgents(DEFAULT_AGENTS);
+
+/** Charge les agents du projet depuis `.pulsesdeck/agents.json` (seed idempotent si absent ou vide). */
+export async function loadProjectAgents(slug: string): Promise<AgentDefinition[]> {
+  const raw = await readProjectJson<unknown>(slug, AGENTS_FILE, null);
+  if (raw === null || (Array.isArray(raw) && raw.length === 0)) {
+    const seeded = cloneDefaultAgents();
+    await writeProjectJson(slug, AGENTS_FILE, seeded);
+    return seeded;
+  }
+  if (!Array.isArray(raw)) {
+    return cloneDefaultAgents();
+  }
+  const normalized = normalizeAgents(raw as Partial<AgentDefinition>[]);
+  if (normalized.length === 0) {
+    return cloneDefaultAgents();
+  }
+  return normalized;
+}
+
+/** Enregistre la liste normalisée des agents du projet dans `.pulsesdeck/agents.json`. */
+export async function saveProjectAgents(slug: string, agents: AgentDefinition[]): Promise<void> {
+  await writeProjectJson(slug, AGENTS_FILE, normalizeAgents(agents));
+}
