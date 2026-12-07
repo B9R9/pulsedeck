@@ -68,10 +68,10 @@ label.check input { width: auto; margin-top: 2px; }
 .status-tag.done { color: var(--ok); border-color: var(--ok); }
 .hud-top .icon { font-family: var(--mono); font-size: 10px; letter-spacing: 0.15em; border-color: transparent; color: var(--muted); }
 .hud-top .icon.on, .hud-top .icon:hover { color: var(--accent); }
-.top-general-nav { display: inline-flex; align-items: center; border: 1px solid var(--line); background: rgb(var(--panel-rgb) / 0.5); margin-left: 6px; }
-.top-general-nav button { border: none; padding: 4px 10px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); background: transparent; cursor: pointer; }
-.top-general-nav button:hover { color: var(--text); }
-.top-general-nav button.on { color: var(--wait); background: rgb(var(--wait-rgb, 245 158 11) / 0.14); }
+.top-general-nav { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 7px; border: 1px solid var(--line); background: rgb(var(--panel-rgb) / 0.55); margin-left: 10px; }
+.top-general-nav button { border: none; border-radius: 5px; padding: 6px 13px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); background: transparent; cursor: pointer; display: inline-flex; align-items: center; }
+.top-general-nav button:hover { color: var(--text); background: rgb(var(--accent-rgb) / 0.08); }
+.top-general-nav button.on { color: #fff; background: rgb(var(--accent-rgb) / 0.22); }
 .toggle { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; color: var(--muted); }
 .toggle .knob { width: 26px; height: 12px; border-radius: 6px; border: 1px solid var(--line-strong); position: relative; }
 .toggle .knob::after { content: ""; position: absolute; top: 1px; left: 1px; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); transition: all 0.2s; }
@@ -388,10 +388,10 @@ label.check input { width: auto; margin-top: 2px; }
 .wf-badge.retry { color: var(--wait); border: 1px solid var(--wait); }
 .wf-badge.opus { color: var(--agent); border: 1px solid var(--agent); }
 
-.stage-switch { position: absolute; top: 6px; right: 6px; z-index: 4; display: inline-flex; border: 1px solid var(--line); background: rgb(var(--bg-rgb, 8 15 30) / 0.72); backdrop-filter: blur(6px); opacity: 0.78; transition: opacity 0.15s; }
+.stage-switch { position: absolute; top: 10px; right: 16px; z-index: 4; display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; border: 1px solid var(--line); background: rgb(var(--bg-rgb, 8 15 30) / 0.88); backdrop-filter: blur(8px); opacity: 0.96; transition: opacity 0.15s; }
 .stage-switch:hover { opacity: 1; }
-.stage-switch button { border: none; padding: 3px 9px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); background: transparent; cursor: pointer; }
-.stage-switch button.on { color: var(--accent); background: rgb(var(--accent-rgb) / 0.14); }
+.stage-switch button { border: none; border-radius: 4px; padding: 5px 12px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); background: transparent; cursor: pointer; }
+.stage-switch button.on { color: var(--accent); background: rgb(var(--accent-rgb) / 0.16); }
 
 /* Carte complète du workflow /wf-* — HUD tactique futuriste */
 @keyframes wf-sweep {
@@ -1297,11 +1297,11 @@ label.check input { width: auto; margin-top: 2px; }
 .demo-menu { display: flex; flex-direction: column; gap: 3px; }
 
 /* Filtre de l'arbre + onglet Tickets */
-.tree-filter { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
-.tree-filter button { padding: 2px 8px; font-size: 10px; }
-.tree-filter button.on { border-color: var(--accent); color: var(--accent); background: rgb(var(--accent-rgb) / 0.12); }
-.tree-filter input { flex: 1 1 100%; padding: 4px 8px; font-size: 11px; }
-.tv { position: absolute; inset: 0; padding: 28px 36px 36px; overflow: auto; display: flex; flex-direction: column; gap: 18px; }
+.tree-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.tree-filter button { padding: 4px 10px; font-size: 11px; border-radius: 5px; }
+.tree-filter button.on { border-color: var(--accent); color: var(--accent); background: rgb(var(--accent-rgb) / 0.14); }
+.tree-filter input { flex: 1 1 100%; padding: 7px 10px; font-size: 12px; margin-top: 4px; }
+.tv { position: absolute; inset: 0; padding: 48px 36px 40px; overflow: auto; display: flex; flex-direction: column; gap: 20px; }
 .tv > * { max-width: 960px; width: 100%; margin-left: auto; margin-right: auto; }
 .tv-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; }
 .tv-head { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; min-width: 0; }
@@ -1341,7 +1341,7 @@ label.check input { width: auto; margin-top: 2px; }
 .tv-none { color: var(--muted); font-size: 13px; font-style: italic; }
 .ps-page {
   position: absolute; inset: 0; overflow: auto;
-  padding: 28px 36px 40px; display: flex; flex-direction: column; gap: 14px;
+  padding: 52px 36px 40px; display: flex; flex-direction: column; gap: 16px;
 }
 .ps-page > * { max-width: 1120px; width: 100%; margin-left: auto; margin-right: auto; }
 .tv-chip { display: flex; width: 100%; gap: 8px; align-items: center; text-align: left; padding: 5px 6px; margin-bottom: 2px; border: none; border-left: 2px solid transparent; background: transparent; font-size: 12px; letter-spacing: 0; }
