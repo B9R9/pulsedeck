@@ -19,7 +19,7 @@ const emptySkill = (): ProjectSkill => ({
   updatedAt: new Date().toISOString().slice(0, 10),
 });
 
-export function SkillsRegistryModal({ onClose }: { onClose: () => void }) {
+export function SkillsRegistryModal({ onClose, inline }: { onClose: () => void; inline?: boolean }) {
   const { skills, saveSkill, deleteSkill, setInfo, setError } = useStore();
   const [selectedId, setSelectedId] = useState<string>(skills[0]?.id ?? "");
   const [draft, setDraft] = useState<ProjectSkill>(() => skills[0] ?? emptySkill());
@@ -89,9 +89,8 @@ export function SkillsRegistryModal({ onClose }: { onClose: () => void }) {
 
   const isExisting = skills.some((s) => s.id === draft.id);
 
-  return (
-    <Modal title="Bibliothèque Cognitive — Skills PULSE" onClose={onClose} wide>
-      <div style={{ display: "grid", gridTemplateColumns: "230px 1fr", gap: 16, alignItems: "start" }}>
+  const body = (
+    <div style={{ display: "grid", gridTemplateColumns: "250px 1fr", gap: 18, alignItems: "start" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6, borderRight: "1px solid var(--line)", paddingRight: 12 }}>
           <button type="button" className="btn btn-primary" onClick={startNew}>
             + Nouveau skill
@@ -219,6 +218,12 @@ export function SkillsRegistryModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
       </div>
+  );
+
+  if (inline) return <div className="ps-page">{body}</div>;
+  return (
+    <Modal title="Bibliothèque Cognitive — Skills PULSE" onClose={onClose} wide>
+      {body}
     </Modal>
   );
 }

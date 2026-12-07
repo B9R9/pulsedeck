@@ -91,7 +91,7 @@ export function Hud() {
   const [dismissedCliWarnKey, setDismissedCliWarnKey] = useState<string | null>(null);
   const cliWarn = cliWarningFor(s.cliStatus, s.settings);
   const [voice, setVoice] = useState(voiceEnabled());
-  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "ticket" | "board" | "github" | "forgejo" | "map" | "pulse">("ticket");
+  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "ticket" | "board" | "github" | "forgejo" | "map" | "pulse" | "prompts" | "skills">("ticket");
   const [ticketsDemo, setTicketsDemo] = useState(false);
   const [openFile, setOpenFile] = useState<string | null>(null);
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
@@ -303,15 +303,24 @@ export function Hud() {
   if (!project) return <Onboarding />;
 
   const cycleIndex = cycle ? cycles.findIndex((c) => c.id === cycle.id) : -1;
-  const space: "tickets" | "exec" | "git" | "pulse" =
+  const space: "tickets" | "exec" | "git" | "pulse" | "config" =
     stageView === "ticket" || stageView === "board"
       ? "tickets"
       : stageView === "workflow" || stageView === "files" || stageView === "terminals"
         ? "exec"
         : stageView === "forgejo" || stageView === "github" || stageView === "map"
           ? "git"
-          : "pulse";
-  const isGeneralTab = stageView === "board" || stageView === "github" || stageView === "forgejo" || stageView === "map" || stageView === "pulse";
+          : stageView === "prompts" || stageView === "skills"
+            ? "config"
+            : "pulse";
+  const isGeneralTab =
+    stageView === "board" ||
+    stageView === "github" ||
+    stageView === "forgejo" ||
+    stageView === "map" ||
+    stageView === "pulse" ||
+    stageView === "prompts" ||
+    stageView === "skills";
 
   return (
     <div className={`hud ${drawerOpen ? "" : "drawer-closed"} ${isGeneralTab ? "general-full" : ""}`}>
@@ -366,9 +375,9 @@ export function Hud() {
             PULSE{pulseAlertsCount > 0 ? ` (${pulseAlertsCount})` : ""}
           </button>
           <button
-            className={modal === "prompts" || modal === "skills" ? "on" : ""}
-            onClick={() => setModal(modal === "prompts" ? "skills" : "prompts")}
-            title="Prompts IA & Skills PULSE (cliquer pour ouvrir)"
+            className={space === "config" ? "on" : ""}
+            onClick={() => setStageView(space === "config" ? stageView : "prompts")}
+            title="Prompts IA (Global/Projet) & Skills PULSE en pleine page"
           >
             Prompts &amp; Skills
           </button>
@@ -669,6 +678,25 @@ export function Hud() {
                 ↗
               </button>
             </div>
+          ) : space === "config" ? (
+            <div className="stage-switch general-detach" role="tablist" aria-label="Prompts et Skills">
+              <button
+                role="tab"
+                aria-selected={stageView === "prompts"}
+                className={stageView === "prompts" ? "on" : ""}
+                onClick={() => setStageView("prompts")}
+              >
+                Prompts (Global / Projet)
+              </button>
+              <button
+                role="tab"
+                aria-selected={stageView === "skills"}
+                className={stageView === "skills" ? "on" : ""}
+                onClick={() => setStageView("skills")}
+              >
+                Skills PULSE ({s.skills.length})
+              </button>
+            </div>
           ) : (
             <div className="stage-switch general-detach">
               <button
@@ -761,13 +789,16 @@ export function Hud() {
             <TerminalsView sessions={sessions} tickets={tickets} selected={termSel} engine={s.settings.engine} onSelect={setTermSel} onOpen={s.openBlankTerminal} />
           ) : stageView === "ticket" ? (
             <TicketsView
-              ticket={(ticketsDemo ? DEMO_TICKETS : tickets).find((t) => t.id === ticketSel) ?? null}
+              ticket={(ticketsDemo ? DEMO_TICKETS : tickets).find((t) => t.id === ticketSel) ?? feature ?? null}
               tickets={ticketsDemo ? DEMO_TICKETS : tickets}
               sessions={sessions}
               project={project}
               onSelect={setTicketSel}
               onEdit={setEditing}
               onOpenPulse={() => setStageView("pulse")}
+              onOpenExec={() => setStageView("workflow")}
+              onOpenGit={() => setStageView("forgejo")}
+              onOpenConfig={(sub) => setStageView(sub)}
             />
           ) : stageView === "board" ? (
             <TicketsBoardView
@@ -793,12 +824,16 @@ export function Hud() {
             <ForgejoView project={project} settings={s.settings} onOpenSettings={() => setModal("settings-forge")} />
           ) : stageView === "map" ? (
             <CodeMapView project={project} settings={s.settings} />
+          ) : stageView === "prompts" ? (
+            <PromptsModal key={project.slug} project={project} inline onClose={() => s.setInfo("Prompts enregistrés.")} />
+          ) : stageView === "skills" ? (
+            <SkillsRegistryModal inline onClose={() => setStageView("ticket")} />
           ) : stageView === "pulse" ? (
             <PulseFlowView
               focusFeatureId={feature?.id ?? null}
               onSelectFeature={(id) => s.setFocus(id)}
               onEditTicket={setEditing}
-              onOpenSkills={() => setModal("skills")}
+              onOpenSkills={() => setStageView("skills")}
               onOpenTutorial={() => setModal("tutorial")}
             />
           ) : (

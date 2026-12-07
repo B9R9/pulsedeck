@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T15:52:18.024Z",
-  "sha": "1bc0c13",
+  "generatedAt": "2026-12-07T15:54:29.248Z",
+  "sha": "88ad4b5",
   "stats": {
     "totalFiles": 77,
-    "parsed": 1,
-    "reused": 76
+    "parsed": 4,
+    "reused": 73
   },
   "analysis": {
     "totalFunctions": 525,
@@ -18,14 +18,14 @@
         "exported": true,
         "callers": 1,
         "calls": 49,
-        "complexity": 291,
-        "lines": 924,
+        "complexity": 309,
+        "lines": 997,
         "sensitiveTags": [
           "exec"
         ],
         "reasons": [
           "connexions (50)",
-          "complexe (C:291, L:924)",
+          "complexe (C:309, L:997)",
           "sensible (exec)"
         ],
         "score": 101
@@ -94,15 +94,15 @@
         "exported": true,
         "callers": 1,
         "calls": 22,
-        "complexity": 111,
-        "lines": 332,
+        "complexity": 114,
+        "lines": 377,
         "sensitiveTags": [
           "exec",
           "fs-write"
         ],
         "reasons": [
           "connexions (23)",
-          "complexe (C:111, L:332)",
+          "complexe (C:114, L:377)",
           "sensible (exec, fs-write)"
         ],
         "score": 64
@@ -245,7 +245,7 @@
       {
         "file": "src/components/Modals.tsx",
         "name": "TicketModal",
-        "line": 534,
+        "line": 543,
         "exported": true,
         "callers": 1,
         "calls": 14,
@@ -376,7 +376,7 @@
       {
         "file": "src/components/Modals.tsx",
         "name": "SettingsModal",
-        "line": 1111,
+        "line": 1120,
         "exported": true,
         "callers": 2,
         "calls": 6,
@@ -3776,7 +3776,7 @@
       ]
     },
     "src/components/Hud.tsx": {
-      "hash": "64376f583dc4",
+      "hash": "58b9c40605f4",
       "lang": "ts",
       "exports": [
         "Hud"
@@ -3868,6 +3868,8 @@
             "src/components/GithubView.tsx#GithubView",
             "src/components/ForgejoView.tsx#ForgejoView",
             "src/components/CodeMapView.tsx#CodeMapView",
+            "src/components/Modals.tsx#PromptsModal",
+            "src/components/SkillsRegistryModal.tsx#SkillsRegistryModal",
             "src/components/PulseFlowView.tsx#PulseFlowView",
             "src/components/WorkflowMap.tsx#WorkflowMap",
             "src/components/WorkflowTrack.tsx#WorkflowTrack",
@@ -3880,25 +3882,23 @@
             "src/components/Modals.tsx#SettingsModal",
             "src/components/Modals.tsx#TicketsMapModal",
             "src/components/MultiscreenModal.tsx#MultiscreenModal",
-            "src/components/SkillsRegistryModal.tsx#SkillsRegistryModal",
-            "src/components/Modals.tsx#PromptsModal",
             "src/components/PageTutorialModal.tsx#PageTutorialModal"
           ],
-          "lines": 924,
-          "complexity": 291,
+          "lines": 997,
+          "complexity": 309,
           "sensitiveTags": [
             "exec"
           ]
         },
         "CliWarningBanner": {
-          "line": 993,
+          "line": 1066,
           "calls": [],
           "lines": 42,
           "complexity": 6,
           "sensitiveTags": []
         },
         "Onboarding": {
-          "line": 1037,
+          "line": 1110,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#cliWarningFor",
@@ -4070,6 +4070,14 @@
         },
         {
           "from": "Hud",
+          "to": "src/components/Modals.tsx#PromptsModal"
+        },
+        {
+          "from": "Hud",
+          "to": "src/components/SkillsRegistryModal.tsx#SkillsRegistryModal"
+        },
+        {
+          "from": "Hud",
           "to": "src/components/PulseFlowView.tsx#PulseFlowView"
         },
         {
@@ -4115,14 +4123,6 @@
         {
           "from": "Hud",
           "to": "src/components/MultiscreenModal.tsx#MultiscreenModal"
-        },
-        {
-          "from": "Hud",
-          "to": "src/components/SkillsRegistryModal.tsx#SkillsRegistryModal"
-        },
-        {
-          "from": "Hud",
-          "to": "src/components/Modals.tsx#PromptsModal"
         },
         {
           "from": "Hud",
@@ -4219,7 +4219,7 @@
       ]
     },
     "src/components/Modals.tsx": {
-      "hash": "87a2ab074bc0",
+      "hash": "e7e2e4cd051d",
       "lang": "ts",
       "exports": [
         "Modal",
@@ -4268,24 +4268,24 @@
             "src/lib/promptsConfig.ts#cleanPromptTemplates",
             "src/lib/vault.ts#saveSettings",
             "src/lib/vault.ts#saveProject",
-            "src/components/Modals.tsx#Modal",
-            "src/components/Modals.tsx#PromptsEditor"
+            "src/components/Modals.tsx#PromptsEditor",
+            "src/components/Modals.tsx#Modal"
           ],
-          "lines": 96,
-          "complexity": 27,
+          "lines": 105,
+          "complexity": 29,
           "sensitiveTags": [
             "fs-write"
           ]
         },
         "Modal": {
-          "line": 235,
+          "line": 244,
           "calls": [],
           "lines": 15,
           "complexity": 3,
           "sensitiveTags": []
         },
         "ProjectModal": {
-          "line": 253,
+          "line": 262,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#verifyProjectConfig",
@@ -4303,7 +4303,7 @@
           ]
         },
         "TicketModal": {
-          "line": 534,
+          "line": 543,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ghTicket.ts#useGhOverview",
@@ -4327,7 +4327,7 @@
           ]
         },
         "ProposalModal": {
-          "line": 1015,
+          "line": 1024,
           "calls": [
             "src/components/Modals.tsx#Modal"
           ],
@@ -4336,7 +4336,7 @@
           "sensitiveTags": []
         },
         "SettingsModal": {
-          "line": 1111,
+          "line": 1120,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/api.ts#api",
@@ -4353,7 +4353,7 @@
           ]
         },
         "NewTicketModal": {
-          "line": 1630,
+          "line": 1639,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ai.ts#suggestTicket",
@@ -4368,7 +4368,7 @@
           ]
         },
         "TicketsMapModal": {
-          "line": 1888,
+          "line": 1897,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ticketMap.ts#analyzeTickets",
@@ -4408,11 +4408,11 @@
         },
         {
           "from": "PromptsModal",
-          "to": "src/components/Modals.tsx#Modal"
+          "to": "src/components/Modals.tsx#PromptsEditor"
         },
         {
           "from": "PromptsModal",
-          "to": "src/components/Modals.tsx#PromptsEditor"
+          "to": "src/components/Modals.tsx#Modal"
         },
         {
           "from": "ProjectModal",
@@ -5308,7 +5308,7 @@
       ]
     },
     "src/components/SkillsRegistryModal.tsx": {
-      "hash": "e47c15e0211c",
+      "hash": "4a7c1f457059",
       "lang": "ts",
       "exports": [
         "SkillsRegistryModal"
@@ -5336,8 +5336,8 @@
             "src/components/SkillsRegistryModal.tsx#emptySkill",
             "src/components/Modals.tsx#Modal"
           ],
-          "lines": 203,
-          "complexity": 25,
+          "lines": 208,
+          "complexity": 26,
           "sensitiveTags": []
         }
       },
@@ -5566,7 +5566,7 @@
       ]
     },
     "src/components/TicketsView.tsx": {
-      "hash": "5cdef6402585",
+      "hash": "c29ba0bc4f92",
       "lang": "ts",
       "exports": [
         "TicketsView"
@@ -5651,8 +5651,8 @@
             "src/components/FeatureAgentsPanel.tsx#FeatureAgentsPanel",
             "src/components/TicketsView.tsx#PromptEditor"
           ],
-          "lines": 332,
-          "complexity": 111,
+          "lines": 377,
+          "complexity": 114,
           "sensitiveTags": [
             "exec",
             "fs-write"

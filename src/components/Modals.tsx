@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type MutableRefObject, type ReactNode } from "react";
 import { api, type VaultStatus } from "../lib/api";
 import { checkAllClis, cliWarningFor, verifyProjectConfig, type CliStatus, type ConfigCheckItem } from "../lib/configCheck";
 import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
@@ -135,7 +135,17 @@ function PromptsEditor({
 }
 
 /** Édition des prompts depuis la barre principale. Un brouillon par portée ; « Enregistrer » écrit les deux. */
-export function PromptsModal({ project, onClose }: { project: Project; onClose: () => void }) {
+export function PromptsModal({
+  project,
+  onClose,
+  guardCloseRef,
+  inline,
+}: {
+  project: Project;
+  onClose: () => void;
+  guardCloseRef?: MutableRefObject<(() => boolean) | null>;
+  inline?: boolean;
+}) {
   const { settings, setSettings, reloadProjects, setError } = useStore();
   const [scope, setScope] = useState<"global" | "project">("global");
   const [globalDraft, setGlobalDraft] = useState(settings.prompts);
@@ -149,6 +159,18 @@ export function PromptsModal({ project, onClose }: { project: Project; onClose: 
   // ✕ et clic extérieur ne font qu'armer l'avertissement : seul « Fermer sans enregistrer » abandonne.
   const requestClose = () => (dirty ? setConfirmClose(true) : onClose());
   const confirming = confirmClose && dirty;
+
+  useEffect(() => {
+    if (!guardCloseRef) return;
+    guardCloseRef.current = () => {
+      if (!dirty) return true;
+      setConfirmClose(true);
+      return false;
+    };
+    return () => {
+      guardCloseRef.current = null;
+    };
+  }, [guardCloseRef, dirty]);
 
   // Même priorité que resolvePrompt (projet > global > défaut), appliquée aux brouillons affichés.
   const sourceNote = (key: PromptTrigger) => {
@@ -174,8 +196,8 @@ export function PromptsModal({ project, onClose }: { project: Project; onClose: 
     }
   };
 
-  return (
-    <Modal title="Prompts" onClose={requestClose} wide>
+  const content = (
+    <>
       {confirming && (
         <p role="alert" style={{ marginTop: 0, color: "var(--accent)" }}>
           Modifications non enregistrées. Enregistre-les, ou utilise « Fermer sans enregistrer » en bas.
@@ -203,11 +225,18 @@ export function PromptsModal({ project, onClose }: { project: Project; onClose: 
         note={sourceNote}
       />
       <div className="actions">
-        <button onClick={confirming ? onClose : requestClose}>{confirming ? "Fermer sans enregistrer" : "Fermer"}</button>
+        {!inline && <button onClick={confirming ? onClose : requestClose}>{confirming ? "Fermer sans enregistrer" : "Fermer"}</button>}
         <button className="primary" onClick={save}>
           Enregistrer
         </button>
       </div>
+    </>
+  );
+
+  if (inline) return <div className="ps-page">{content}</div>;
+  return (
+    <Modal title="Prompts" onClose={requestClose} wide>
+      {content}
     </Modal>
   );
 }

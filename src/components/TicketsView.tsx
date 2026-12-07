@@ -301,7 +301,29 @@ function TicketDoneSummary({
 }
 
 /** Onglet Tickets : fiche du ticket choisi + parents, enfants, même parent et liens (cliquables). */
-export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEdit, onOpenPulse }: { ticket: Ticket | null; tickets: Ticket[]; sessions: SessionRecord[]; project: Project | null; onSelect: (id: string) => void; onEdit: (t: Ticket) => void; onOpenPulse?: () => void }) {
+export function TicketsView({
+  ticket,
+  tickets,
+  sessions,
+  project,
+  onSelect,
+  onEdit,
+  onOpenPulse,
+  onOpenExec,
+  onOpenGit,
+  onOpenConfig,
+}: {
+  ticket: Ticket | null;
+  tickets: Ticket[];
+  sessions: SessionRecord[];
+  project: Project | null;
+  onSelect: (id: string) => void;
+  onEdit: (t: Ticket) => void;
+  onOpenPulse?: () => void;
+  onOpenExec?: () => void;
+  onOpenGit?: () => void;
+  onOpenConfig?: (sub: "prompts" | "skills") => void;
+}) {
   const { run, planning, settings, skills, launch, plan, openInTerminal, reloadTickets, setError, setInfo } = useStore();
   const [calibrating, setCalibrating] = useState(false);
   const gh = useGhOverview(project?.repo);
@@ -517,6 +539,16 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
           <button className="hud-btn" onClick={() => onEdit(ticket)}>
             ✎ MODIFIER
           </button>
+          {onOpenExec && (
+            <button type="button" className="hud-btn" onClick={onOpenExec} title="Basculer vers l'espace Exécution (Workflow, Fichiers, Terminaux)">
+              Exécution →
+            </button>
+          )}
+          {onOpenGit && (
+            <button type="button" className="hud-btn" onClick={onOpenGit} title="Basculer vers Git & Code (Forgejo, GitHub, Carte)">
+              Git &amp; Code →
+            </button>
+          )}
         </div>
       </div>
       {ticketAlerts.length > 0 && (
@@ -615,6 +647,19 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
 
       {tab === "details" && (
         <>
+          {onOpenConfig && (
+            <div className="tv-sec" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 13 }}>Personnaliser les prompts injectés ou les skills PULSE du projet :</span>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="button" className="hud-btn" onClick={() => onOpenConfig("prompts")}>
+                  Prompts →
+                </button>
+                <button type="button" className="hud-btn" onClick={() => onOpenConfig("skills")}>
+                  Skills →
+                </button>
+              </div>
+            </div>
+          )}
           <ProximityPanel project={project} ticket={ticket} tickets={tickets} />
           {project &&
             (ticket.type === "feature" || ticket.type === "cycle" || ticket.type === "pulse" ? (
