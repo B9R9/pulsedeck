@@ -10,6 +10,12 @@ import { say } from "./voice";
 import type { Project, ProjectSkill, PulseRitual, RunMode, Settings, Ticket } from "./types";
 import { isLeaf } from "./types";
 import {
+  computeProximityFromGraph,
+  extractMentionedPaths,
+  upsertProximityInBody,
+  type CodeGraphJson,
+} from "./proximity";
+import {
   addLink,
   childrenOf,
   engineBin,
@@ -143,8 +149,44 @@ async function planInto(
   onStep?: (step: string) => void,
 ): Promise<Ticket[]> {
   const withPulses = opts.withPulses ?? true;
-  const add = async (type: "feature" | "cycle" | "pulse", title: string, body: string, parent: string, extra: Partial<Ticket> = {}) => {
-    const x: Ticket = { ...newTicket(p, all, type, { title, body, parent }), ...extra };
+  let graph: CodeGraphJson | null = null;
+  const cwd = projectCwd(p);
+  if (cwd) {
+    try {
+      const raw = await api.readAbs(`${cwd}/.pulsesdeck/code-graph.json`, 2_000_000);
+      if (raw) graph = JSON.parse(raw) as CodeGraphJson;
+    } catch {
+      /* ignore */
+    }
+  }
+  const enrichBodyWithProximity = (title: string, body: string, explicitFiles: string[] = []): string => {
+    const seeds = Array.from(new Set([...explicitFiles, ...extractMentionedPaths(`${title}\n${body}`)]));
+    if (!seeds.length) return body;
+    if (graph) {
+      const scope = computeProximityFromGraph(graph, seeds, 2);
+      return upsertProximityInBody(body, scope);
+    }
+    if (/##\s*Périmètre\s*&\s*Proximité/i.test(body)) return body;
+    return upsertProximityInBody(body, {
+      p1: seeds.map((path) => ({ path })),
+      p2: [],
+      p3: [],
+      create: [],
+    });
+  };
+  const add = async (
+    type: "feature" | "cycle" | "pulse",
+    title: string,
+    body: string,
+    parent: string,
+    extra: Partial<Ticket> = {},
+    explicitFiles: string[] = [],
+  ) => {
+    const enrichedBody = enrichBodyWithProximity(title, body, [
+      ...explicitFiles,
+      ...(extra.promptContract?.contextFiles ?? []),
+    ]);
+    const x: Ticket = { ...newTicket(p, all, type, { title: title, body: enrichedBody, parent }), ...extra };
     await saveTicket(x);
     all.push(x);
     return x;
@@ -155,11 +197,18 @@ async function planInto(
     const created: Ticket[] = [];
     for (const f of proposedFeatures) {
       onStep?.(`Enregistrement de la feature « ${f.title} »…`);
-      const ft = await add("feature", f.title, f.description, t.id, {
-        ...(f.frictionScore !== undefined ? { frictionScore: f.frictionScore } : {}),
-        ...(f.appetiteMaxCycles !== undefined ? { appetiteMaxCycles: f.appetiteMaxCycles } : {}),
-        ...(f.initialHorizonMinutes !== undefined ? { initialHorizonMinutes: f.initialHorizonMinutes } : {}),
-      });
+      const ft = await add(
+        "feature",
+        f.title,
+        f.description,
+        t.id,
+        {
+          ...(f.frictionScore !== undefined ? { frictionScore: f.frictionScore } : {}),
+          ...(f.appetiteMaxCycles !== undefined ? { appetiteMaxCycles: f.appetiteMaxCycles } : {}),
+          ...(f.initialHorizonMinutes !== undefined ? { initialHorizonMinutes: f.initialHorizonMinutes } : {}),
+        },
+        f.files ?? [],
+      );
       created.push(ft);
     }
     for (const [idx, f] of proposedFeatures.entries()) {
@@ -186,10 +235,17 @@ async function planInto(
       const proposedCycles = await proposeCycles(p, feat, settings, withPulses, skills);
       for (const c of proposedCycles) {
         onStep?.(`Enregistrement du cycle « ${c.title} »…`);
-        const ct = await add("cycle", c.title, c.description, feat.id, {
-          ...(c.retryBudget !== undefined ? { retryBudget: c.retryBudget } : {}),
-          ...(c.humanReviewMinutes !== undefined ? { humanReviewMinutes: c.humanReviewMinutes } : {}),
-        });
+        const ct = await add(
+          "cycle",
+          c.title,
+          c.description,
+          feat.id,
+          {
+            ...(c.retryBudget !== undefined ? { retryBudget: c.retryBudget } : {}),
+            ...(c.humanReviewMinutes !== undefined ? { humanReviewMinutes: c.humanReviewMinutes } : {}),
+          },
+          c.files ?? [],
+        );
         if (withPulses) {
           for (const ps of c.pulses) {
             await add("pulse", ps.title, ps.description, ct.id, {
@@ -523,7 +579,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!t || t.status === "done") return;
     const p = projectsRef.current.find((x) => x.slug === rec.meta.project);
     t.status = success ? (p?.mode === "auto" ? "done" : "testing") : "failed";
-    if (!success) t.body = appendFailureNote(t.body, String(lastResult?.result ?? "") || `Session terminal terminée en échec (code ${code ?? "inconnu"}).`);
+    if (!success) {
+      t.body = appendFailureNote(t.body, String(lastResult?.result ?? "") || `Session terminal terminée en échec (code ${code ?? "inconnu"}).`);
+      setError(`Échec sur ${t.id} (${t.title}) dans le Terminal (code ${code ?? "inconnu"}).`);
+      say(`Échec sur ${t.title}. Vérifie la session.`);
+    }
     await saveTicket(t);
     for (const x of rollupStatuses(all)) await saveTicket(x);
     if (slugRef.current === rec.meta.project) setTickets(all);

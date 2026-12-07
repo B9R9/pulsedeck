@@ -196,6 +196,11 @@ export interface Ticket {
 
 export type AiEngine = "claude" | "agy" | "local";
 
+export interface PulseCalibration {
+  weights?: Partial<Record<PulseWeight, number>>;
+  frictions?: Partial<Record<FrictionScore, number>>;
+}
+
 export interface Settings {
   engine: AiEngine;
   claudePath: string;
@@ -226,6 +231,8 @@ export interface Settings {
   forgejoUrl?: string;
   /** Token API Forgejo (généré dans Forgejo → Paramètres → Applications). */
   forgejoToken?: string;
+  /** Calibration personnalisée des poids (minutes) et multiplicateurs de friction PULSE. */
+  pulseCalibration?: PulseCalibration;
 }
 
 export interface SessionMeta {

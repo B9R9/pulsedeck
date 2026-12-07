@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { DriftAuditModal } from "./DriftAuditModal";
 import { GateReviewModal } from "./GateReviewModal";
 import { MeetingsPanel } from "./MeetingsPanel";
+import { PulseAnalyticsPanel } from "./PulseAnalyticsPanel";
 import { computeProjectWip, computePulseSpan, type CycleSpan } from "../lib/pulseEngine";
 import { useStore } from "../lib/store";
 import type { PulseRitual, Ticket } from "../lib/types";
@@ -19,8 +20,9 @@ export function PulseFlowView({
   onOpenSkills: () => void;
   onOpenTutorial?: () => void;
 }) {
-  const { project, tickets, skills, rituals, saveRitual, setInfo } = useStore();
+  const { project, tickets, skills, rituals, settings, saveRitual, setInfo } = useStore();
   const [showDigest, setShowDigest] = useState(true);
+  const [showAnalytics, setShowAnalytics] = useState(false);
   const [showRadar, setShowRadar] = useState(false);
   const [showMeetings, setShowMeetings] = useState(false);
   const [showDriftAudit, setShowDriftAudit] = useState(false);
@@ -48,9 +50,9 @@ export function PulseFlowView({
       const cycles = tickets.filter((t) => t.type === "cycle" && t.parent === f.id).sort((a, b) => a.order - b.order);
       const cycleIds = new Set(cycles.map((c) => c.id));
       const pulses = tickets.filter((t) => (t.type === "pulse" || t.type === "bug") && t.parent && cycleIds.has(t.parent));
-      return { feature: f, cycles, pulses, span: computePulseSpan({ feature: f, cycles, pulses, skills }) };
+      return { feature: f, cycles, pulses, span: computePulseSpan({ feature: f, cycles, pulses, skills, calibration: settings.pulseCalibration }) };
     });
-  }, [features, tickets, skills]);
+  }, [features, tickets, skills, settings.pulseCalibration]);
 
   const activeEntry = featureSpans.find((x) => x.feature.id === activeFeature?.id) ?? featureSpans[0] ?? null;
 
@@ -162,6 +164,14 @@ export function PulseFlowView({
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <button
+            type="button"
+            className={`btn ${showAnalytics ? "btn-primary" : ""}`}
+            onClick={() => setShowAnalytics((v) => !v)}
+            title="Plantages IA, statistiques par workflow/moteur, temps réel vs estimé et calibration des poids/frictions."
+          >
+            📊 Métriques & Plantages
+          </button>
+          <button
             data-tuto="pulse-digest-btn"
             type="button"
             className={`btn ${showDigest ? "btn-primary" : ""}`}
@@ -202,6 +212,8 @@ export function PulseFlowView({
           )}
         </div>
       </div>
+
+      {showAnalytics && <PulseAnalyticsPanel />}
 
       {/* Pulse Digest (encart asynchrone < 90s) */}
       {showDigest && (

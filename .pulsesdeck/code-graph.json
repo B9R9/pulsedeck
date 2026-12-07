@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T13:25:34.604Z",
-  "sha": "539b687",
+  "generatedAt": "2026-12-07T13:59:49.862Z",
+  "sha": "eb4c487",
   "stats": {
-    "totalFiles": 75,
-    "parsed": 24,
-    "reused": 51
+    "totalFiles": 77,
+    "parsed": 15,
+    "reused": 62
   },
   "analysis": {
-    "totalFunctions": 497,
-    "totalLinks": 647,
+    "totalFunctions": 516,
+    "totalLinks": 695,
     "keyFunctions": [
       {
         "file": "src/components/Hud.tsx",
@@ -17,28 +17,28 @@
         "line": 68,
         "exported": true,
         "callers": 1,
-        "calls": 48,
-        "complexity": 245,
-        "lines": 746,
+        "calls": 49,
+        "complexity": 248,
+        "lines": 754,
         "sensitiveTags": [
           "exec"
         ],
         "reasons": [
-          "connexions (49)",
-          "complexe (C:245, L:746)",
+          "connexions (50)",
+          "complexe (C:248, L:754)",
           "sensible (exec)"
         ],
-        "score": 99
+        "score": 101
       },
       {
         "file": "src/lib/store.tsx",
         "name": "StoreProvider",
-        "line": 233,
+        "line": 289,
         "exported": true,
         "callers": 1,
         "calls": 28,
-        "complexity": 162,
-        "lines": 542,
+        "complexity": 163,
+        "lines": 546,
         "sensitiveTags": [
           "exec",
           "fs-write",
@@ -47,7 +47,7 @@
         ],
         "reasons": [
           "connexions (29)",
-          "complexe (C:162, L:542)",
+          "complexe (C:163, L:546)",
           "sensible (exec, fs-write, auth/perm, network/ipc)"
         ],
         "score": 81
@@ -75,22 +75,22 @@
       {
         "file": "src/lib/store.tsx",
         "name": "useStore",
-        "line": 104,
+        "line": 110,
         "exported": true,
-        "callers": 19,
+        "callers": 21,
         "calls": 0,
         "complexity": 2,
         "lines": 5,
         "sensitiveTags": [],
         "reasons": [
-          "connexions (19)"
+          "connexions (21)"
         ],
-        "score": 61
+        "score": 67
       },
       {
         "file": "src/components/TicketsView.tsx",
         "name": "TicketsView",
-        "line": 215,
+        "line": 245,
         "exported": true,
         "callers": 1,
         "calls": 22,
@@ -105,26 +105,6 @@
           "sensible (fs-write)"
         ],
         "score": 60
-      },
-      {
-        "file": "src/lib/prompt.ts",
-        "name": "generateSessionPrompt",
-        "line": 141,
-        "exported": true,
-        "callers": 2,
-        "calls": 13,
-        "complexity": 31,
-        "lines": 117,
-        "sensitiveTags": [
-          "auth/perm",
-          "network/ipc"
-        ],
-        "reasons": [
-          "connexions (15)",
-          "complexe (C:31, L:117)",
-          "sensible (auth/perm, network/ipc)"
-        ],
-        "score": 54
       },
       {
         "file": "src/components/PanelWindow.tsx",
@@ -183,6 +163,25 @@
         "score": 51
       },
       {
+        "file": "src/lib/prompt.ts",
+        "name": "generateSessionPrompt",
+        "line": 157,
+        "exported": true,
+        "callers": 2,
+        "calls": 14,
+        "complexity": 33,
+        "lines": 116,
+        "sensitiveTags": [
+          "network/ipc"
+        ],
+        "reasons": [
+          "connexions (16)",
+          "complexe (C:33, L:116)",
+          "sensible (network/ipc)"
+        ],
+        "score": 51
+      },
+      {
         "file": "scripts/code-graph.mjs",
         "name": "measureFunctionSignals",
         "line": 125,
@@ -230,7 +229,7 @@
       {
         "file": "src/components/Modals.tsx",
         "name": "TicketModal",
-        "line": 453,
+        "line": 514,
         "exported": true,
         "callers": 1,
         "calls": 14,
@@ -268,16 +267,16 @@
       {
         "file": "src/lib/ai.ts",
         "name": "suggestTicket",
-        "line": 271,
+        "line": 326,
         "exported": true,
         "callers": 2,
         "calls": 13,
-        "complexity": 36,
-        "lines": 86,
+        "complexity": 37,
+        "lines": 88,
         "sensitiveTags": [],
         "reasons": [
           "connexions (15)",
-          "complexe (C:36, L:86)"
+          "complexe (C:37, L:88)"
         ],
         "score": 46
       },
@@ -301,42 +300,23 @@
         "score": 45
       },
       {
-        "file": "src/components/Modals.tsx",
-        "name": "SettingsModal",
-        "line": 1030,
-        "exported": true,
-        "callers": 2,
-        "calls": 7,
-        "complexity": 102,
-        "lines": 528,
+        "file": "src/lib/store.tsx",
+        "name": "planInto",
+        "line": 142,
+        "exported": false,
+        "callers": 1,
+        "calls": 13,
+        "complexity": 58,
+        "lines": 144,
         "sensitiveTags": [
-          "secrets",
-          "network/ipc"
+          "fs-write"
         ],
         "reasons": [
-          "connexions (9)",
-          "complexe (C:102, L:528)",
-          "sensible (secrets, network/ipc)"
+          "connexions (14)",
+          "complexe (C:58, L:144)",
+          "sensible (fs-write)"
         ],
         "score": 45
-      },
-      {
-        "file": "src/lib/vault.ts",
-        "name": "askAi",
-        "line": 87,
-        "exported": true,
-        "callers": 10,
-        "calls": 2,
-        "complexity": 6,
-        "lines": 12,
-        "sensitiveTags": [
-          "network/ipc"
-        ],
-        "reasons": [
-          "connexions (12)",
-          "sensible (network/ipc)"
-        ],
-        "score": 44
       },
       {
         "file": "src/components/Tree.tsx",
@@ -358,89 +338,113 @@
         "score": 44
       },
       {
-        "file": "src/lib/vault.ts",
-        "name": "projectCwd",
-        "line": 205,
+        "file": "src/components/Modals.tsx",
+        "name": "SettingsModal",
+        "line": 1091,
         "exported": true,
-        "callers": 13,
-        "calls": 0,
-        "complexity": 2,
-        "lines": 1,
-        "sensitiveTags": [],
+        "callers": 2,
+        "calls": 6,
+        "complexity": 100,
+        "lines": 515,
+        "sensitiveTags": [
+          "secrets",
+          "network/ipc"
+        ],
         "reasons": [
-          "connexions (13)"
+          "connexions (8)",
+          "complexe (C:100, L:515)",
+          "sensible (secrets, network/ipc)"
         ],
         "score": 43
       },
       {
-        "file": "src/components/Modals.tsx",
-        "name": "ProjectModal",
-        "line": 152,
+        "file": "src/components/FeatureAgentsPanel.tsx",
+        "name": "FeatureAgentsPanel",
+        "line": 18,
         "exported": true,
         "callers": 1,
-        "calls": 8,
-        "complexity": 51,
-        "lines": 298,
+        "calls": 10,
+        "complexity": 79,
+        "lines": 285,
+        "sensitiveTags": [
+          "fs-write"
+        ],
+        "reasons": [
+          "connexions (11)",
+          "complexe (C:79, L:285)",
+          "sensible (fs-write)"
+        ],
+        "score": 42
+      },
+      {
+        "file": "src/components/Modals.tsx",
+        "name": "ProjectModal",
+        "line": 233,
+        "exported": true,
+        "callers": 1,
+        "calls": 7,
+        "complexity": 47,
+        "lines": 278,
         "sensitiveTags": [
           "fs-write",
           "auth/perm"
         ],
         "reasons": [
-          "connexions (9)",
-          "complexe (C:51, L:298)",
+          "connexions (8)",
+          "complexe (C:47, L:278)",
           "sensible (fs-write, auth/perm)"
         ],
-        "score": 43
+        "score": 42
       }
     ],
     "hubFiles": [
       {
         "file": "src/lib/types.ts",
         "imports": 0,
-        "importedBy": 39,
-        "exports": 30,
+        "importedBy": 41,
+        "exports": 31,
         "functions": 1,
-        "score": 108
+        "score": 113
       },
       {
         "file": "src/lib/vault.ts",
         "imports": 4,
-        "importedBy": 22,
+        "importedBy": 23,
         "exports": 35,
         "functions": 60,
-        "score": 83
+        "score": 85
       },
       {
         "file": "src/lib/api.ts",
         "imports": 1,
-        "importedBy": 23,
+        "importedBy": 24,
         "exports": 26,
         "functions": 0,
-        "score": 73
+        "score": 75
+      },
+      {
+        "file": "src/lib/pulseEngine.ts",
+        "imports": 2,
+        "importedBy": 9,
+        "exports": 33,
+        "functions": 13,
+        "score": 53
       },
       {
         "file": "src/lib/store.tsx",
-        "imports": 9,
-        "importedBy": 16,
+        "imports": 10,
+        "importedBy": 17,
         "exports": 6,
         "functions": 7,
-        "score": 47
+        "score": 50
       },
       {
         "file": "src/lib/workflow.ts",
         "imports": 1,
-        "importedBy": 11,
+        "importedBy": 12,
         "exports": 20,
         "functions": 14,
-        "score": 43
-      },
-      {
-        "file": "src/lib/pulseEngine.ts",
-        "imports": 1,
-        "importedBy": 8,
-        "exports": 24,
-        "functions": 7,
-        "score": 41
+        "score": 45
       },
       {
         "file": "src/components/Hud.tsx",
@@ -462,8 +466,16 @@
         "file": "src/components/Modals.tsx",
         "imports": 12,
         "importedBy": 4,
-        "exports": 7,
-        "functions": 8,
+        "exports": 8,
+        "functions": 9,
+        "score": 28
+      },
+      {
+        "file": "src/lib/ai.ts",
+        "imports": 6,
+        "importedBy": 4,
+        "exports": 13,
+        "functions": 19,
         "score": 27
       },
       {
@@ -475,20 +487,12 @@
         "score": 26
       },
       {
-        "file": "src/lib/ai.ts",
-        "imports": 5,
-        "importedBy": 4,
-        "exports": 13,
-        "functions": 17,
-        "score": 26
-      },
-      {
         "file": "src/lib/proximity.ts",
         "imports": 3,
-        "importedBy": 4,
+        "importedBy": 5,
         "exports": 13,
         "functions": 10,
-        "score": 24
+        "score": 26
       },
       {
         "file": "src/lib/promptsConfig.ts",
@@ -499,30 +503,30 @@
         "score": 18
       },
       {
+        "file": "src/lib/aiTelemetry.ts",
+        "imports": 3,
+        "importedBy": 4,
+        "exports": 7,
+        "functions": 7,
+        "score": 18
+      },
+      {
         "file": "src/lib/configCheck.ts",
         "imports": 5,
         "importedBy": 3,
         "exports": 7,
         "functions": 6,
         "score": 18
-      },
-      {
-        "file": "src/components/TicketsView.tsx",
-        "imports": 15,
-        "importedBy": 1,
-        "exports": 1,
-        "functions": 3,
-        "score": 18
       }
     ],
     "domains": [
       {
         "domain": "src/components",
-        "count": 34
+        "count": 35
       },
       {
         "domain": "src/lib",
-        "count": 24
+        "count": 25
       },
       {
         "domain": "src-tauri/src",
@@ -3775,7 +3779,7 @@
       ]
     },
     "src/components/Hud.tsx": {
-      "hash": "f1301b8b828e",
+      "hash": "c740bb9ed3b4",
       "lang": "ts",
       "exports": [
         "Hud"
@@ -3880,23 +3884,24 @@
             "src/components/Modals.tsx#TicketsMapModal",
             "src/components/MultiscreenModal.tsx#MultiscreenModal",
             "src/components/SkillsRegistryModal.tsx#SkillsRegistryModal",
+            "src/components/Modals.tsx#PromptsModal",
             "src/components/PageTutorialModal.tsx#PageTutorialModal"
           ],
-          "lines": 746,
-          "complexity": 245,
+          "lines": 754,
+          "complexity": 248,
           "sensitiveTags": [
             "exec"
           ]
         },
         "CliWarningBanner": {
-          "line": 815,
+          "line": 823,
           "calls": [],
           "lines": 42,
           "complexity": 6,
           "sensitiveTags": []
         },
         "Onboarding": {
-          "line": 859,
+          "line": 867,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#cliWarningFor",
@@ -4120,6 +4125,10 @@
         },
         {
           "from": "Hud",
+          "to": "src/components/Modals.tsx#PromptsModal"
+        },
+        {
+          "from": "Hud",
           "to": "src/components/PageTutorialModal.tsx#PageTutorialModal"
         },
         {
@@ -4213,12 +4222,13 @@
       ]
     },
     "src/components/Modals.tsx": {
-      "hash": "6855c624e945",
+      "hash": "f1fe6a134910",
       "lang": "ts",
       "exports": [
         "Modal",
         "NewTicketModal",
         "ProjectModal",
+        "PromptsModal",
         "ProposalModal",
         "SettingsModal",
         "TicketModal",
@@ -4250,19 +4260,35 @@
           "calls": [
             "src/lib/promptsConfig.ts#PROMPT_TRIGGERS"
           ],
-          "lines": 100,
-          "complexity": 21,
+          "lines": 103,
+          "complexity": 23,
           "sensitiveTags": []
         },
+        "PromptsModal": {
+          "line": 138,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/lib/promptsConfig.ts#cleanPromptTemplates",
+            "src/lib/vault.ts#saveSettings",
+            "src/lib/vault.ts#saveProject",
+            "src/components/Modals.tsx#Modal",
+            "src/components/Modals.tsx#PromptsEditor"
+          ],
+          "lines": 76,
+          "complexity": 25,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
         "Modal": {
-          "line": 134,
+          "line": 215,
           "calls": [],
           "lines": 15,
           "complexity": 3,
           "sensitiveTags": []
         },
         "ProjectModal": {
-          "line": 152,
+          "line": 233,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#verifyProjectConfig",
@@ -4270,18 +4296,17 @@
             "src/lib/vault.ts#draftFromDetection",
             "src/lib/vault.ts#slugify",
             "src/lib/vault.ts#saveProject",
-            "src/components/Modals.tsx#Modal",
-            "src/components/Modals.tsx#PromptsEditor"
+            "src/components/Modals.tsx#Modal"
           ],
-          "lines": 298,
-          "complexity": 51,
+          "lines": 278,
+          "complexity": 47,
           "sensitiveTags": [
             "fs-write",
             "auth/perm"
           ]
         },
         "TicketModal": {
-          "line": 453,
+          "line": 514,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ghTicket.ts#useGhOverview",
@@ -4305,7 +4330,7 @@
           ]
         },
         "ProposalModal": {
-          "line": 934,
+          "line": 995,
           "calls": [
             "src/components/Modals.tsx#Modal"
           ],
@@ -4314,25 +4339,24 @@
           "sensitiveTags": []
         },
         "SettingsModal": {
-          "line": 1030,
+          "line": 1091,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/api.ts#api",
             "src/lib/configCheck.ts#checkAllClis",
             "src/components/Modals.tsx#Modal",
             "src/lib/configCheck.ts#cliWarningFor",
-            "src/components/Modals.tsx#PromptsEditor",
             "src/lib/vault.ts#saveSettings"
           ],
-          "lines": 528,
-          "complexity": 102,
+          "lines": 515,
+          "complexity": 100,
           "sensitiveTags": [
             "secrets",
             "network/ipc"
           ]
         },
         "NewTicketModal": {
-          "line": 1562,
+          "line": 1610,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ai.ts#suggestTicket",
@@ -4347,7 +4371,7 @@
           ]
         },
         "TicketsMapModal": {
-          "line": 1820,
+          "line": 1868,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ticketMap.ts#analyzeTickets",
@@ -4368,6 +4392,30 @@
         {
           "from": "PromptsEditor",
           "to": "src/lib/promptsConfig.ts#PROMPT_TRIGGERS"
+        },
+        {
+          "from": "PromptsModal",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "PromptsModal",
+          "to": "src/lib/promptsConfig.ts#cleanPromptTemplates"
+        },
+        {
+          "from": "PromptsModal",
+          "to": "src/lib/vault.ts#saveSettings"
+        },
+        {
+          "from": "PromptsModal",
+          "to": "src/lib/vault.ts#saveProject"
+        },
+        {
+          "from": "PromptsModal",
+          "to": "src/components/Modals.tsx#Modal"
+        },
+        {
+          "from": "PromptsModal",
+          "to": "src/components/Modals.tsx#PromptsEditor"
         },
         {
           "from": "ProjectModal",
@@ -4404,10 +4452,6 @@
         {
           "from": "ProjectModal",
           "to": "src/components/Modals.tsx#Modal"
-        },
-        {
-          "from": "ProjectModal",
-          "to": "src/components/Modals.tsx#PromptsEditor"
         },
         {
           "from": "TicketModal",
@@ -4536,10 +4580,6 @@
         {
           "from": "SettingsModal",
           "to": "src/lib/api.ts#api"
-        },
-        {
-          "from": "SettingsModal",
-          "to": "src/components/Modals.tsx#PromptsEditor"
         },
         {
           "from": "SettingsModal",
@@ -4934,8 +4974,78 @@
         }
       ]
     },
+    "src/components/PulseAnalyticsPanel.tsx": {
+      "hash": "5a7234187507",
+      "lang": "ts",
+      "exports": [
+        "PulseAnalyticsPanel"
+      ],
+      "imports": [
+        "src/components/Sessions.tsx",
+        "src/lib/aiTelemetry.ts",
+        "src/lib/pulseEngine.ts",
+        "src/lib/store.tsx",
+        "src/lib/types.ts",
+        "src/lib/workflow.ts"
+      ],
+      "importedBy": [
+        "src/components/PulseFlowView.tsx"
+      ],
+      "functions": {
+        "PulseAnalyticsPanel": {
+          "line": 15,
+          "calls": [
+            "src/lib/store.tsx#useStore",
+            "src/components/Sessions.tsx#useSessions",
+            "src/lib/aiTelemetry.ts#loadAiEvents",
+            "src/lib/pulseEngine.ts#computeWeightAndFrictionStats",
+            "src/lib/pulseEngine.ts#computeWorkflowAndEngineStats",
+            "src/lib/workflow.ts#workflowState",
+            "src/lib/pulseEngine.ts#suggestWeightCalibration",
+            "src/lib/aiTelemetry.ts#clearAiEvents"
+          ],
+          "lines": 268,
+          "complexity": 28,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/store.tsx#useStore"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/components/Sessions.tsx#useSessions"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/aiTelemetry.ts#loadAiEvents"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/pulseEngine.ts#computeWeightAndFrictionStats"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/pulseEngine.ts#computeWorkflowAndEngineStats"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/workflow.ts#workflowState"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/pulseEngine.ts#suggestWeightCalibration"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/aiTelemetry.ts#clearAiEvents"
+        }
+      ]
+    },
     "src/components/PulseFlowView.tsx": {
-      "hash": "14a1a64ccc55",
+      "hash": "2dc372c8f317",
       "lang": "ts",
       "exports": [
         "PulseFlowView"
@@ -4944,6 +5054,7 @@
         "src/components/DriftAuditModal.tsx",
         "src/components/GateReviewModal.tsx",
         "src/components/MeetingsPanel.tsx",
+        "src/components/PulseAnalyticsPanel.tsx",
         "src/lib/pulseEngine.ts",
         "src/lib/store.tsx",
         "src/lib/types.ts"
@@ -4953,17 +5064,18 @@
       ],
       "functions": {
         "PulseFlowView": {
-          "line": 9,
+          "line": 10,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/pulseEngine.ts#computeProjectWip",
             "src/lib/pulseEngine.ts#computePulseSpan",
+            "src/components/PulseAnalyticsPanel.tsx#PulseAnalyticsPanel",
             "src/components/MeetingsPanel.tsx#MeetingsPanel",
             "src/components/GateReviewModal.tsx#GateReviewModal",
             "src/components/DriftAuditModal.tsx#DriftAuditModal"
           ],
-          "lines": 480,
-          "complexity": 70,
+          "lines": 491,
+          "complexity": 72,
           "sensitiveTags": []
         }
       },
@@ -4979,6 +5091,10 @@
         {
           "from": "PulseFlowView",
           "to": "src/lib/pulseEngine.ts#computePulseSpan"
+        },
+        {
+          "from": "PulseFlowView",
+          "to": "src/components/PulseAnalyticsPanel.tsx#PulseAnalyticsPanel"
         },
         {
           "from": "PulseFlowView",
@@ -5017,7 +5133,7 @@
       "links": []
     },
     "src/components/SessionLog.tsx": {
-      "hash": "ab76e43bfdf3",
+      "hash": "4a64adaae938",
       "lang": "ts",
       "exports": [
         "SessionLog"
@@ -5051,12 +5167,12 @@
           "calls": [
             "src/components/SessionLog.tsx#short"
           ],
-          "lines": 5,
-          "complexity": 8,
+          "lines": 19,
+          "complexity": 15,
           "sensitiveTags": []
         },
         "Line": {
-          "line": 31,
+          "line": 45,
           "calls": [
             "src/components/SessionLog.tsx#toolSummary",
             "src/components/SessionLog.tsx#short"
@@ -5103,7 +5219,8 @@
       "importedBy": [
         "src/App.tsx",
         "src/components/Hud.tsx",
-        "src/components/PanelWindow.tsx"
+        "src/components/PanelWindow.tsx",
+        "src/components/PulseAnalyticsPanel.tsx"
       ],
       "functions": {
         "useSessions": {
@@ -5434,7 +5551,7 @@
       ]
     },
     "src/components/TicketsView.tsx": {
-      "hash": "d97f4a54eb1f",
+      "hash": "8c8c772a9218",
       "lang": "ts",
       "exports": [
         "TicketsView"
@@ -5486,12 +5603,12 @@
             "src/components/FilesView.tsx#collectFiles",
             "src/lib/workflow.ts#sessionEvents"
           ],
-          "lines": 148,
-          "complexity": 43,
+          "lines": 178,
+          "complexity": 59,
           "sensitiveTags": []
         },
         "TicketsView": {
-          "line": 215,
+          "line": 245,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/ghTicket.ts#useGhOverview",
@@ -5844,7 +5961,7 @@
       "links": []
     },
     "src/lib/ai.ts": {
-      "hash": "5dc4e099f6b6",
+      "hash": "5e47a80e8e77",
       "lang": "ts",
       "exports": [
         "CycleProposal",
@@ -5862,6 +5979,7 @@
         "suggestTicket"
       ],
       "imports": [
+        "src/lib/aiTelemetry.ts",
         "src/lib/api.ts",
         "src/lib/promptsConfig.ts",
         "src/lib/proximity.ts",
@@ -5876,35 +5994,35 @@
       ],
       "functions": {
         "parseWeight": {
-          "line": 33,
+          "line": 35,
           "calls": [],
           "lines": 4,
           "complexity": 5,
           "sensitiveTags": []
         },
         "parseMode": {
-          "line": 38,
+          "line": 40,
           "calls": [],
           "lines": 4,
           "complexity": 4,
           "sensitiveTags": []
         },
         "parseContract": {
-          "line": 43,
+          "line": 45,
           "calls": [],
           "lines": 10,
           "complexity": 11,
           "sensitiveTags": []
         },
         "withRationale": {
-          "line": 54,
+          "line": 56,
           "calls": [],
           "lines": 6,
           "complexity": 5,
           "sensitiveTags": []
         },
         "parsePulseProposal": {
-          "line": 61,
+          "line": 63,
           "calls": [
             "src/lib/ai.ts#withRationale",
             "src/lib/ai.ts#parseWeight",
@@ -5916,27 +6034,28 @@
           "sensitiveTags": []
         },
         "parseCycleProposal": {
-          "line": 72,
+          "line": 74,
           "calls": [
             "src/lib/ai.ts#withRationale"
           ],
-          "lines": 11,
-          "complexity": 13,
+          "lines": 12,
+          "complexity": 15,
           "sensitiveTags": []
         },
         "parseFeatureProposal": {
-          "line": 93,
+          "line": 97,
           "calls": [
             "src/lib/ai.ts#withRationale"
           ],
-          "lines": 15,
-          "complexity": 19,
+          "lines": 16,
+          "complexity": 21,
           "sensitiveTags": []
         },
         "buildProposeFeaturesPrompt": {
-          "line": 110,
+          "line": 115,
           "calls": [
             "src/lib/promptsConfig.ts#resolvePrompt",
+            "src/lib/ai.ts#compactText",
             "src/lib/ai.ts#skillsCatalogBlock"
           ],
           "lines": 22,
@@ -5944,36 +6063,56 @@
           "sensitiveTags": []
         },
         "proposeFeatures": {
-          "line": 134,
+          "line": 139,
           "calls": [
             "src/lib/proximity.ts#resolvePromptProximity",
             "src/lib/ai.ts#buildProposeFeaturesPrompt",
-            "src/lib/vault.ts#askAi",
-            "src/lib/vault.ts#projectCwd",
+            "src/lib/ai.ts#trackedAsk",
             "src/lib/ai.ts#extractJson"
           ],
-          "lines": 13,
+          "lines": 14,
           "complexity": 2,
           "sensitiveTags": []
         },
         "skillsCatalogBlock": {
-          "line": 148,
+          "line": 154,
           "calls": [],
           "lines": 4,
           "complexity": 2,
           "sensitiveTags": []
         },
         "extractJson": {
-          "line": 153,
+          "line": 159,
           "calls": [],
           "lines": 8,
           "complexity": 7,
           "sensitiveTags": []
         },
+        "compactText": {
+          "line": 168,
+          "calls": [],
+          "lines": 4,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "trackedAsk": {
+          "line": 176,
+          "calls": [
+            "src/lib/vault.ts#askAi",
+            "src/lib/vault.ts#projectCwd",
+            "src/lib/aiTelemetry.ts#recordAiEvent",
+            "src/lib/aiTelemetry.ts#modelForSettings",
+            "src/lib/aiTelemetry.ts#classifyAiError"
+          ],
+          "lines": 42,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
         "buildProposeCyclesPrompt": {
-          "line": 167,
+          "line": 220,
           "calls": [
             "src/lib/promptsConfig.ts#resolvePrompt",
+            "src/lib/ai.ts#compactText",
             "src/lib/ai.ts#skillsCatalogBlock"
           ],
           "lines": 29,
@@ -5981,22 +6120,22 @@
           "sensitiveTags": []
         },
         "proposeCycles": {
-          "line": 198,
+          "line": 251,
           "calls": [
             "src/lib/proximity.ts#resolvePromptProximity",
             "src/lib/ai.ts#buildProposeCyclesPrompt",
-            "src/lib/vault.ts#askAi",
-            "src/lib/vault.ts#projectCwd",
+            "src/lib/ai.ts#trackedAsk",
             "src/lib/ai.ts#extractJson",
             "src/lib/ai.ts#parseCycleProposal"
           ],
-          "lines": 14,
+          "lines": 15,
           "complexity": 2,
           "sensitiveTags": []
         },
         "buildProposePulsesPrompt": {
-          "line": 214,
+          "line": 268,
           "calls": [
+            "src/lib/ai.ts#compactText",
             "src/lib/ai.ts#skillsCatalogBlock",
             "src/lib/promptsConfig.ts#resolvePrompt"
           ],
@@ -6005,20 +6144,19 @@
           "sensitiveTags": []
         },
         "proposePulses": {
-          "line": 238,
+          "line": 292,
           "calls": [
             "src/lib/proximity.ts#resolvePromptProximity",
             "src/lib/ai.ts#buildProposePulsesPrompt",
-            "src/lib/vault.ts#askAi",
-            "src/lib/vault.ts#projectCwd",
+            "src/lib/ai.ts#trackedAsk",
             "src/lib/ai.ts#extractJson"
           ],
-          "lines": 15,
+          "lines": 16,
           "complexity": 4,
           "sensitiveTags": []
         },
         "suggestTicket": {
-          "line": 271,
+          "line": 326,
           "calls": [
             "src/lib/proximity.ts#extractMentionedPaths",
             "src/lib/api.ts#api",
@@ -6027,25 +6165,24 @@
             "src/lib/proximity.ts#formatProximityMarkdown",
             "src/lib/ai.ts#skillsCatalogBlock",
             "src/lib/promptsConfig.ts#resolvePrompt",
-            "src/lib/vault.ts#askAi",
+            "src/lib/ai.ts#trackedAsk",
             "src/lib/ai.ts#extractJson",
             "src/lib/ai.ts#parseWeight",
             "src/lib/ai.ts#parseMode",
             "src/lib/ai.ts#parseContract",
             "src/lib/ai.ts#parseCycleProposal"
           ],
-          "lines": 86,
-          "complexity": 36,
+          "lines": 88,
+          "complexity": 37,
           "sensitiveTags": []
         },
         "calibrateFeatureFriction": {
-          "line": 365,
+          "line": 422,
           "calls": [
-            "src/lib/vault.ts#askAi",
-            "src/lib/vault.ts#projectCwd",
+            "src/lib/ai.ts#trackedAsk",
             "src/lib/ai.ts#extractJson"
           ],
-          "lines": 51,
+          "lines": 53,
           "complexity": 9,
           "sensitiveTags": []
         }
@@ -6081,6 +6218,10 @@
         },
         {
           "from": "buildProposeFeaturesPrompt",
+          "to": "src/lib/ai.ts#compactText"
+        },
+        {
+          "from": "buildProposeFeaturesPrompt",
           "to": "src/lib/ai.ts#skillsCatalogBlock"
         },
         {
@@ -6093,19 +6234,39 @@
         },
         {
           "from": "proposeFeatures",
-          "to": "src/lib/vault.ts#askAi"
-        },
-        {
-          "from": "proposeFeatures",
-          "to": "src/lib/vault.ts#projectCwd"
+          "to": "src/lib/ai.ts#trackedAsk"
         },
         {
           "from": "proposeFeatures",
           "to": "src/lib/ai.ts#extractJson"
         },
         {
+          "from": "trackedAsk",
+          "to": "src/lib/vault.ts#askAi"
+        },
+        {
+          "from": "trackedAsk",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "trackedAsk",
+          "to": "src/lib/aiTelemetry.ts#recordAiEvent"
+        },
+        {
+          "from": "trackedAsk",
+          "to": "src/lib/aiTelemetry.ts#modelForSettings"
+        },
+        {
+          "from": "trackedAsk",
+          "to": "src/lib/aiTelemetry.ts#classifyAiError"
+        },
+        {
           "from": "buildProposeCyclesPrompt",
           "to": "src/lib/promptsConfig.ts#resolvePrompt"
+        },
+        {
+          "from": "buildProposeCyclesPrompt",
+          "to": "src/lib/ai.ts#compactText"
         },
         {
           "from": "buildProposeCyclesPrompt",
@@ -6121,11 +6282,7 @@
         },
         {
           "from": "proposeCycles",
-          "to": "src/lib/vault.ts#askAi"
-        },
-        {
-          "from": "proposeCycles",
-          "to": "src/lib/vault.ts#projectCwd"
+          "to": "src/lib/ai.ts#trackedAsk"
         },
         {
           "from": "proposeCycles",
@@ -6134,6 +6291,10 @@
         {
           "from": "proposeCycles",
           "to": "src/lib/ai.ts#parseCycleProposal"
+        },
+        {
+          "from": "buildProposePulsesPrompt",
+          "to": "src/lib/ai.ts#compactText"
         },
         {
           "from": "buildProposePulsesPrompt",
@@ -6153,11 +6314,7 @@
         },
         {
           "from": "proposePulses",
-          "to": "src/lib/vault.ts#askAi"
-        },
-        {
-          "from": "proposePulses",
-          "to": "src/lib/vault.ts#projectCwd"
+          "to": "src/lib/ai.ts#trackedAsk"
         },
         {
           "from": "proposePulses",
@@ -6193,7 +6350,7 @@
         },
         {
           "from": "suggestTicket",
-          "to": "src/lib/vault.ts#askAi"
+          "to": "src/lib/ai.ts#trackedAsk"
         },
         {
           "from": "suggestTicket",
@@ -6217,15 +6374,153 @@
         },
         {
           "from": "calibrateFeatureFriction",
-          "to": "src/lib/vault.ts#askAi"
-        },
-        {
-          "from": "calibrateFeatureFriction",
-          "to": "src/lib/vault.ts#projectCwd"
+          "to": "src/lib/ai.ts#trackedAsk"
         },
         {
           "from": "calibrateFeatureFriction",
           "to": "src/lib/ai.ts#extractJson"
+        }
+      ]
+    },
+    "src/lib/aiTelemetry.ts": {
+      "hash": "e9ba479541bb",
+      "lang": "ts",
+      "exports": [
+        "AiCallEvent",
+        "AiErrorType",
+        "classifyAiError",
+        "clearAiEvents",
+        "loadAiEvents",
+        "modelForSettings",
+        "recordAiEvent"
+      ],
+      "imports": [
+        "src/lib/api.ts",
+        "src/lib/types.ts",
+        "src/lib/vault.ts"
+      ],
+      "importedBy": [
+        "src/components/PulseAnalyticsPanel.tsx",
+        "src/lib/ai.ts",
+        "src/lib/featureAgents.ts",
+        "src/lib/pulseEngine.ts"
+      ],
+      "functions": {
+        "lsKey": {
+          "line": 26,
+          "calls": [],
+          "lines": 1,
+          "complexity": 1,
+          "sensitiveTags": []
+        },
+        "classifyAiError": {
+          "line": 28,
+          "calls": [],
+          "lines": 17,
+          "complexity": 14,
+          "sensitiveTags": [
+            "secrets"
+          ]
+        },
+        "eventsFilePath": {
+          "line": 46,
+          "calls": [
+            "src/lib/vault.ts#projectCwd"
+          ],
+          "lines": 4,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
+        "loadAiEvents": {
+          "line": 51,
+          "calls": [
+            "src/lib/aiTelemetry.ts#eventsFilePath",
+            "src/lib/api.ts#api",
+            "src/lib/aiTelemetry.ts#lsKey"
+          ],
+          "lines": 21,
+          "complexity": 8,
+          "sensitiveTags": []
+        },
+        "recordAiEvent": {
+          "line": 73,
+          "calls": [
+            "src/lib/aiTelemetry.ts#loadAiEvents",
+            "src/lib/aiTelemetry.ts#eventsFilePath",
+            "src/lib/api.ts#api",
+            "src/lib/aiTelemetry.ts#lsKey"
+          ],
+          "lines": 24,
+          "complexity": 5,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "clearAiEvents": {
+          "line": 98,
+          "calls": [
+            "src/lib/aiTelemetry.ts#eventsFilePath",
+            "src/lib/api.ts#api",
+            "src/lib/aiTelemetry.ts#lsKey"
+          ],
+          "lines": 9,
+          "complexity": 4,
+          "sensitiveTags": [
+            "fs-write"
+          ]
+        },
+        "modelForSettings": {
+          "line": 108,
+          "calls": [],
+          "lines": 3,
+          "complexity": 4,
+          "sensitiveTags": []
+        }
+      },
+      "links": [
+        {
+          "from": "eventsFilePath",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "loadAiEvents",
+          "to": "src/lib/aiTelemetry.ts#eventsFilePath"
+        },
+        {
+          "from": "loadAiEvents",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "loadAiEvents",
+          "to": "src/lib/aiTelemetry.ts#lsKey"
+        },
+        {
+          "from": "recordAiEvent",
+          "to": "src/lib/aiTelemetry.ts#loadAiEvents"
+        },
+        {
+          "from": "recordAiEvent",
+          "to": "src/lib/aiTelemetry.ts#eventsFilePath"
+        },
+        {
+          "from": "recordAiEvent",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "recordAiEvent",
+          "to": "src/lib/aiTelemetry.ts#lsKey"
+        },
+        {
+          "from": "clearAiEvents",
+          "to": "src/lib/aiTelemetry.ts#eventsFilePath"
+        },
+        {
+          "from": "clearAiEvents",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "clearAiEvents",
+          "to": "src/lib/aiTelemetry.ts#lsKey"
         }
       ]
     },
@@ -6278,6 +6573,7 @@
         "src/components/TicketsView.tsx",
         "src/components/Tree.tsx",
         "src/lib/ai.ts",
+        "src/lib/aiTelemetry.ts",
         "src/lib/configCheck.ts",
         "src/lib/ghTicket.ts",
         "src/lib/mcpBridge.ts",
@@ -6702,7 +6998,7 @@
       ]
     },
     "src/lib/featureAgents.ts": {
-      "hash": "199a13d23108",
+      "hash": "8a9c4e98d3ef",
       "lang": "ts",
       "exports": [
         "FEATURE_AGENTS",
@@ -6713,6 +7009,7 @@
         "setFeatureAgentResult"
       ],
       "imports": [
+        "src/lib/aiTelemetry.ts",
         "src/lib/promptsConfig.ts",
         "src/lib/proximity.ts",
         "src/lib/types.ts",
@@ -6722,10 +7019,18 @@
         "src/components/FeatureAgentsPanel.tsx"
       ],
       "functions": {
+        "compactBody": {
+          "line": 17,
+          "calls": [],
+          "lines": 4,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
         "buildFeatureAgentPrompt": {
-          "line": 106,
+          "line": 112,
           "calls": [
             "src/lib/promptsConfig.ts#resolvePrompt",
+            "src/lib/featureAgents.ts#compactBody",
             "src/lib/proximity.ts#resolveAggregatedProximity"
           ],
           "lines": 48,
@@ -6733,14 +7038,14 @@
           "sensitiveTags": []
         },
         "resultKey": {
-          "line": 155,
+          "line": 161,
           "calls": [],
           "lines": 2,
           "complexity": 1,
           "sensitiveTags": []
         },
         "getFeatureAgentResult": {
-          "line": 158,
+          "line": 164,
           "calls": [
             "src/lib/featureAgents.ts#resultKey"
           ],
@@ -6749,7 +7054,7 @@
           "sensitiveTags": []
         },
         "setFeatureAgentResult": {
-          "line": 166,
+          "line": 172,
           "calls": [
             "src/lib/featureAgents.ts#resultKey"
           ],
@@ -6758,16 +7063,19 @@
           "sensitiveTags": []
         },
         "runFeatureAgent": {
-          "line": 177,
+          "line": 183,
           "calls": [
             "src/lib/proximity.ts#resolvePromptProximity",
             "src/lib/featureAgents.ts#buildFeatureAgentPrompt",
             "src/lib/vault.ts#askAi",
             "src/lib/vault.ts#projectCwd",
-            "src/lib/featureAgents.ts#setFeatureAgentResult"
+            "src/lib/aiTelemetry.ts#recordAiEvent",
+            "src/lib/aiTelemetry.ts#modelForSettings",
+            "src/lib/featureAgents.ts#setFeatureAgentResult",
+            "src/lib/aiTelemetry.ts#classifyAiError"
           ],
-          "lines": 16,
-          "complexity": 3,
+          "lines": 44,
+          "complexity": 4,
           "sensitiveTags": []
         }
       },
@@ -6775,6 +7083,10 @@
         {
           "from": "buildFeatureAgentPrompt",
           "to": "src/lib/promptsConfig.ts#resolvePrompt"
+        },
+        {
+          "from": "buildFeatureAgentPrompt",
+          "to": "src/lib/featureAgents.ts#compactBody"
         },
         {
           "from": "buildFeatureAgentPrompt",
@@ -6806,7 +7118,19 @@
         },
         {
           "from": "runFeatureAgent",
+          "to": "src/lib/aiTelemetry.ts#recordAiEvent"
+        },
+        {
+          "from": "runFeatureAgent",
+          "to": "src/lib/aiTelemetry.ts#modelForSettings"
+        },
+        {
+          "from": "runFeatureAgent",
           "to": "src/lib/featureAgents.ts#setFeatureAgentResult"
+        },
+        {
+          "from": "runFeatureAgent",
+          "to": "src/lib/aiTelemetry.ts#classifyAiError"
         }
       ]
     },
@@ -7379,7 +7703,7 @@
       ]
     },
     "src/lib/prompt.ts": {
-      "hash": "4c64d4101d27",
+      "hash": "33fe6e6e1a94",
       "lang": "ts",
       "exports": [
         "assemblePulseExecutionContext",
@@ -7408,15 +7732,22 @@
           "complexity": 2,
           "sensitiveTags": []
         },
+        "compact": {
+          "line": 10,
+          "calls": [],
+          "lines": 4,
+          "complexity": 2,
+          "sensitiveTags": []
+        },
         "nextIdFor": {
-          "line": 12,
+          "line": 16,
           "calls": [],
           "lines": 10,
           "complexity": 8,
           "sensitiveTags": []
         },
         "buildDocumentationSection": {
-          "line": 24,
+          "line": 28,
           "calls": [
             "src/lib/prompt.ts#section"
           ],
@@ -7425,17 +7756,17 @@
           "sensitiveTags": []
         },
         "childrenSection": {
-          "line": 31,
+          "line": 35,
           "calls": [
             "src/lib/prompt.ts#nextIdFor",
             "src/lib/prompt.ts#section"
           ],
-          "lines": 14,
-          "complexity": 9,
+          "lines": 25,
+          "complexity": 13,
           "sensitiveTags": []
         },
         "pulseDeckRefsSection": {
-          "line": 47,
+          "line": 62,
           "calls": [
             "src/lib/prompt.ts#section"
           ],
@@ -7444,14 +7775,14 @@
           "sensitiveTags": []
         },
         "key": {
-          "line": 63,
+          "line": 78,
           "calls": [],
           "lines": 1,
           "complexity": 1,
           "sensitiveTags": []
         },
         "getPromptOverride": {
-          "line": 65,
+          "line": 80,
           "calls": [
             "src/lib/prompt.ts#key"
           ],
@@ -7460,7 +7791,7 @@
           "sensitiveTags": []
         },
         "setPromptOverride": {
-          "line": 68,
+          "line": 83,
           "calls": [
             "src/lib/prompt.ts#key"
           ],
@@ -7469,7 +7800,7 @@
           "sensitiveTags": []
         },
         "assemblePulseExecutionContext": {
-          "line": 79,
+          "line": 94,
           "calls": [
             "src/lib/prompt.ts#section"
           ],
@@ -7478,7 +7809,7 @@
           "sensitiveTags": []
         },
         "buildSessionPrompt": {
-          "line": 124,
+          "line": 139,
           "calls": [
             "src/lib/prompt.ts#getPromptOverride",
             "src/lib/prompt.ts#generateSessionPrompt"
@@ -7488,16 +7819,17 @@
           "sensitiveTags": []
         },
         "sessionTriggerFor": {
-          "line": 134,
+          "line": 149,
           "calls": [],
-          "lines": 5,
-          "complexity": 5,
+          "lines": 6,
+          "complexity": 6,
           "sensitiveTags": []
         },
         "generateSessionPrompt": {
-          "line": 141,
+          "line": 157,
           "calls": [
             "src/lib/workflow.ts#workflowFor",
+            "src/lib/prompt.ts#compact",
             "src/lib/prompt.ts#section",
             "src/lib/prompt.ts#assemblePulseExecutionContext",
             "src/lib/prompt.ts#childrenSection",
@@ -7511,10 +7843,9 @@
             "src/lib/prompt.ts#pulseDeckRefsSection",
             "src/lib/consignes.ts#consignes"
           ],
-          "lines": 117,
-          "complexity": 31,
+          "lines": 116,
+          "complexity": 33,
           "sensitiveTags": [
-            "auth/perm",
             "network/ipc"
           ]
         }
@@ -7559,6 +7890,10 @@
         {
           "from": "generateSessionPrompt",
           "to": "src/lib/workflow.ts#workflowFor"
+        },
+        {
+          "from": "generateSessionPrompt",
+          "to": "src/lib/prompt.ts#compact"
         },
         {
           "from": "generateSessionPrompt",
@@ -7611,7 +7946,7 @@
       ]
     },
     "src/lib/promptsConfig.ts": {
-      "hash": "98c41932ee54",
+      "hash": "c393a0f7a6c9",
       "lang": "ts",
       "exports": [
         "PROMPT_TRIGGERS",
@@ -7633,14 +7968,14 @@
       ],
       "functions": {
         "defaultPromptFor": {
-          "line": 238,
+          "line": 210,
           "calls": [],
           "lines": 3,
           "complexity": 3,
           "sensitiveTags": []
         },
         "resolvePrompt": {
-          "line": 249,
+          "line": 221,
           "calls": [
             "src/lib/promptsConfig.ts#defaultPromptFor"
           ],
@@ -7649,7 +7984,7 @@
           "sensitiveTags": []
         },
         "cleanPromptTemplates": {
-          "line": 264,
+          "line": 236,
           "calls": [],
           "lines": 9,
           "complexity": 7,
@@ -7690,7 +8025,8 @@
         "src/components/ProximityPanel.tsx",
         "src/lib/ai.ts",
         "src/lib/featureAgents.ts",
-        "src/lib/prompt.ts"
+        "src/lib/prompt.ts",
+        "src/lib/store.tsx"
       ],
       "functions": {
         "parseEntry": {
@@ -7833,7 +8169,7 @@
       ]
     },
     "src/lib/pulseEngine.ts": {
-      "hash": "c1bd2b821223",
+      "hash": "245a996d62bf",
       "lang": "ts",
       "exports": [
         "COPILOT_HUMAN_OVERHEAD_MINUTES",
@@ -7846,22 +8182,32 @@
         "DriftAuditReport",
         "DriftPulseFinding",
         "DriftSkillFinding",
+        "EngineStat",
         "FRICTION_MULTIPLIER",
         "FeatureSpanResult",
+        "FrictionStat",
         "PULSE_WEIGHT_MINUTES",
         "PulseAlert",
         "PulseAlertKind",
         "PulseSpanItem",
         "TicketTimeEstimate",
         "VERIFIED_SKILL_FACTOR",
+        "WeightStat",
         "WipStatus",
+        "WorkflowStat",
         "computeDriftAuditReport",
         "computeProjectWip",
         "computePulseAlerts",
         "computePulseSpan",
-        "computeTicketEstimate"
+        "computeTicketEstimate",
+        "computeWeightAndFrictionStats",
+        "computeWorkflowAndEngineStats",
+        "frictionMultiplier",
+        "suggestWeightCalibration",
+        "weightMinutes"
       ],
       "imports": [
+        "src/lib/aiTelemetry.ts",
         "src/lib/types.ts"
       ],
       "importedBy": [
@@ -7870,29 +8216,46 @@
         "src/components/GateReviewModal.tsx",
         "src/components/Hud.tsx",
         "src/components/Modals.tsx",
+        "src/components/PulseAnalyticsPanel.tsx",
         "src/components/PulseFlowView.tsx",
         "src/components/TicketsView.tsx",
         "src/lib/pulseMeetings.ts"
       ],
       "functions": {
+        "weightMinutes": {
+          "line": 78,
+          "calls": [],
+          "lines": 4,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "frictionMultiplier": {
+          "line": 83,
+          "calls": [],
+          "lines": 4,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
         "round2": {
-          "line": 84,
+          "line": 96,
           "calls": [],
           "lines": 1,
           "complexity": 1,
           "sensitiveTags": []
         },
         "computeSkillFactor": {
-          "line": 86,
+          "line": 98,
           "calls": [],
           "lines": 14,
           "complexity": 10,
           "sensitiveTags": []
         },
         "computePulseSpan": {
-          "line": 105,
+          "line": 117,
           "calls": [
+            "src/lib/pulseEngine.ts#frictionMultiplier",
             "src/lib/pulseEngine.ts#computeSkillFactor",
+            "src/lib/pulseEngine.ts#weightMinutes",
             "src/lib/pulseEngine.ts#round2"
           ],
           "lines": 105,
@@ -7900,14 +8263,14 @@
           "sensitiveTags": []
         },
         "computeProjectWip": {
-          "line": 214,
+          "line": 226,
           "calls": [],
           "lines": 34,
           "complexity": 14,
           "sensitiveTags": []
         },
         "computeDriftAuditReport": {
-          "line": 279,
+          "line": 291,
           "calls": [
             "src/lib/pulseEngine.ts#computePulseSpan",
             "src/lib/pulseEngine.ts#round2"
@@ -7917,7 +8280,7 @@
           "sensitiveTags": []
         },
         "computeTicketEstimate": {
-          "line": 351,
+          "line": 363,
           "calls": [
             "src/lib/pulseEngine.ts#computePulseSpan",
             "src/lib/pulseEngine.ts#computeSkillFactor",
@@ -7928,7 +8291,7 @@
           "sensitiveTags": []
         },
         "computePulseAlerts": {
-          "line": 444,
+          "line": 456,
           "calls": [
             "src/lib/pulseEngine.ts#computeProjectWip",
             "src/lib/pulseEngine.ts#computePulseSpan"
@@ -7936,12 +8299,58 @@
           "lines": 130,
           "complexity": 36,
           "sensitiveTags": []
+        },
+        "resolveFrictionForTicket": {
+          "line": 635,
+          "calls": [],
+          "lines": 11,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "computeWeightAndFrictionStats": {
+          "line": 647,
+          "calls": [
+            "src/lib/pulseEngine.ts#round2",
+            "src/lib/pulseEngine.ts#weightMinutes",
+            "src/lib/pulseEngine.ts#frictionMultiplier",
+            "src/lib/pulseEngine.ts#resolveFrictionForTicket"
+          ],
+          "lines": 62,
+          "complexity": 16,
+          "sensitiveTags": []
+        },
+        "suggestWeightCalibration": {
+          "line": 711,
+          "calls": [
+            "src/lib/pulseEngine.ts#computeWeightAndFrictionStats",
+            "src/lib/pulseEngine.ts#weightMinutes"
+          ],
+          "lines": 14,
+          "complexity": 4,
+          "sensitiveTags": []
+        },
+        "computeWorkflowAndEngineStats": {
+          "line": 726,
+          "calls": [
+            "src/lib/pulseEngine.ts#round2"
+          ],
+          "lines": 91,
+          "complexity": 48,
+          "sensitiveTags": []
         }
       },
       "links": [
         {
           "from": "computePulseSpan",
+          "to": "src/lib/pulseEngine.ts#frictionMultiplier"
+        },
+        {
+          "from": "computePulseSpan",
           "to": "src/lib/pulseEngine.ts#computeSkillFactor"
+        },
+        {
+          "from": "computePulseSpan",
+          "to": "src/lib/pulseEngine.ts#weightMinutes"
         },
         {
           "from": "computePulseSpan",
@@ -7974,6 +8383,34 @@
         {
           "from": "computePulseAlerts",
           "to": "src/lib/pulseEngine.ts#computePulseSpan"
+        },
+        {
+          "from": "computeWeightAndFrictionStats",
+          "to": "src/lib/pulseEngine.ts#round2"
+        },
+        {
+          "from": "computeWeightAndFrictionStats",
+          "to": "src/lib/pulseEngine.ts#weightMinutes"
+        },
+        {
+          "from": "computeWeightAndFrictionStats",
+          "to": "src/lib/pulseEngine.ts#frictionMultiplier"
+        },
+        {
+          "from": "computeWeightAndFrictionStats",
+          "to": "src/lib/pulseEngine.ts#resolveFrictionForTicket"
+        },
+        {
+          "from": "suggestWeightCalibration",
+          "to": "src/lib/pulseEngine.ts#computeWeightAndFrictionStats"
+        },
+        {
+          "from": "suggestWeightCalibration",
+          "to": "src/lib/pulseEngine.ts#weightMinutes"
+        },
+        {
+          "from": "computeWorkflowAndEngineStats",
+          "to": "src/lib/pulseEngine.ts#round2"
         }
       ]
     },
@@ -8049,7 +8486,7 @@
       ]
     },
     "src/lib/store.tsx": {
-      "hash": "b48676d54c51",
+      "hash": "659404960759",
       "lang": "ts",
       "exports": [
         "PlanOptions",
@@ -8066,6 +8503,7 @@
         "src/lib/mcpBridge.ts",
         "src/lib/multiscreen.ts",
         "src/lib/prompt.ts",
+        "src/lib/proximity.ts",
         "src/lib/types.ts",
         "src/lib/vault.ts",
         "src/lib/voice.ts"
@@ -8080,6 +8518,7 @@
         "src/components/Hud.tsx",
         "src/components/MeetingsPanel.tsx",
         "src/components/Modals.tsx",
+        "src/components/PulseAnalyticsPanel.tsx",
         "src/components/PulseFlowView.tsx",
         "src/components/Sessions.tsx",
         "src/components/SkillsRegistryModal.tsx",
@@ -8090,28 +8529,28 @@
       ],
       "functions": {
         "appendFailureNote": {
-          "line": 33,
+          "line": 39,
           "calls": [],
           "lines": 6,
           "complexity": 3,
           "sensitiveTags": []
         },
         "useStore": {
-          "line": 104,
+          "line": 110,
           "calls": [],
           "lines": 5,
           "complexity": 2,
           "sensitiveTags": []
         },
         "rootOf": {
-          "line": 111,
+          "line": 117,
           "calls": [],
           "lines": 6,
           "complexity": 3,
           "sensitiveTags": []
         },
         "needsPlanning": {
-          "line": 122,
+          "line": 128,
           "calls": [
             "src/lib/vault.ts#childrenOf"
           ],
@@ -8120,8 +8559,13 @@
           "sensitiveTags": []
         },
         "planInto": {
-          "line": 136,
+          "line": 142,
           "calls": [
+            "src/lib/vault.ts#projectCwd",
+            "src/lib/api.ts#api",
+            "src/lib/proximity.ts#extractMentionedPaths",
+            "src/lib/proximity.ts#computeProximityFromGraph",
+            "src/lib/proximity.ts#upsertProximityInBody",
             "src/lib/vault.ts#newTicket",
             "src/lib/vault.ts#saveTicket",
             "src/lib/vault.ts#childrenOf",
@@ -8131,21 +8575,21 @@
             "src/lib/ai.ts#proposePulses",
             "src/lib/vault.ts#loadTickets"
           ],
-          "lines": 94,
-          "complexity": 48,
+          "lines": 144,
+          "complexity": 58,
           "sensitiveTags": [
             "fs-write"
           ]
         },
         "errMsg": {
-          "line": 231,
+          "line": 287,
           "calls": [],
           "lines": 1,
           "complexity": 2,
           "sensitiveTags": []
         },
         "StoreProvider": {
-          "line": 233,
+          "line": 289,
           "calls": [
             "src/lib/vault.ts#loadProjects",
             "src/lib/vault.ts#loadTickets",
@@ -8176,8 +8620,8 @@
             "src/lib/vault.ts#childrenOf",
             "src/lib/vault.ts#newTicket"
           ],
-          "lines": 542,
-          "complexity": 162,
+          "lines": 546,
+          "complexity": 163,
           "sensitiveTags": [
             "exec",
             "fs-write",
@@ -8190,6 +8634,26 @@
         {
           "from": "needsPlanning",
           "to": "src/lib/vault.ts#childrenOf"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/vault.ts#projectCwd"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/api.ts#api"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/proximity.ts#extractMentionedPaths"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/proximity.ts#computeProximityFromGraph"
+        },
+        {
+          "from": "planInto",
+          "to": "src/lib/proximity.ts#upsertProximityInBody"
         },
         {
           "from": "planInto",
@@ -8396,7 +8860,7 @@
       "links": []
     },
     "src/lib/types.ts": {
-      "hash": "e66de4ea749a",
+      "hash": "89619eb85704",
       "lang": "ts",
       "exports": [
         "AiEngine",
@@ -8413,6 +8877,7 @@
         "PromptContract",
         "PromptTemplates",
         "PromptTrigger",
+        "PulseCalibration",
         "PulseExecutionMode",
         "PulseRitual",
         "PulseRitualStatus",
@@ -8444,6 +8909,7 @@
         "src/components/MeetingsPanel.tsx",
         "src/components/Modals.tsx",
         "src/components/ProximityPanel.tsx",
+        "src/components/PulseAnalyticsPanel.tsx",
         "src/components/PulseFlowView.tsx",
         "src/components/Sessions.tsx",
         "src/components/SkillsRegistryModal.tsx",
@@ -8454,6 +8920,7 @@
         "src/components/Tree.tsx",
         "src/components/WorkflowMap.tsx",
         "src/lib/ai.ts",
+        "src/lib/aiTelemetry.ts",
         "src/lib/api.ts",
         "src/lib/configCheck.ts",
         "src/lib/consignes.ts",
@@ -8544,6 +9011,7 @@
         "src/components/TicketsView.tsx",
         "src/components/Tree.tsx",
         "src/lib/ai.ts",
+        "src/lib/aiTelemetry.ts",
         "src/lib/configCheck.ts",
         "src/lib/featureAgents.ts",
         "src/lib/mcpBridge.ts",
@@ -9601,7 +10069,7 @@
       ]
     },
     "src/lib/workflow.ts": {
-      "hash": "9744d2f87b68",
+      "hash": "7005787c74d0",
       "lang": "ts",
       "exports": [
         "MAX_PARALLEL_PULSES",
@@ -9634,6 +10102,7 @@
         "src/components/Hud.tsx",
         "src/components/Modals.tsx",
         "src/components/PanelWindow.tsx",
+        "src/components/PulseAnalyticsPanel.tsx",
         "src/components/TicketsView.tsx",
         "src/components/WorkflowMap.tsx",
         "src/components/WorkflowTrack.tsx",
@@ -9650,21 +10119,21 @@
           "sensitiveTags": []
         },
         "workflowAllowed": {
-          "line": 140,
+          "line": 141,
           "calls": [],
           "lines": 1,
           "complexity": 2,
           "sensitiveTags": []
         },
         "workflowNotice": {
-          "line": 146,
+          "line": 147,
           "calls": [],
           "lines": 10,
           "complexity": 7,
           "sensitiveTags": []
         },
         "workflowFor": {
-          "line": 158,
+          "line": 159,
           "calls": [
             "src/lib/workflow.ts#workflowAllowed"
           ],
@@ -9673,28 +10142,28 @@
           "sensitiveTags": []
         },
         "workflowBranches": {
-          "line": 231,
+          "line": 232,
           "calls": [],
           "lines": 3,
           "complexity": 3,
           "sensitiveTags": []
         },
         "nodeKind": {
-          "line": 244,
+          "line": 245,
           "calls": [],
           "lines": 2,
           "complexity": 3,
           "sensitiveTags": []
         },
         "normalize": {
-          "line": 271,
+          "line": 272,
           "calls": [],
           "lines": 8,
           "complexity": 2,
           "sensitiveTags": []
         },
         "mentions": {
-          "line": 280,
+          "line": 281,
           "calls": [
             "src/lib/workflow.ts#normalize"
           ],
@@ -9703,14 +10172,14 @@
           "sensitiveTags": []
         },
         "detectWorkflow": {
-          "line": 286,
+          "line": 287,
           "calls": [],
           "lines": 4,
           "complexity": 4,
           "sensitiveTags": []
         },
         "workflowState": {
-          "line": 292,
+          "line": 293,
           "calls": [
             "src/lib/workflow.ts#normalize",
             "src/lib/workflow.ts#nodeKind",
@@ -9724,21 +10193,21 @@
           "sensitiveTags": []
         },
         "toolNodeHas": {
-          "line": 413,
+          "line": 414,
           "calls": [],
           "lines": 4,
           "complexity": 3,
           "sensitiveTags": []
         },
         "activeNodes": {
-          "line": 419,
+          "line": 420,
           "calls": [],
           "lines": 2,
           "complexity": 2,
           "sensitiveTags": []
         },
         "applyJournal": {
-          "line": 436,
+          "line": 437,
           "calls": [
             "src/lib/workflow.ts#normalize"
           ],
@@ -9747,7 +10216,7 @@
           "sensitiveTags": []
         },
         "inferActive": {
-          "line": 470,
+          "line": 471,
           "calls": [],
           "lines": 10,
           "complexity": 13,

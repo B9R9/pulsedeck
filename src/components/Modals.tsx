@@ -25,7 +25,7 @@ import type {
   TicketType,
 } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
-import { PROMPT_TRIGGERS } from "../lib/promptsConfig";
+import { PROMPT_TRIGGERS, cleanPromptTemplates } from "../lib/promptsConfig";
 import { WORKFLOW_LABELS, workflowAllowed } from "../lib/workflow";
 import { addLink, deleteTicket, newTicket, draftFromDetection, saveProject, saveSettings, saveTicket, slugify } from "../lib/vault";
 
@@ -35,11 +35,13 @@ function PromptsEditor({
   fallback,
   resetLabel,
   onChange,
+  note,
 }: {
   value: PromptTemplates | undefined;
   fallback?: PromptTemplates | undefined;
   resetLabel: string;
   onChange: (next: PromptTemplates | undefined) => void;
+  note?: (key: PromptTrigger) => string | null;
 }) {
   const [selected, setSelected] = useState<PromptTrigger>(PROMPT_TRIGGERS[0].key);
   const active = PROMPT_TRIGGERS.find((t) => t.key === selected) ?? PROMPT_TRIGGERS[0];
@@ -103,6 +105,7 @@ function PromptsEditor({
           <div>
             <strong>{active.label}</strong>
             <div className="muted" style={{ fontSize: 12 }}>{active.hint}</div>
+            {note?.(active.key) && <div style={{ fontSize: 12, color: "var(--accent)" }}>{note(active.key)}</div>}
           </div>
           {cur ? (
             <button type="button" onClick={() => setOne(active.key, "")}>
@@ -128,6 +131,84 @@ function PromptsEditor({
         />
       </div>
     </div>
+  );
+}
+
+/** Édition des prompts depuis la barre principale. Un brouillon par portée ; « Enregistrer » écrit les deux. */
+export function PromptsModal({ project, onClose }: { project: Project; onClose: () => void }) {
+  const { settings, setSettings, reloadProjects, setError } = useStore();
+  const [scope, setScope] = useState<"global" | "project">("global");
+  const [globalDraft, setGlobalDraft] = useState(settings.prompts);
+  const [projectDraft, setProjectDraft] = useState(project.prompts);
+  const isGlobal = scope === "global";
+  const [confirmClose, setConfirmClose] = useState(false);
+
+  // Comparaison sur la forme nettoyée : revenir au texte d'origine n'est pas un changement.
+  const norm = (p: PromptTemplates | undefined) => JSON.stringify(cleanPromptTemplates(p));
+  const dirty = norm(globalDraft) !== norm(settings.prompts) || norm(projectDraft) !== norm(project.prompts);
+  // ✕ et clic extérieur ne font qu'armer l'avertissement : seul « Fermer sans enregistrer » abandonne.
+  const requestClose = () => (dirty ? setConfirmClose(true) : onClose());
+  const confirming = confirmClose && dirty;
+
+  // Même priorité que resolvePrompt (projet > global > défaut), appliquée aux brouillons affichés.
+  const sourceNote = (key: PromptTrigger) => {
+    const inProject = !!projectDraft?.[key]?.trim();
+    if (isGlobal) return inProject ? `Le projet ${project.name} surcharge ce prompt : sa version est prioritaire.` : null;
+    return `Source effective : ${inProject ? "projet" : globalDraft?.[key]?.trim() ? "global" : "défaut"}`;
+  };
+
+  const save = async () => {
+    try {
+      if (globalDraft !== settings.prompts) {
+        const next = { ...settings, prompts: globalDraft };
+        await saveSettings(next);
+        setSettings(next);
+      }
+      if (projectDraft !== project.prompts) {
+        await saveProject({ ...project, prompts: projectDraft });
+        await reloadProjects();
+      }
+      onClose();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  return (
+    <Modal title="Prompts" onClose={requestClose} wide>
+      {confirming && (
+        <p role="alert" style={{ marginTop: 0, color: "var(--accent)" }}>
+          Modifications non enregistrées. Enregistre-les, ou utilise « Fermer sans enregistrer » en bas.
+        </p>
+      )}
+      <div className="modal-tabs" role="tablist" aria-label="Portée des prompts">
+        <button type="button" role="tab" aria-selected={isGlobal} className={isGlobal ? "on" : ""} onClick={() => setScope("global")}>
+          Global
+        </button>
+        <button type="button" role="tab" aria-selected={!isGlobal} className={isGlobal ? "" : "on"} onClick={() => setScope("project")}>
+          Projet · {project.name}
+        </button>
+      </div>
+      <p className="muted" style={{ marginTop: 0 }}>
+        {isGlobal ? "Prompts par défaut de tous les projets." : "Vide = hérite du réglage global."}
+      </p>
+      <PromptsEditor
+        value={isGlobal ? globalDraft : projectDraft}
+        fallback={isGlobal ? undefined : globalDraft}
+        resetLabel={isGlobal ? "Réinitialiser" : "Hériter du global"}
+        onChange={(next) => {
+          setConfirmClose(false);
+          (isGlobal ? setGlobalDraft : setProjectDraft)(next);
+        }}
+        note={sourceNote}
+      />
+      <div className="actions">
+        <button onClick={confirming ? onClose : requestClose}>{confirming ? "Fermer sans enregistrer" : "Fermer"}</button>
+        <button className="primary" onClick={save}>
+          Enregistrer
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -166,8 +247,7 @@ export function ProjectModal({
   onSettings?: () => void;
 }) {
   const { projects, settings, reloadProjects, reloadTickets, selectProject, setError } = useStore();
-  const [tab, setTab] = useState<"general" | "prompts" | "tracking" | "run" | "diag">(autoCheck ? "diag" : "general");
-  const [promptSubTab, setPromptSubTab] = useState<"triggers" | "context">("triggers");
+  const [tab, setTab] = useState<"general" | "context" | "tracking" | "run" | "diag">(autoCheck ? "diag" : "general");
   const [summary, setSummary] = useState<string[]>(detected ?? []);
   const [checks, setChecks] = useState<ConfigCheckItem[] | null>(null);
   const [checking, setChecking] = useState(false);
@@ -239,12 +319,12 @@ export function ProjectModal({
     }
   };
   return (
-    <Modal title={initial ? "Modifier le projet" : "Nouveau projet"} onClose={onClose} wide={tab === "prompts"}>
+    <Modal title={initial ? "Modifier le projet" : "Nouveau projet"} onClose={onClose}>
       <div className="modal-tabs" role="tablist" aria-label="Thèmes des réglages du projet">
         {(
           [
             ["general", "Projet"],
-            ["prompts", "Prompts"],
+            ["context", "Contexte"],
             ["tracking", "Tickets & Carnet"],
             ["run", "Exécution"],
             ["diag", "Diagnostic"],
@@ -305,40 +385,21 @@ export function ProjectModal({
         </>
       )}
 
-      {tab === "prompts" && (
+      {tab === "context" && (
         <>
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-            <div className="row" style={{ gap: 6 }}>
-              <button type="button" className={promptSubTab === "triggers" ? "primary" : ""} onClick={() => setPromptSubTab("triggers")}>
-                Prompts par déclencheur
-              </button>
-              <button type="button" className={promptSubTab === "context" ? "primary" : ""} onClick={() => setPromptSubTab("context")}>
-                Contexte & Notes [[liées]]
-              </button>
-            </div>
-            <span className="muted" style={{ fontSize: 12 }}>
-              {promptSubTab === "triggers" ? "Vide = hérite du réglage global" : "Facultatif (CLAUDE.md reste prioritaire)"}
-            </span>
-          </div>
-          {promptSubTab === "triggers" ? (
-            <PromptsEditor
-              value={p.prompts}
-              fallback={settings.prompts}
-              resetLabel="Hériter du global"
-              onChange={(prompts) => set({ prompts })}
+          <label>
+            Contexte additionnel du projet (facultatif, Markdown, [[liens]] vers le cerveau)
+            <textarea
+              rows={12}
+              style={{ minHeight: 230, lineHeight: 1.45 }}
+              value={p.body}
+              onChange={(e) => set({ body: e.target.value })}
+              placeholder="Vide = s'appuie uniquement sur CLAUDE.md / les notes [[liées]]"
             />
-          ) : (
-            <label>
-              Contexte additionnel du projet (facultatif, Markdown, [[liens]] vers le cerveau)
-              <textarea
-                rows={12}
-                style={{ minHeight: 230, lineHeight: 1.45 }}
-                value={p.body}
-                onChange={(e) => set({ body: e.target.value })}
-                placeholder="Vide = s'appuie uniquement sur CLAUDE.md / les notes [[liées]]"
-              />
-            </label>
-          )}
+          </label>
+          <p className="muted">
+            CLAUDE.md reste prioritaire. Les prompts se modifient via « Prompts » dans la barre principale.
+          </p>
         </>
       )}
 
@@ -1027,9 +1088,9 @@ const LOCAL_PROVIDERS = [
   { id: "custom", label: "Autre (API compatible OpenAI)", url: "", model: "" },
 ] as const;
 
-export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () => void; initialTab?: "vault" | "engine" | "local" | "forge" | "prompts" }) {
+export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () => void; initialTab?: "vault" | "engine" | "local" | "forge" }) {
   const { settings, setSettings, vaultRoot, openInObsidian, setError, cliStatus } = useStore();
-  const [tab, setTab] = useState<"vault" | "engine" | "local" | "forge" | "prompts">(initialTab);
+  const [tab, setTab] = useState<"vault" | "engine" | "local" | "forge">(initialTab);
   const [engine, setEngine] = useState(settings.engine);
   const [claudePath, setClaudePath] = useState(settings.claudePath);
   const [agyPath, setAgyPath] = useState(settings.agyPath);
@@ -1056,7 +1117,6 @@ export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () =
   const [terminalGroup, setTerminalGroup] = useState(settings.terminalGroup);
   const [terminalFocus, setTerminalFocus] = useState(settings.terminalFocus);
   const [terminalAutoClose, setTerminalAutoClose] = useState(settings.terminalAutoClose);
-  const [prompts, setPrompts] = useState<PromptTemplates | undefined>(settings.prompts);
   const [vault, setVault] = useState(vaultRoot);
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const [cliDiag, setCliDiag] = useState<CliStatus>(cliStatus);
@@ -1106,7 +1166,7 @@ export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () =
     if (dir) setVault(dir);
   };
   return (
-    <Modal title="Réglages" onClose={onClose} wide={tab === "prompts"}>
+    <Modal title="Réglages" onClose={onClose}>
       <div className="modal-tabs" role="tablist" aria-label="Thèmes des réglages">
         <button type="button" role="tab" aria-selected={tab === "vault"} className={tab === "vault" ? "on" : ""} onClick={() => setTab("vault")}>
           Vault Obsidian
@@ -1119,9 +1179,6 @@ export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () =
         </button>
         <button type="button" role="tab" aria-selected={tab === "forge"} className={tab === "forge" ? "on" : ""} onClick={() => setTab("forge")}>
           Forgejo
-        </button>
-        <button type="button" role="tab" aria-selected={tab === "prompts"} className={tab === "prompts" ? "on" : ""} onClick={() => setTab("prompts")}>
-          Prompts
         </button>
       </div>
 
@@ -1511,14 +1568,6 @@ export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () =
         </>
       )}
 
-      {tab === "prompts" && (
-        <>
-          <p className="muted" style={{ marginTop: 0 }}>
-            Prompts globaux par défaut selon ce qui est déclenché. Chaque projet peut ensuite les surcharger dans ses réglages.
-          </p>
-          <PromptsEditor value={prompts} resetLabel="Réinitialiser" onChange={setPrompts} />
-        </>
-      )}
       <div className="actions">
         <button onClick={onClose}>Annuler</button>
         <button
@@ -1533,7 +1582,6 @@ export function SettingsModal({ onClose, initialTab = "vault" }: { onClose: () =
               terminalGroup,
               terminalFocus,
               terminalAutoClose,
-              prompts,
               localAiProvider,
               localAiUrl: localAiUrl.trim() || "http://localhost:11434/v1/chat/completions",
               localAiModel: localAiModel.trim() || "qwen2.5-coder:7b",

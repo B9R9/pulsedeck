@@ -7,7 +7,7 @@ import type { AiEngine, Project, Ticket, TicketType } from "../lib/types";
 import { cliWarningFor, type CliWarning } from "../lib/configCheck";
 import { childrenOf, draftFromDetection, engineLabel, pulsesUnder, saveProject, saveSettings, slugify } from "../lib/vault";
 import { setVoiceEnabled, voiceEnabled } from "../lib/voice";
-import { NewTicketModal, ProjectModal, SettingsModal, TicketModal, TicketsMapModal } from "./Modals";
+import { NewTicketModal, ProjectModal, PromptsModal, SettingsModal, TicketModal, TicketsMapModal } from "./Modals";
 import { MultiscreenModal } from "./MultiscreenModal";
 import { PulseFlowView } from "./PulseFlowView";
 import { SkillsRegistryModal } from "./SkillsRegistryModal";
@@ -87,7 +87,7 @@ export function Hud() {
   const [input, setInput] = useState("");
   const [editing, setEditing] = useState<Ticket | null>(null);
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
-  const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "settings-engine" | "settings-forge" | "map" | "multiscreen" | "tutorial" | "skills" | null>(null);
+  const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "settings-engine" | "settings-forge" | "map" | "multiscreen" | "tutorial" | "skills" | "prompts" | null>(null);
   const [dismissedCliWarnKey, setDismissedCliWarnKey] = useState<string | null>(null);
   const cliWarn = cliWarningFor(s.cliStatus, s.settings);
   const [voice, setVoice] = useState(voiceEnabled());
@@ -329,6 +329,13 @@ export function Hud() {
             title="Bibliothèque Cognitive PULSE (Skills réutilisables du projet)"
           >
             Skills
+          </button>
+          <button
+            className={modal === "prompts" ? "on" : ""}
+            onClick={() => setModal(modal === "prompts" ? null : "prompts")}
+            title="Prompts envoyés à l'IA (global ou projet)"
+          >
+            Prompts
           </button>
         </nav>
         <span className="spacer" />
@@ -798,6 +805,7 @@ export function Hud() {
       {modal === "map" && <TicketsMapModal onClose={() => setModal(null)} onFocusFeature={(id) => s.setFocus(id)} onOpenTicket={setEditing} />}
       {modal === "multiscreen" && <MultiscreenModal onClose={() => setModal(null)} />}
       {modal === "skills" && <SkillsRegistryModal onClose={() => setModal(null)} />}
+      {modal === "prompts" && <PromptsModal key={project.slug} project={project} onClose={() => setModal(null)} />}
       {modal === "tutorial" && (
         <PageTutorialModal
           initialPage={

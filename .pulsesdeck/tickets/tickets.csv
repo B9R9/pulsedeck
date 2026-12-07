@@ -39,11 +39,14 @@ Critères d'acceptation
 - Aucune commande de production ne s'exécute sans les validations humaines.
 - Un échec de vérification en production est visible et propose le retour arrière.
 - Les sessions release et hotfix sont lancées uniquement depuis l'onglet.",todo,1,,,,2026-11-29,2026-12-07T13:18:32.064Z,4,99,240,,,,,,,,,,
-flow-2,flow,,"Prompt personnlaiser, luser peut personnlaiser tous els poronts qui sont injecte","Prompt personnlaiser, luser peut personnlaiser tous els poronts qui sont injecter",todo,2,,,,2026-11-29,2026-12-07T13:18:32.064Z,2,99,90,,,,,,,,,,
+flow-2,flow,,"Prompt personnlaiser, luser peut personnlaiser tous els poronts qui sont injecte","L user peut personnaliser nimporte quelle prompt depuis unonglet generala cote de ski.
+Il peut aussi depuis cette onglet fix a un maximun de token, et demande un review de l ia pour optimiser.",failed,2,,,,2026-11-29,2026-12-07T13:54:42.498Z,2,99,90,,,,,,,,,,
 flow-3,flow,,Agents manquants : split spécialisé et agents par type de ticket,"Créer les agents manquants pour compléter le système d'actions et d'analyse IA dans PulseDeck :
 1. Un agent spécialisé dans l'analyse du travail et la découpe (cycles, pulses, contrats partagés, dépendances) utilisé par ✨ Découper.
 2. Les panneaux d'agents spécialisés pour les types cycle, pulse et bug (dans la continuité de FeatureAgentsPanel).
-",todo,3,,,,2026-11-29,2026-12-07T13:18:32.064Z,3,3,180,,,,,,,,,,
+3. un onglet genral a cote de skill pour gerer ces agents(creer, modifie, supprime)
+4. on. aacces a une page pour voir le sstaistiques de cette agent
+",todo,3,,,,2026-11-29,2026-12-07T13:49:21.016Z,3,3,180,,,,,,,,,,
 flow-4,flow,,Stockage des tickets en Markdown (1 fichier .md par ticket),"Remplacer le CSV monolithique .pulsesdeck/tickets/tickets.csv par 1 fichier .md par ticket (frontmatter YAML + corps Markdown), avec migration automatique depuis tickets.csv et suppression de la double synchro CSV/Obsidian.",todo,4,,,,2026-12-07,2026-12-07T13:18:32.064Z,2,2,90,,,,,,,,,,
 flow-5,flow,,Niveau Flow au-dessus de Feature et trace de réflexion IA,"Ajouter un 4e niveau hiérarchique ""flow"" au-dessus de ""feature"" (Flow -> Feature -> Cycle -> Pulse / Bug) :
 1. L utilisateur décrit librement un parcours ou une idée produit dans un ticket Flow.
@@ -51,3 +54,251 @@ flow-5,flow,,Niveau Flow au-dessus de Feature et trace de réflexion IA,"Ajouter
 3. Chaque ticket généré par l IA (Feature, Cycle, Pulse) inclut une section ""## Réflexion & Décisions"" résumant le pourquoi du découpage, les hypothèses et ce qui a été écarté.
 4. Mettre à jour les types, l arbre (Tree), le graphe, le rollup des statuts et la barre de commande.",todo,5,,,,2026-12-07,2026-12-07T13:18:32.064Z,3,3,180,,,,,,,,,,
 bug-1,bug,,Affichager pills,"Dans la colone de gauche, les pills. +feat, +cycles+ fix et +pulse sont trop serre est se marche dessu ",testing,1,,known,wf-pulse,2026-11-27,2026-11-28T18:54:12.413Z,,,,,,,,LIGHT,AUTOPILOT,skill-react-ui,0,,
+feat-1,feature,flow-2,Onglet « Prompts » à côté de Skills,"**Objectif** : modifier les prompts depuis la barre principale, sans passer par Réglages.
+
+**Périmètre** : bouton « Prompts » à côté de « Skills » ; vue large qui réutilise `PromptsEditor` ; portée Global ou Projet ; réinitialisation au défaut. L'onglet Prompts des Réglages est retiré ou renvoie vers cette vue, pour garder un seul point d'édition.
+
+**P1** : `src/components/Hud.tsx`, `src/components/Modals.tsx` (`PromptsEditor`, `SettingsModal`, `ProjectModal`).
+**P2** : `src/lib/promptsConfig.ts`, `src/lib/vault.ts` (`saveSettings`, `saveProject`), `src/components/SkillsRegistryModal.tsx` (modèle de mise en page).
+
+**Critères de succès** :
+- Un prompt global modifié est conservé après redémarrage et utilisé au lancement suivant.
+- La surcharge projet reste prioritaire sur le global, et l'écran l'indique.
+- Réinitialiser rétablit le défaut.
+- `npm run build` passe.
+
+## Réflexion & Décisions
+L'édition globale et par projet existe déjà (`PROMPT_TRIGGERS`, `resolvePrompt`, `PromptsEditor`) : il s'agit surtout de la rendre accessible, d'où F2 et 1 Cycle. Skill : skill-react-ui.
+
+Risque : fermer la vue sans enregistrer perd la saisie, il faut donc avertir.
+
+Hors-périmètre : les prompts modifiés à la main sur un ticket précis (`getPromptOverride`).",failed,1,,,,2026-12-07,2026-12-07T13:54:42.493Z,2,1,60,,,,,,,,,,
+feat-2,feature,flow-2,Rendre éditables tous les prompts injectés,"**Objectif** : aucune consigne envoyée à l'IA ne reste figée dans le code, hors contrats techniques.
+
+**Périmètre** :
+- Inventorier tous les appels à `askAi` et les textes injectés dans les sessions.
+- Ajouter au registre les consignes en dur : `GROUNDING` (dupliqué dans `ai.ts` et `featureAgents.ts`), Calibrator, lignes de `consignes.ts`, rôle Executor, notes de mode et de debug, et les actions IA trouvées par l'inventaire.
+- Supprimer les doublons `FEATURE_AGENTS.defaultPrompt`, après vérification de leurs usages.
+
+**P1** : `src/lib/promptsConfig.ts`, `src/lib/types.ts` (`PromptTrigger`), `src/lib/ai.ts`, `src/lib/prompt.ts`.
+**P2** : `src/lib/consignes.ts`, `src/lib/featureAgents.ts`, autres appelants de `askAi` (probablement `ForgejoView.tsx` et `GithubView.tsx`, à confirmer).
+
+**Critères de succès** :
+- Chaque entrée de l'inventaire est soit éditable, soit listée comme verrouillée avec sa raison.
+- Sans surcharge, les prompts générés sont identiques à ceux d'avant (test de non-régression).
+- Les schémas JSON de réponse restent non modifiables.
+- Tests Node et `npm run build` passent.
+
+## Réflexion & Décisions
+Séparée de l'onglet car le risque est différent : on touche à la construction des prompts. L'éditeur lit `PROMPT_TRIGGERS`, les nouvelles entrées devraient donc y apparaître sans nouvelle UI. Skill : skill-ts-strict.
+
+Risques :
+- `generateSessionPrompt` traite comme ancienne surcharge un modèle dont le résultat ne contient ni la tâche ni le nom du projet. Un prompt personnalisé peut ainsi basculer sans prévenir sur le texte en dur.
+- `ai.ts`, `types.ts` et `featureAgents.ts` ont des changements non commités : les commiter avant de démarrer.
+
+L'inventaire n'est pas complet à ce stade : tous les appelants de `askAi` n'ont pas été lus. Le faire au premier Cycle et recalibrer si le volume dépasse 2 Cycles.",todo,2,,,,2026-12-07,2026-12-07T13:48:03.837Z,3,2,150,,,,,,,,,,
+feat-3,feature,flow-2,Budget de tokens et revue IA des prompts,"**Objectif** : fixer un maximum de tokens par prompt et demander à l'IA de l'optimiser, depuis l'onglet Prompts.
+
+**Périmètre** :
+- Compteur de tokens estimé (environ 4 caractères par token).
+- Maximum réglable par prompt, avec alerte en cas de dépassement, sans troncature.
+- Bouton « Revue IA » : critique et version raccourcie sous la limite, comparaison avant/après, application sur validation seulement.
+- Rejet de toute proposition qui perd ou invente une variable `{{...}}`.
+
+**P1** : `src/components/Modals.tsx` (`PromptsEditor`) ou la vue créée en feature 1, `src/lib/promptsConfig.ts`, `src/lib/ai.ts`.
+**P2** : `src/lib/types.ts` (`Settings`), `src/lib/vault.ts` (persistance), `src/lib/aiTelemetry.ts`.
+
+**Critères de succès** :
+- Le maximum est conservé après redémarrage.
+- Le dépassement est visible avant l'enregistrement.
+- La revue n'écrase jamais un prompt sans clic.
+- L'estimation et le contrôle des variables ont des tests Node.
+- `npm run build` passe.
+
+## Réflexion & Décisions
+Les deux demandes vont ensemble : la limite sert d'objectif à la revue. Skills : skill-ai-agents (DRAFT, d'où F3), skill-ts-strict, skill-react-ui.
+
+Hypothèses à valider avant le Cycle 1 :
+- La limite porte sur le modèle de prompt, pas sur le prompt final enrichi du contexte du ticket, qui peut être bien plus long.
+- Elle alerte sans bloquer, car tronquer supprimerait des consignes.
+
+ADR légère : estimation approximative plutôt qu'un tokenizer en dépendance, affichée avec « ≈ ».
+
+Hors-périmètre : plafond de sortie des modèles et comptage exact par moteur.",todo,3,depends_on:feat-1,,,2026-12-07,2026-12-07T13:48:03.844Z,3,2,120,,,,,,,,,,
+cycl-1,cycle,feat-1,"Vue « Prompts » dans la barre principale, point d'édition unique","Objectif : éditer les prompts Global ou Projet depuis un bouton « Prompts » placé à côté de « Skills ».
+Fichiers : `src/components/Modals.tsx`, `src/components/Hud.tsx`.
+En lecture seule (aucune modification prévue) : `src/lib/promptsConfig.ts`, `src/lib/vault.ts`, `src/components/SkillsRegistryModal.tsx`.
+Critère de fin : `npm run build` passe ; un prompt global survit au redémarrage et sert au lancement suivant ; la surcharge projet reste prioritaire et l'écran l'indique ; la réinitialisation fonctionne ; aucune saisie n'est perdue sans avertissement à la fermeture de la vue.
+
+## Réflexion & Décisions
+Un seul Cycle, conforme à la décision de la feature (F2), plutôt que les 2 à 5 habituels. `PromptsEditor`, `resolvePrompt`, `saveSettings` et `saveProject` existent déjà.
+Ordre : créer la nouvelle vue, la sécuriser, puis seulement retirer les anciens éditeurs, pour ne jamais rester sans point d'édition.
+Risques : perte de saisie à la fermeture ; suppression accidentelle du « Contexte du projet », qui partage l'onglet Prompts de `ProjectModal`.",failed,1,,,,2026-12-07,2026-12-07T13:54:42.488Z,,,,20,4,,,,,,,,
+puls-1,pulse,cycl-1,Créer PromptsModal (Global / Projet) et le bouton « Prompts »,"Dans `Modals.tsx`, exporter `PromptsModal` (`Modal wide`) qui réutilise `PromptsEditor`, avec un sélecteur de portée Global / Projet.
+- Garder un brouillon par portée, pour que changer de portée ne perde rien.
+- Global : `saveSettings` puis `setSettings`.
+- Projet : `saveProject({ ...project, prompts })` puis `reloadProjects`.
+- Libellés de réinitialisation : « Réinitialiser » en Global, « Hériter du global » en Projet.
+
+Dans `Hud.tsx`, ajouter « prompts » à l'état `modal`, le bouton après « Skills » et le rendu de la modale avec `key={project.slug}`.
+
+Acceptation : la vue s'ouvre, enregistre dans les deux portées et les valeurs reviennent à la réouverture.
+
+## Réflexion & Décisions
+Livre d'abord le parcours complet. La modale reste dans `Modals.tsx`, à côté de `PromptsEditor`, ce qui évite un export et un nouveau fichier. La `key` empêche d'écrire le brouillon d'un projet dans un autre.",done,1,,,,2026-12-07,2026-12-07T13:52:21.538Z,,,,,,,,STANDARD,AUTOPILOT,skill-react-ui,,,"{""contextFiles"":[""src/components/Modals.tsx"",""src/components/Hud.tsx"",""src/components/SkillsRegistryModal.tsx"",""src/lib/vault.ts""],""objective"":""Rendre les prompts éditables depuis la barre principale."",""constraints"":[""Réutiliser PromptsEditor sans le dupliquer"",""Ne pas changer le format de persistance"",""Afficher les erreurs d'enregistrement via setError et garder la vue ouverte"",""Zéro any""],""doneCriteria"":""npm run build""}"
+puls-2,pulse,cycl-1,Indiquer la priorité projet et protéger la saisie non enregistrée,"Dans `Modals.tsx` :
+- En portée Global, signaler sur le prompt sélectionné qu'une surcharge du projet courant est prioritaire.
+- En portée Projet, indiquer la source effective : projet, global ou défaut.
+- Si un brouillon a changé, ✕, « Fermer » et le clic hors de la modale demandent une confirmation dans la vue (même principe en deux temps que `confirmDel`).
+
+Acceptation : l'indication suit la priorité de `resolvePrompt` ; fermer sans changement est immédiat ; fermer avec changement avertit.
+
+## Réflexion & Décisions
+Couvre le critère de priorité et le risque identifié. Confirmation dans la vue plutôt que `window.confirm`, dont le comportement dans la webview Tauri n'a pas été vérifié. Limite : une action du menu natif peut remplacer la modale sans passer par `onClose` ; à tester à la Gate.
+À la fermeture avec un brouillon modifié, ✕ et le clic extérieur affichent seulement l'avertissement : seul « Fermer sans enregistrer » abandonne la saisie (un double-clic hors de la modale ne perd rien). L'indication de source porte sur les brouillons affichés.",done,2,,,,2026-12-07,2026-12-07T13:53:35.209Z,,,,,,,,STANDARD,AUTOPILOT,skill-react-ui,,,"{""contextFiles"":[""src/components/Modals.tsx"",""src/lib/promptsConfig.ts""],""objective"":""Rendre la priorité visible et empêcher la perte silencieuse de saisie."",""constraints"":[""Respecter l'ordre projet > global > défaut"",""Ne pas modifier le comportement du composant Modal pour les autres modales"",""Hors périmètre : getPromptOverride""],""doneCriteria"":""npm run build""}"
+puls-3,pulse,cycl-1,Retirer les anciens éditeurs de prompts,"Dans `Modals.tsx` :
+- `SettingsModal` : supprimer l'onglet « Prompts », son état local, `prompts` dans l'objet enregistré et la valeur « prompts » de `initialTab`.
+- `ProjectModal` : supprimer le sous-onglet « Prompts par déclencheur » et `promptSubTab` ; renommer l'onglet « Contexte », conserver le champ `body` et indiquer que les prompts se modifient via « Prompts » dans la barre principale.
+
+Acceptation : `PromptsEditor` n'est utilisé que par `PromptsModal` ; enregistrer les Réglages ou le projet conserve les prompts existants.
+
+## Réflexion & Décisions
+Garantit un seul point d'édition. `...settings` et `p` préservent déjà les prompts à l'enregistrement. Un simple texte de renvoi évite de fermer `ProjectModal` et de perdre ses modifications en cours.",done,3,,,,2026-12-07,2026-12-07T13:53:35.283Z,,,,,,,,LIGHT,AUTOPILOT,skill-react-ui,,,"{""contextFiles"":[""src/components/Modals.tsx"",""src/components/Hud.tsx""],""objective"":""Ne laisser qu'un seul point d'édition des prompts."",""constraints"":[""Conserver l'édition du contexte du projet"",""Ne pas effacer les prompts déjà enregistrés""],""doneCriteria"":""npm run build""}"
+puls-4,pulse,cycl-1,Vérifier les critères de succès dans l'application,"Lancer l'application Tauri et vérifier :
+1. Un prompt global modifié est conservé après redémarrage.
+2. Il apparaît dans le prompt du lancement suivant.
+3. Une surcharge projet l'emporte et l'écran l'indique.
+4. La réinitialisation rétablit le défaut en Global et l'héritage en Projet.
+5. L'avertissement de fermeture fonctionne, y compris face à une action du menu natif.
+6. Enregistrer les Réglages ne supprime aucun prompt.
+
+Acceptation : les six points sont consignés comme preuves pour la Gate.
+
+## Réflexion & Décisions
+Le build ne prouve ni la persistance ni l'usage au lancement. Les chemins de lancement qui appellent `resolvePrompt` n'ont pas été relus pendant ce découpage.
+
+## Note d'échec (2026-12-07 13:54)
+
+You've hit your 5-hour limit · resets 6:50pm (Europe/Helsinki)",failed,4,,,,2026-12-07,2026-12-07T13:54:42.455Z,,,,,,,,LIGHT,COPILOT,skill-react-ui,,,"{""contextFiles"":[""src/components/Modals.tsx"",""src/lib/promptsConfig.ts"",""src/lib/vault.ts""],""objective"":""Produire les preuves de la Gate Review."",""constraints"":[""Utiliser des prompts de test puis les réinitialiser"",""Ne pas écraser un prompt personnalisé existant""],""doneCriteria"":""npm run build, puis les six vérifications manuelles validées""}"
+cycl-2,cycle,feat-2,C1 — Inventaire et filet de non-régression,"Objectif : savoir exactement ce qui est injecté et figer la sortie actuelle avant tout refactoring.
+
+Fichiers : `docs/prompts-inventaire.md` (à créer), `scripts/prompts.test.mjs` (à créer), `src/lib/ai.ts`, `src/lib/prompt.ts`, `src/lib/consignes.ts`, `src/lib/featureAgents.ts`, `src/lib/prAi.ts`, `src/lib/pulseMeetings.ts`.
+
+Critère de fin : chaque texte injecté est classé « éditable » ou « verrouillé + raison », les références capturées passent sur le code actuel et le build est vert. Gate : valider la liste et le volume du C2.
+
+## Réflexion & Décisions
+Les références doivent venir du code d'avant modification, sinon la non-régression ne prouve rien.
+
+Déjà constaté :
+- `prAi.ts` (5 actions PR) et `pulseMeetings.ts` (Chronicler) appellent `askAi` et ne figurent pas dans le périmètre annoncé.
+- Les deux `GROUNDING` ne sont pas identiques (« P1/P2 utiles » contre « concernés (P1/P2) »).
+
+Non vérifié : la recherche globale et `code-graph --query` ont été refusés faute d'autorisation. `ForgejoView.tsx`, `GithubView.tsx` et les autres appelants possibles restent à lire.
+
+Si l'inventaire ne tient pas dans un seul C2, choisir RECALIBRATE.",todo,1,,,,2026-12-07,2026-12-07T13:50:10.922Z,,,,20,4,,,,,,,,
+puls-5,pulse,cycl-2,Commiter les changements en cours,"Faire commiter par l'humain les modifications déjà présentes (`ai.ts`, `types.ts`, `featureAgents.ts`, `aiTelemetry.ts` et le reste). Acceptation : `git status` propre sur `src/`.
+
+## Réflexion & Décisions
+`ai.ts` importe `aiTelemetry.ts`, non suivi par git : les deux doivent partir ensemble. Sans cela, le diff de la feature est illisible à la Gate.",todo,1,,,,2026-12-07,2026-12-07T13:50:10.927Z,,,,,,,,LIGHT,COPILOT,,,,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/types.ts"",""src/lib/featureAgents.ts"",""src/lib/aiTelemetry.ts""],""objective"":""Partir d'une base commitée"",""constraints"":[""Ne commiter qu'avec l'accord de l'utilisateur"",""Aucune modification de code""],""doneCriteria"":""npm run build && git status --short src""}"
+puls-6,pulse,cycl-2,Inventorier les textes injectés,"Rechercher tous les `askAi`, `openInTerminal` et autres lancements de session. Écrire `docs/prompts-inventaire.md` : emplacement, texte, variables, décision (éditable ou verrouillé), raison, clé prévue. Acceptation : aucun appelant sans ligne.
+
+## Réflexion & Décisions
+À verrouiller a priori : schémas JSON, « Réponds UNIQUEMENT… », noms de champs et valeurs attendues, colonnes CSV de `pulseDeckRefsSection`, mise en forme des données. À trancher : section Forgejo, `pulsePart`, suffixe « Réponds en français… », adaptations cycle/pulse des agents, `MEETING_META.purpose`.",todo,2,,,,2026-12-07,2026-12-07T13:50:10.930Z,,,,,,,,STANDARD,COPILOT,skill-ai-agents,,,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/featureAgents.ts"",""src/lib/prAi.ts"",""src/lib/pulseMeetings.ts"",""src/components/ForgejoView.tsx"",""src/components/GithubView.tsx""],""objective"":""Inventaire exhaustif et classé"",""constraints"":[""Ne modifier aucun code"",""Chaque entrée verrouillée a une raison""],""doneCriteria"":""docs/prompts-inventaire.md couvre tous les résultats de la recherche askAi|openInTerminal""}"
+puls-7,pulse,cycl-2,Capturer les prompts de référence,"Créer `scripts/prompts.test.mjs` : charger les modules avec `ssrLoadModule` de Vite et comparer à des références les sorties sans surcharge. Couvrir : sessions par type (dont wf-debug, modes auto et manuel), contexte Executor, `consignes()`, découpes avec et sans pulses, agents sur feature/cycle/pulse, actions PR. Pour Calibrator, Chronicler et `suggestTicket`, le prompt est construit dans la fonction d'appel : extraire un `build…Prompt` pur, sans changer le texte.
+
+## Réflexion & Décisions
+Les imports sans extension empêchent Node de charger ces `.ts` directement, contrairement à `pulseEngine.test.mjs`. Vite est déjà installé, aucune dépendance à ajouter. Prévoir des fixtures sans notes liées ni accès disque.",todo,3,,,,2026-12-07,2026-12-07T13:50:10.934Z,,,,,,,,HEAVY,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""scripts/pulseEngine.test.mjs"",""src/lib/ai.ts"",""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/featureAgents.ts"",""src/lib/prAi.ts"",""src/lib/pulseMeetings.ts""],""objective"":""Filet de non-régression sur tous les prompts"",""constraints"":[""Aucun changement de texte généré"",""Aucune nouvelle dépendance"",""Zéro any ajouté""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+puls-8,pulse,cycl-2,Supprimer FEATURE_AGENTS.defaultPrompt,"Vérifier par recherche qu'aucun code ne lit `defaultPrompt`, comparer les textes avec ceux de `PROMPT_TRIGGERS`, puis supprimer le champ et son type dans `featureAgents.ts`. Acceptation : références inchangées.
+
+## Réflexion & Décisions
+Suppression pure. `buildFeatureAgentPrompt` passe déjà par `resolvePrompt`, et `FeatureAgentsPanel.tsx` n'utilise pas le champ.",todo,4,,,,2026-12-07,2026-12-07T13:50:10.937Z,,,,,,,,LIGHT,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/featureAgents.ts"",""src/lib/promptsConfig.ts""],""objective"":""Une seule source pour les consignes des agents"",""constraints"":[""Signaler tout écart de texte avant suppression""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+cycl-3,cycle,feat-2,C2 — Migration vers le registre,"Objectif : toutes les entrées « éditables » de l'inventaire passent par `PROMPT_TRIGGERS` et `resolvePrompt`.
+
+Fichiers : `src/lib/promptsConfig.ts`, `src/lib/types.ts`, `src/lib/ai.ts`, `src/lib/featureAgents.ts`, `src/lib/prompt.ts`, `src/lib/consignes.ts`, `src/lib/prAi.ts`, `src/lib/pulseMeetings.ts`, `src/components/Modals.tsx`.
+
+Critère de fin : sorties sans surcharge identiques aux références, surcharges prises en compte, schémas JSON non modifiables, tests et build verts.
+
+## Réflexion & Décisions
+Migration par famille d'appelants, chaque pulse restant vérifiable contre les références. Exécution en série : toutes les pulses touchent `promptsConfig.ts` et `types.ts`. Les références ne doivent jamais être régénérées pour faire passer un test.",todo,2,,,,2026-12-07,2026-12-07T13:50:10.941Z,,,,30,6,,,,,,,,
+puls-9,pulse,cycl-3,Consignes des appels IA de découpe et de calibration,"Ajouter au registre les deux `GROUNDING` (deux clés), Calibrator, Chronicler et les consignes de `ai.ts` retenues par l'inventaire (`pulsePart`, règles de `suggestTicket`). Les schémas restent concaténés après la consigne. Passer `settings` et `project` aux constructeurs.
+
+## Réflexion & Décisions
+Deux clés pour `GROUNDING` : les fusionner changerait un des deux prompts et violerait la non-régression. Noms de champs et schémas restent dans le code.",todo,1,,,,2026-12-07,2026-12-07T13:50:10.944Z,,,,,,,,HEAVY,AUTOPILOT,skill-ts-strict;skill-ai-agents,,,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/featureAgents.ts"",""src/lib/pulseMeetings.ts"",""src/lib/promptsConfig.ts"",""src/lib/types.ts"",""docs/prompts-inventaire.md""],""objective"":""Rendre éditables les consignes des appels askAi"",""constraints"":[""Schémas JSON hors registre"",""Références inchangées"",""Zéro any ajouté""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+puls-10,pulse,cycl-3,Consignes de session,"Ajouter au registre le rôle Executor, les notes de mode (auto et manuel), la note de debug, les lignes de `consignes.ts` et la section Forgejo si retenue. La note de debug, présente dans `prompt.ts` et `consignes.ts`, n'a qu'une clé.
+
+## Réflexion & Décisions
+`assemblePulseExecutionContext` ne reçoit ni projet ni réglages : les ajouter en paramètres optionnels et vérifier tous ses appelants.",todo,2,,,,2026-12-07,2026-12-07T13:50:10.948Z,,,,,,,,HEAVY,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/promptsConfig.ts"",""src/lib/types.ts""],""objective"":""Rendre éditables les textes injectés dans les sessions"",""constraints"":[""Références inchangées"",""Variables en {{clé}}"",""Colonnes CSV verrouillées""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+puls-11,pulse,cycl-3,Actions IA sur les PR,"Déplacer les 5 `instruction` de `PR_AI_ACTIONS` dans le registre, résoudre avec projet et réglages dans `buildPrAiPrompt`, adapter les appelants. Garder le remplacement de `<PR_NUMBER>`, y compris dans une surcharge.
+
+## Réflexion & Décisions
+`runPrAiAction` ne reçoit pas le projet : sans lui, seule la surcharge globale s'appliquerait. Le prompt part aussi en terminal, les deux chemins sont à couvrir.",todo,3,,,,2026-12-07,2026-12-07T13:50:10.951Z,,,,,,,,STANDARD,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/prAi.ts"",""src/lib/promptsConfig.ts"",""src/lib/types.ts"",""src/components/GithubView.tsx"",""src/components/ForgejoView.tsx""],""objective"":""Rendre éditables les actions PR"",""constraints"":[""Références inchangées"",""Surcharges projet et globale appliquées""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+puls-12,pulse,cycl-3,Corriger le repli des anciennes surcharges,"Trancher la règle, puis décider le repli sur le modèle brut (présence de `{{taskSection}}` ou `{{projectName}}`) et non sur le résultat interpolé, et le signaler dans l'aide de l'éditeur. Dans le repli, `consignes()` doit utiliser le texte de la surcharge sans `{{…}}` non résolus ni modèle par défaut complet, et traiter `flow` avec `session_flow`.
+
+## Réflexion & Décisions
+À la lecture : `consignes()` ne passe que `ticketId` à des modèles complets, et un ticket `flow` tombe sur `session_pulse`. Ce repli ne sert qu'avec une surcharge, donc la non-régression sans surcharge reste valable. Les références de `consignes()` sans surcharge contiennent ce défaut : valider tout écart à la main.",todo,4,,,,2026-12-07,2026-12-07T13:50:10.955Z,,,,,,,,STANDARD,COPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/promptsConfig.ts"",""scripts/prompts.test.mjs""],""objective"":""Plus aucun basculement silencieux sur le texte en dur"",""constraints"":[""Les anciennes surcharges courtes restent prises en compte"",""Un test reproduit le cas avant correction""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+puls-13,pulse,cycl-3,"Vérifier surcharges, éditeur et inventaire","Ajouter un test par nouvelle clé (la surcharge apparaît dans le prompt, le schéma JSON reste présent). Contrôler dans l'éditeur (`Modals.tsx`) que les nouvelles entrées s'affichent et restent lisibles. Mettre à jour l'inventaire et `.pulsesdeck/state.md`.
+
+## Réflexion & Décisions
+L'éditeur lit `PROMPT_TRIGGERS`, mais le nombre d'entrées augmente nettement : un contrôle visuel est nécessaire. Un regroupement dans l'interface reste hors périmètre sauf demande à la Gate.",todo,5,,,,2026-12-07,2026-12-07T13:50:10.959Z,,,,,,,,STANDARD,COPILOT,skill-ts-strict;skill-react-ui,,,"{""contextFiles"":[""scripts/prompts.test.mjs"",""src/components/Modals.tsx"",""src/lib/promptsConfig.ts"",""docs/prompts-inventaire.md"","".pulsesdeck/state.md""],""objective"":""Prouver les critères de succès"",""constraints"":[""Pas de nouvelle UI"",""Chaque entrée de l'inventaire est éditable ou verrouillée avec raison""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+cycl-4,cycle,feat-3,"Cycle 1 : estimation, contrôle des variables et persistance","Poser les fonctions pures et conserver la limite par prompt. Fichiers : `src/lib/promptsConfig.ts`, `src/lib/types.ts`, `src/lib/vault.ts`, `scripts/promptBudget.test.mjs`.
+Fin : `node --test scripts/promptBudget.test.mjs` et `npm run build` passent.
+
+## Réflexion & Décisions
+L'interface et la revue IA dépendent de ces contrats.
+
+À valider à la Gate ou avant :
+- La limite porte sur le modèle de prompt, pas sur le prompt enrichi.
+- Elle alerte sans bloquer ni tronquer.
+- Elle est globale (`Settings`), une par déclencheur, sans surcharge par projet.
+
+Prérequis : `src/lib/ai.ts`, `src/lib/types.ts` et `src/lib/aiTelemetry.ts` ont des changements non commités. `aiTelemetry.ts` existe déjà, bien que le graphe le dise « à créer ». Les commiter ou les isoler avant de démarrer.",todo,1,,,,2026-12-07,2026-12-07T13:51:03.153Z,,,,10,3,,,,,,,,
+puls-14,pulse,cycl-4,"Estimation des tokens et comparaison des variables, avec tests","Dans `src/lib/promptsConfig.ts`, ajouter `estimateTokens(text)` (`Math.ceil(longueur / 4)`) et `diffVariables(avant, apres)`, qui retourne les variables `{{...}}` perdues et inventées. Créer `scripts/promptBudget.test.mjs`.
+Acceptation : les tests couvrent texte vide, arrondi, variable perdue, inventée, renommée, répétée et mal formée (`{{ x }}`).
+
+## Réflexion & Décisions
+`promptsConfig.ts` n'a qu'un import de type, donc Node peut le tester directement. `ai.ts` a des imports de valeur sans extension, mal adaptés à ce test. Un tokenizer en dépendance est écarté.",todo,1,,,,2026-12-07,2026-12-07T13:51:03.160Z,,,,,,,,STANDARD,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/promptsConfig.ts"",""scripts/pulseEngine.test.mjs""],""objective"":""Fonctions pures d'estimation et de contrôle des variables, testées sous Node"",""constraints"":[""Aucune nouvelle dépendance"",""Zéro any"",""Aucun import de valeur ajouté dans promptsConfig.ts"",""Comparer des ensembles de noms, pas leur nombre d'occurrences""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build""}"
+puls-15,pulse,cycl-4,Persister la limite par prompt,"Ajouter `promptLimits?: Partial<Record<PromptTrigger, number>>` à `Settings`. Ajouter `cleanPromptLimits` (entiers positifs et clés connues seulement) et l'appliquer dans `loadSettings` et `saveSettings` de `src/lib/vault.ts`.
+Acceptation : un test vérifie l'aller-retour JSON et le rejet de 0, des négatifs, des chaînes et des clés inconnues.
+
+## Réflexion & Décisions
+Même schéma que `cleanPromptTemplates`. Les réglages existants sans ce champ restent valides.",todo,2,,,,2026-12-07,2026-12-07T13:51:03.166Z,,,,,,,,LIGHT,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/types.ts"",""src/lib/vault.ts"",""src/lib/promptsConfig.ts"",""scripts/promptBudget.test.mjs""],""objective"":""Limite par déclencheur conservée après redémarrage"",""constraints"":[""Champ optionnel, sans migration"",""Ne pas changer le format des prompts existants""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build""}"
+cycl-5,cycle,feat-3,Cycle 2 : compteur et limite dans l'onglet Prompts,"Afficher « ≈ N tokens », régler le maximum et signaler le dépassement avant l'enregistrement. Fichier : `src/components/Modals.tsx` (`PromptsEditor`, `SettingsModal`, `ProjectModal`), ou la vue de la feature 1 si elle est livrée.
+Fin : la limite survit à un redémarrage, le dépassement est visible et `npm run build` passe.
+
+## Réflexion & Décisions
+Livre une valeur utile sans IA et fixe l'objectif de la revue. Risque : la limite est perdue si `SettingsModal` ne la passe pas à `saveSettings` ou à `setSettings`.",todo,2,,,,2026-12-07,2026-12-07T13:51:03.171Z,,,,15,3,,,,,,,,
+puls-16,pulse,cycl-5,"Compteur, champ de maximum et alerte","Dans `PromptsEditor`, compter le texte effectif (saisi, sinon hérité ou par défaut). Ajouter un champ numérique « Maximum » avec label, une alerte textuelle et un repère dans la liste pour les prompts en dépassement. Brancher `promptLimits` dans `SettingsModal`.
+Acceptation : l'alerte réagit à la frappe, « Enregistrer » reste actif et le texte n'est jamais tronqué. Un champ vide supprime la limite.
+
+## Réflexion & Décisions
+Réutilise l'éditeur partagé. L'alerte ne repose pas sur la couleur seule.",todo,1,,,,2026-12-07,2026-12-07T13:51:03.176Z,,,,,,,,STANDARD,AUTOPILOT,skill-react-ui;skill-ts-strict,,,"{""contextFiles"":[""src/components/Modals.tsx"",""src/lib/promptsConfig.ts"",""src/lib/types.ts""],""objective"":""Compteur et maximum réglable par prompt, avec alerte non bloquante"",""constraints"":[""Afficher ≈"",""Pas de maxLength ni de troncature"",""Réutiliser les classes existantes""],""doneCriteria"":""npm run build""}"
+puls-17,pulse,cycl-5,Appliquer la limite globale dans l'éditeur projet et vérifier le redémarrage,"Dans `ProjectModal`, passer `settings.promptLimits` à `PromptsEditor` en lecture seule, pour que les surcharges projet soient aussi contrôlées. Vérifier à la main : régler, enregistrer, redémarrer l'application.
+Acceptation : l'alerte apparaît dans les deux éditeurs et la valeur est conservée.
+
+## Réflexion & Décisions
+La limite reste à un seul endroit. Le redémarrage réel demande une vérification humaine.",todo,2,,,,2026-12-07,2026-12-07T13:51:03.182Z,,,,,,,,LIGHT,COPILOT,skill-react-ui,,,"{""contextFiles"":[""src/components/Modals.tsx""],""objective"":""Alerte cohérente entre réglages globaux et projet"",""constraints"":[""Pas de surcharge de limite par projet""],""doneCriteria"":""npm run build, puis vérification manuelle après redémarrage""}"
+cycl-6,cycle,feat-3,Cycle 3 : revue IA avec comparaison avant/après,"Le bouton « Revue IA » produit une critique et une version raccourcie, validée puis appliquée sur clic seulement. Fichiers : `src/lib/ai.ts`, `src/lib/promptsConfig.ts`, `src/components/Modals.tsx`, `src/lib/aiTelemetry.ts` (lecture).
+Fin : aucune écriture sans clic, les propositions invalides sont rejetées, tests et build passent.
+
+## Réflexion & Décisions
+En dernier, car c'est la partie la plus incertaine (`skill-ai-agents` en DRAFT) et elle dépend de la limite et du contrôle des variables.
+
+Risques :
+- Réponse non JSON, surtout avec un modèle local.
+- Proposition devenue périmée si l'utilisateur change de prompt ou édite pendant l'appel.
+- Prompt relu contenant des consignes que l'IA exécuterait au lieu de les relire.",todo,3,,,,2026-12-07,2026-12-07T13:51:03.187Z,,,,20,5,,,,,,,,
+puls-18,pulse,cycl-6,Appel IA et validation de la proposition,"Dans `src/lib/ai.ts`, ajouter `reviewPrompt` via `trackedAsk` et `extractJson`, avec la sortie `{critique, proposal}`. Mettre la validation pure dans `promptsConfig.ts` : refuser une proposition vide, qui perd ou invente une variable, ou qui dépasse la limite. Gérer l'absence de projet courant (réglages globaux) pour le dossier de travail et la télémétrie.
+Acceptation : les tests Node couvrent chaque motif de rejet et le cas valide.
+
+## Réflexion & Décisions
+La validation reste côté code : la consigne seule ne garantit pas les variables. Sans limite définie, on demande seulement une version plus courte.",todo,1,,,,2026-12-07,2026-12-07T13:51:03.192Z,,,,,,,,STANDARD,AUTOPILOT,skill-ai-agents;skill-ts-strict,,,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/promptsConfig.ts"",""src/lib/aiTelemetry.ts"",""scripts/promptBudget.test.mjs""],""objective"":""Revue IA avec sortie JSON stricte et validée"",""constraints"":[""Délimiter le prompt relu et le traiter comme une donnée"",""Aucune relance automatique"",""Aucune écriture de réglages ou de fichiers"",""Ne pas journaliser le texte du prompt en télémétrie""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build""}"
+puls-19,pulse,cycl-6,Interface de revue et application sur validation,"Dans `PromptsEditor`, ajouter le bouton « Revue IA », l'état de chargement, l'erreur ou le motif de rejet, la critique, puis les textes avant/après avec leurs estimations et les boutons « Appliquer » et « Ignorer ».
+Acceptation : « Appliquer » modifie seulement le brouillon, et « Enregistrer » le persiste. Changer de prompt ou éditer le texte invalide la proposition.
+
+## Réflexion & Décisions
+Deux zones de texte côte à côte suffisent, sans bibliothèque de diff.",todo,2,,,,2026-12-07,2026-12-07T13:51:03.197Z,,,,,,,,STANDARD,COPILOT,skill-react-ui;skill-ai-agents,,,"{""contextFiles"":[""src/components/Modals.tsx"",""src/lib/ai.ts"",""src/lib/promptsConfig.ts""],""objective"":""Comparaison avant/après avec application explicite"",""constraints"":[""Jamais d'application automatique"",""Bouton désactivé pendant l'appel"",""Une réponse tardive ne s'applique pas à un autre prompt""],""doneCriteria"":""npm run build""}"
+puls-20,pulse,cycl-6,Recette avec un moteur réel et garde-fou dans le skill,"Lancer la revue sur un prompt de session riche en variables et sur un prompt court, avec le moteur configuré et, si disponible, le modèle local. Noter les échecs dans `.pulsesdeck/skills/skill-ai-agents.md`.
+Acceptation : les critères de succès de feat-3 sont vérifiés et les preuves jointes à la Gate.
+
+## Réflexion & Décisions
+Les tests purs ne montrent pas le comportement réel du modèle.",todo,3,,,,2026-12-07,2026-12-07T13:51:03.202Z,,,,,,,,LIGHT,COPILOT,skill-ai-agents,,,"{""contextFiles"":["".pulsesdeck/skills/skill-ai-agents.md""],""objective"":""Preuves de bout en bout pour la Gate"",""constraints"":[""Ne pas élargir au comptage exact ni au plafond de sortie""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build, puis recette manuelle validée""}"

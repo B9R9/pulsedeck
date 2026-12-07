@@ -24,8 +24,22 @@ function short(v: unknown, n = 160) {
 
 function toolSummary(name: string, input: any): string {
   if (!input) return name;
+  if ((name === "Bash" || name === "run_command") && typeof input.command === "string") {
+    const cmd = input.command.trim();
+    const label =
+      /\b(npm run|tsc|vitest|jest|node --test|cargo test)\b/.test(cmd)
+        ? "Build / Tests"
+        : /\.claude\/wf\//.test(cmd)
+          ? "Script workflow"
+          : /\bgit\b/.test(cmd)
+            ? "Git"
+            : /\b(grep|rg|ls|cat|head|tail|find)\b/.test(cmd)
+              ? "Exploration"
+              : "Commande";
+    return `${label} · ${short(cmd.split(/[;\n]/)[0], 80)}`;
+  }
   const key = input.file_path ?? input.path ?? input.command ?? input.pattern ?? input.url ?? input.description;
-  return key ? `${name} · ${short(key, 120)}` : name;
+  return key ? `${name} · ${short(key, 100)}` : name;
 }
 
 function Line({ raw, showHooks }: { raw: string; showHooks: boolean }) {

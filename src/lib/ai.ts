@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { classifyAiError, modelForSettings, recordAiEvent } from "./aiTelemetry";
 import type {
   FrictionScore,
   Project,
@@ -25,6 +26,7 @@ export interface PulseProposal {
 export interface CycleProposal {
   title: string;
   description: string;
+  files?: string[];
   retryBudget?: number;
   humanReviewMinutes?: number;
   pulses: PulseProposal[];
@@ -73,6 +75,7 @@ function parseCycleProposal(c: any, withPulses: boolean): CycleProposal {
   return {
     title: String(c?.title ?? "Cycle"),
     description: withRationale(String(c?.description ?? ""), c?.rationale),
+    files: Array.isArray(c?.files) ? c.files.map(String).filter(Boolean) : undefined,
     retryBudget: Number.isFinite(Number(c?.retryBudget)) ? Math.max(1, Math.floor(Number(c.retryBudget))) : undefined,
     humanReviewMinutes: Number.isFinite(Number(c?.humanReviewMinutes))
       ? Math.max(5, Math.floor(Number(c.humanReviewMinutes)))
@@ -84,6 +87,7 @@ function parseCycleProposal(c: any, withPulses: boolean): CycleProposal {
 export interface FeatureProposal {
   title: string;
   description: string;
+  files?: string[];
   frictionScore?: FrictionScore;
   appetiteMaxCycles?: number;
   initialHorizonMinutes?: number;
@@ -97,6 +101,7 @@ function parseFeatureProposal(f: any): FeatureProposal {
   return {
     title: String(f?.title ?? "Feature"),
     description: withRationale(String(f?.description ?? ""), f?.rationale),
+    files: Array.isArray(f?.files) ? f.files.map(String).filter(Boolean) : undefined,
     frictionScore: Number.isFinite(fr) && fr >= 1 && fr <= 5 ? (Math.floor(fr) as FrictionScore) : undefined,
     appetiteMaxCycles: Number.isFinite(ap) && ap >= 1 ? Math.floor(ap) : undefined,
     initialHorizonMinutes: Number.isFinite(hz) && hz >= 15 ? Math.floor(hz) : undefined,
@@ -114,7 +119,7 @@ export function buildProposeFeaturesPrompt(
   proximityBlock = "",
   skills: ProjectSkill[] = [],
 ): string {
-  const schema = `[{"title": "...", "description": "objectif, périmètre, critères de succès", "rationale": "pourquoi cette frontière de feature, friction choisie, risques et hors-périmètre", "frictionScore": 3, "appetiteMaxCycles": 2, "initialHorizonMinutes": 120, "dependsOnIndices": [0]}]`;
+  const schema = `[{"title": "...", "description": "objectif, périmètre, critères de succès", "files": ["src/..."], "rationale": "pourquoi cette frontière de feature, friction choisie, risques et hors-périmètre", "frictionScore": 3, "appetiteMaxCycles": 2, "initialHorizonMinutes": 120, "dependsOnIndices": [0]}]`;
   const instruction = resolvePrompt("ai_propose_features", project, settings, { ticketId: flow.id });
   return `${GROUNDING}
 
@@ -139,10 +144,11 @@ export async function proposeFeatures(
 ): Promise<FeatureProposal[]> {
   const proximity = await resolvePromptProximity(project, flow, []);
   const prompt = buildProposeFeaturesPrompt(project, flow, settings, proximity, skills);
-  const out = await askAi(projectCwd(project), prompt, settings);
-  const data = extractJson(out);
-  if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
-  return data.map(parseFeatureProposal);
+  return trackedAsk(project, settings, "propose_features", flow.id, prompt, (out) => {
+    const data = extractJson(out);
+    if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
+    return data.map(parseFeatureProposal);
+  });
 }
 
 function skillsCatalogBlock(skills: ProjectSkill[]): string {
@@ -167,6 +173,49 @@ const compactText = (s: string, max: number) => {
 const GROUNDING =
   "Consulte en priorité .pulsesdeck/code-graph.json (ou `node scripts/code-graph.mjs --query <mot>`) et n'ouvre que les fichiers P1/P2 utiles. Ne modifie aucun fichier.";
 
+async function trackedAsk<T>(
+  project: Project,
+  settings: Settings,
+  action: string,
+  ticketId: string | undefined,
+  prompt: string,
+  parse: (out: string) => T,
+): Promise<T> {
+  const t0 = Date.now();
+  let outputChars = 0;
+  try {
+    const out = await askAi(projectCwd(project), prompt, settings);
+    outputChars = out.length;
+    const res = parse(out);
+    await recordAiEvent(project, {
+      ticketId,
+      action,
+      engine: settings.engine,
+      model: modelForSettings(settings),
+      durationMs: Date.now() - t0,
+      ok: true,
+      promptChars: prompt.length,
+      outputChars,
+    });
+    return res;
+  } catch (err) {
+    const { errorType, errorMessage } = classifyAiError(err);
+    await recordAiEvent(project, {
+      ticketId,
+      action,
+      engine: settings.engine,
+      model: modelForSettings(settings),
+      durationMs: Date.now() - t0,
+      ok: false,
+      errorType,
+      errorMessage,
+      promptChars: prompt.length,
+      outputChars,
+    });
+    throw err;
+  }
+}
+
 /** Construit le prompt de découpe d'une feature en cycles (et optionnellement en pulses). */
 export function buildProposeCyclesPrompt(
   project: Project,
@@ -181,8 +230,8 @@ export function buildProposeCyclesPrompt(
     ? `\nUne pulse est une unité de travail atomique PULSE (LIGHT 5m, STANDARD 15m, HEAVY 35m), avec un résultat vérifiable.\nPrévois en général 2 à 5 cycles et 2 à 6 pulses par cycle.`
     : `\nPrévois en général 2 à 5 cycles (sans détailler les pulses).`;
   const schema = withPulses
-    ? `[{"title": "...", "description": "objectif de l'étape, critère de fin", "rationale": "pourquoi ce cycle et son ordre, hypothèses clés", "retryBudget": 5, "humanReviewMinutes": 20, "pulses": [${pulseSchema}]}]`
-    : `[{"title": "...", "description": "objectif de l'étape, critère de fin", "rationale": "pourquoi ce cycle et son ordre, hypothèses clés", "retryBudget": 5, "humanReviewMinutes": 20}]`;
+    ? `[{"title": "...", "description": "objectif de l'étape, critère de fin", "files": ["src/..."], "rationale": "pourquoi ce cycle et son ordre, hypothèses clés", "retryBudget": 5, "humanReviewMinutes": 20, "pulses": [${pulseSchema}]}]`
+    : `[{"title": "...", "description": "objectif de l'étape, critère de fin", "files": ["src/..."], "rationale": "pourquoi ce cycle et son ordre, hypothèses clés", "retryBudget": 5, "humanReviewMinutes": 20}]`;
   const instruction = resolvePrompt("ai_propose_cycles", project, settings, { ticketId: feature.id });
   return `${GROUNDING}
 
@@ -208,10 +257,11 @@ export async function proposeCycles(
 ): Promise<CycleProposal[]> {
   const proximity = await resolvePromptProximity(project, feature, []);
   const prompt = buildProposeCyclesPrompt(project, feature, withPulses, settings, proximity, skills);
-  const out = await askAi(projectCwd(project), prompt, settings);
-  const data = extractJson(out);
-  if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
-  return data.map((c: any) => parseCycleProposal(c, withPulses));
+  return trackedAsk(project, settings, "propose_cycles", feature.id, prompt, (out) => {
+    const data = extractJson(out);
+    if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
+    return data.map((c: any) => parseCycleProposal(c, withPulses));
+  });
 }
 
 /** Construit le prompt de découpe d'un cycle existant en pulses. */
@@ -249,10 +299,11 @@ export async function proposePulses(
 ): Promise<PulseProposal[]> {
   const proximity = await resolvePromptProximity(project, cycle, existing, feature?.body ?? "");
   const prompt = buildProposePulsesPrompt(project, feature, cycle, existing, settings, proximity, skills);
-  const out = await askAi(projectCwd(project), prompt, settings);
-  const data = extractJson(out);
-  if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
-  return data.map(parsePulseProposal);
+  return trackedAsk(project, settings, "propose_pulses", cycle.id, prompt, (out) => {
+    const data = extractJson(out);
+    if (!Array.isArray(data)) throw new Error("Réponse inattendue : " + out);
+    return data.map(parsePulseProposal);
+  });
 }
 
 export interface TicketSuggestion {
@@ -326,9 +377,11 @@ ${type === "bug" ? 'Ajoute "cause": "known" si la cause est identifiée ou plaus
   }
 Réponds UNIQUEMENT avec un objet JSON :
 {"title": "titre amélioré, court", "description": "markdown", "frictionScore": 2, "appetiteMaxCycles": 3, "retryBudget": 5, "humanReviewMinutes": 20, "weight": "STANDARD", "executionMode": "AUTOPILOT", "skillIds": [], "promptContract": {"contextFiles": [], "objective": "", "constraints": [], "doneCriteria": ""}, "links": [{"type": "related", "id": "XXX-1"}], "cause": "known", "cycles": [{"title": "...", "description": "...", "retryBudget": 5, "humanReviewMinutes": 20, "pulses": [{"title": "...", "description": "...", "weight": "STANDARD", "executionMode": "AUTOPILOT", "skillIds": [], "promptContract": {"contextFiles": [], "objective": "", "constraints": [], "doneCriteria": ""}}]}]}`;
-  const out = await askAi(projectCwd(project), prompt, settings);
-  const d: any = extractJson(out);
-  if (!d || Array.isArray(d)) throw new Error("Réponse inattendue : " + out);
+  const d: any = await trackedAsk(project, settings, "suggest_ticket", parent?.id, prompt, (out) => {
+    const parsed = extractJson(out);
+    if (!parsed || Array.isArray(parsed)) throw new Error("Réponse inattendue : " + out);
+    return parsed;
+  });
   const ids = new Set(all.map((t) => t.id));
   const rawF = Number(d.frictionScore);
   const frictionScore =
@@ -404,9 +457,11 @@ ${structure}
 Réponds UNIQUEMENT avec un objet JSON :
 {"frictionScore": 2, "appetiteMaxCycles": 3, "justification": "courte justification factuelle"}`;
 
-  const out = await askAi(projectCwd(project), prompt, settings);
-  const d: any = extractJson(out);
-  if (!d || Array.isArray(d)) throw new Error("Réponse inattendue : " + out);
+  const d: any = await trackedAsk(project, settings, "calibrate_friction", feature.id, prompt, (out) => {
+    const parsed = extractJson(out);
+    if (!parsed || Array.isArray(parsed)) throw new Error("Réponse inattendue : " + out);
+    return parsed;
+  });
   const rawScore = Number(d.frictionScore);
   const frictionScore = (Number.isFinite(rawScore) ? Math.min(5, Math.max(1, Math.round(rawScore))) : 2) as FrictionScore;
   const rawAppetite = Number(d.appetiteMaxCycles);

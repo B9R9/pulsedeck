@@ -1,4 +1,5 @@
-import type { FrictionScore, Project, ProjectSkill, PulseWeight, Ticket } from "./types";
+import type { AiCallEvent } from "./aiTelemetry";
+import type { FrictionScore, Project, ProjectSkill, PulseCalibration, PulseWeight, SessionRecord, Ticket } from "./types";
 
 export const PULSE_WEIGHT_MINUTES: Record<PulseWeight, number> = {
   LIGHT: 5,
@@ -74,11 +75,22 @@ export interface FeatureSpanResult {
   cycles: CycleSpan[];
 }
 
+export function weightMinutes(weight: PulseWeight, cal?: PulseCalibration): number {
+  const custom = cal?.weights?.[weight];
+  return typeof custom === "number" && Number.isFinite(custom) && custom > 0 ? custom : PULSE_WEIGHT_MINUTES[weight];
+}
+
+export function frictionMultiplier(score: FrictionScore, cal?: PulseCalibration): number {
+  const custom = cal?.frictions?.[score];
+  return typeof custom === "number" && Number.isFinite(custom) && custom > 0 ? custom : FRICTION_MULTIPLIER[score];
+}
+
 export interface ComputePulseSpanInput {
   feature: Ticket;
   cycles: Ticket[];
   pulses: Ticket[];
   skills?: ProjectSkill[];
+  calibration?: PulseCalibration;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -104,7 +116,7 @@ function computeSkillFactor(cyclePulses: Ticket[], skillsById: Map<string, Proje
  */
 export function computePulseSpan(input: ComputePulseSpanInput): FeatureSpanResult {
   const frictionScore: FrictionScore = input.feature.frictionScore ?? 2;
-  const kF = FRICTION_MULTIPLIER[frictionScore];
+  const kF = frictionMultiplier(frictionScore, input.calibration);
   const skillsById = new Map<string, ProjectSkill>();
   for (const s of input.skills ?? []) {
     skillsById.set(s.id, s);
@@ -133,7 +145,7 @@ export function computePulseSpan(input: ComputePulseSpanInput): FeatureSpanResul
 
     const pulseItems: PulseSpanItem[] = cyclePulses.map((p) => {
       const weight: PulseWeight = p.weight ?? "STANDARD";
-      const base = PULSE_WEIGHT_MINUTES[weight];
+      const base = weightMinutes(weight, input.calibration);
       const initial = base * kF * sC;
       const retries = Math.max(0, p.retryCount ?? 0);
       const isDone = p.status === "done";
@@ -570,4 +582,235 @@ export function computePulseAlerts(
   }
 
   return alerts;
+}
+
+// ---------- Analytics & Calibration PULSE (temps réel, frictions, workflows, moteurs) ----------
+
+export interface WeightStat {
+  weight: PulseWeight;
+  count: number;
+  doneCount: number;
+  timedCount: number;
+  estimatedMin: number;
+  avgActualMin: number | null;
+  avgRetries: number;
+  failedCount: number;
+}
+
+export interface FrictionStat {
+  friction: FrictionScore;
+  multiplier: number;
+  featureCount: number;
+  pulseCount: number;
+  doneTimedCount: number;
+  avgEstimatedMin: number | null;
+  avgActualMin: number | null;
+  retriesTotal: number;
+  bugsCount: number;
+  cbTrippedCount: number;
+}
+
+export interface WorkflowStat {
+  workflow: string;
+  ticketCount: number;
+  doneCount: number;
+  failedCount: number;
+  avgActualMin: number | null;
+  avgRetries: number;
+  sessionCount: number;
+  sessionErrorCount: number;
+  failingSteps: Array<{ step: string; count: number }>;
+}
+
+export interface EngineStat {
+  engine: string;
+  totalCalls: number;
+  successCount: number;
+  errorCount: number;
+  avgDurationMs: number | null;
+  errorsByType: Record<string, number>;
+}
+
+/** Retourne la friction de la feature parente (directe ou via cycle). */
+function resolveFrictionForTicket(t: Ticket, byId: Map<string, Ticket>): FrictionScore {
+  if (t.frictionScore) return t.frictionScore;
+  let cur: Ticket | undefined = t;
+  while (cur?.parent) {
+    const p = byId.get(cur.parent);
+    if (!p) break;
+    if (p.frictionScore) return p.frictionScore;
+    cur = p;
+  }
+  return 2;
+}
+
+export function computeWeightAndFrictionStats(
+  tickets: Ticket[],
+  cal?: PulseCalibration,
+): { weights: WeightStat[]; frictions: FrictionStat[] } {
+  const byId = new Map(tickets.map((t) => [t.id, t]));
+  const leaves = tickets.filter((t) => t.type === "pulse" || t.type === "bug");
+
+  const weights: WeightStat[] = (["LIGHT", "STANDARD", "HEAVY"] as PulseWeight[]).map((w) => {
+    const items = leaves.filter((t) => (t.weight ?? "STANDARD") === w);
+    const done = items.filter((t) => t.status === "done");
+    const timed = items.filter((t) => t.actualDurationSeconds !== undefined && t.actualDurationSeconds > 0);
+    const avgActualMin = timed.length
+      ? round2(timed.reduce((a, t) => a + (t.actualDurationSeconds ?? 0) / 60, 0) / timed.length)
+      : null;
+    const avgRetries = items.length
+      ? round2(items.reduce((a, t) => a + Math.max(0, t.retryCount ?? 0), 0) / items.length)
+      : 0;
+    return {
+      weight: w,
+      count: items.length,
+      doneCount: done.length,
+      timedCount: timed.length,
+      estimatedMin: weightMinutes(w, cal),
+      avgActualMin,
+      avgRetries,
+      failedCount: items.filter((t) => t.status === "failed").length,
+    };
+  });
+
+  const features = tickets.filter((t) => t.type === "feature" || t.type === "flow");
+  const cycles = tickets.filter((t) => t.type === "cycle");
+
+  const frictions: FrictionStat[] = ([1, 2, 3, 4, 5] as FrictionScore[]).map((f) => {
+    const mult = frictionMultiplier(f, cal);
+    const fFeats = features.filter((t) => (t.frictionScore ?? 2) === f);
+    const fLeaves = leaves.filter((t) => resolveFrictionForTicket(t, byId) === f);
+    const fCycles = cycles.filter((c) => resolveFrictionForTicket(c, byId) === f);
+    const timed = fLeaves.filter((t) => t.actualDurationSeconds !== undefined && t.actualDurationSeconds > 0);
+    const avgEstimatedMin = fLeaves.length
+      ? round2(
+          fLeaves.reduce((a, t) => a + weightMinutes(t.weight ?? "STANDARD", cal) * mult, 0) / fLeaves.length,
+        )
+      : null;
+    const avgActualMin = timed.length
+      ? round2(timed.reduce((a, t) => a + (t.actualDurationSeconds ?? 0) / 60, 0) / timed.length)
+      : null;
+    return {
+      friction: f,
+      multiplier: mult,
+      featureCount: fFeats.length,
+      pulseCount: fLeaves.length,
+      doneTimedCount: timed.length,
+      avgEstimatedMin,
+      avgActualMin,
+      retriesTotal: fLeaves.reduce((a, t) => a + Math.max(0, t.retryCount ?? 0), 0),
+      bugsCount: fLeaves.filter((t) => t.type === "bug").length,
+      cbTrippedCount: fCycles.filter((c) => c.circuitBreakerTripped).length,
+    };
+  });
+
+  return { weights, frictions };
+}
+
+/** Propose des poids (min) recalibrés à partir de la moyenne réelle des pulses chronométrées. */
+export function suggestWeightCalibration(tickets: Ticket[], cal?: PulseCalibration): Record<PulseWeight, number> {
+  const { weights } = computeWeightAndFrictionStats(tickets, cal);
+  const out = {
+    LIGHT: weightMinutes("LIGHT", cal),
+    STANDARD: weightMinutes("STANDARD", cal),
+    HEAVY: weightMinutes("HEAVY", cal),
+  };
+  for (const w of weights) {
+    if (w.timedCount >= 2 && w.avgActualMin !== null) {
+      out[w.weight] = Math.max(2, Math.round(w.avgActualMin));
+    }
+  }
+  return out;
+}
+
+export function computeWorkflowAndEngineStats(
+  tickets: Ticket[],
+  sessions: SessionRecord[],
+  aiEvents: AiCallEvent[],
+  extractSteps?: (session: SessionRecord, wf: string) => Array<{ step: string; status: string }>,
+): { workflows: WorkflowStat[]; engines: EngineStat[] } {
+  const byId = new Map(tickets.map((t) => [t.id, t]));
+  const wfNames = new Set<string>();
+  for (const t of tickets) if (t.workflow?.trim()) wfNames.add(t.workflow.trim());
+  for (const wf of ["wf-pulse", "wf-cycle", "wf-feat", "wf-fix", "wf-debug"]) wfNames.add(wf);
+
+  const sessionsByWf = new Map<string, SessionRecord[]>();
+  for (const s of sessions) {
+    const tk = byId.get(s.meta.ticketId);
+    const wf = tk?.workflow?.trim() || (tk?.type === "bug" ? (tk.cause === "unknown" ? "wf-debug" : "wf-fix") : tk?.type === "cycle" ? "wf-cycle" : tk?.type === "feature" || tk?.type === "flow" ? "wf-feat" : "wf-pulse");
+    const list = sessionsByWf.get(wf) ?? [];
+    list.push(s);
+    sessionsByWf.set(wf, list);
+  }
+
+  const workflows: WorkflowStat[] = [...wfNames]
+    .map((wf) => {
+      const tks = tickets.filter((t) => {
+        const eff = t.workflow?.trim() || (t.type === "bug" ? (t.cause === "unknown" ? "wf-debug" : "wf-fix") : t.type === "cycle" ? "wf-cycle" : t.type === "feature" || t.type === "flow" ? "wf-feat" : "wf-pulse");
+        return eff === wf;
+      });
+      const timed = tks.filter((t) => t.actualDurationSeconds !== undefined && t.actualDurationSeconds > 0);
+      const sess = sessionsByWf.get(wf) ?? [];
+      let sessionErrorCount = 0;
+      const stepFailCounts = new Map<string, number>();
+
+      for (const s of sess) {
+        if (!s.running && s.exitCode !== null && s.exitCode !== 0) sessionErrorCount++;
+        if (extractSteps) {
+          for (const st of extractSteps(s, wf)) {
+            if (st.status === "error" || st.status === "failed") {
+              stepFailCounts.set(st.step, (stepFailCounts.get(st.step) ?? 0) + 1);
+            }
+          }
+        }
+      }
+
+      return {
+        workflow: wf,
+        ticketCount: tks.length,
+        doneCount: tks.filter((t) => t.status === "done").length,
+        failedCount: tks.filter((t) => t.status === "failed").length,
+        avgActualMin: timed.length
+          ? round2(timed.reduce((a, t) => a + (t.actualDurationSeconds ?? 0) / 60, 0) / timed.length)
+          : null,
+        avgRetries: tks.length
+          ? round2(tks.reduce((a, t) => a + Math.max(0, t.retryCount ?? 0), 0) / tks.length)
+          : 0,
+        sessionCount: sess.length,
+        sessionErrorCount,
+        failingSteps: [...stepFailCounts.entries()]
+          .map(([step, count]) => ({ step, count }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 4),
+      };
+    })
+    .filter((w) => w.ticketCount > 0 || w.sessionCount > 0)
+    .sort((a, b) => b.ticketCount + b.sessionCount - (a.ticketCount + a.sessionCount));
+
+  const engineNames = new Set<string>(["claude", "agy", "local"]);
+  for (const ev of aiEvents) engineNames.add(ev.engine);
+  const engines: EngineStat[] = [...engineNames]
+    .map((eng) => {
+      const evs = aiEvents.filter((e) => e.engine === eng);
+      const errorsByType: Record<string, number> = {};
+      for (const e of evs) {
+        if (!e.ok) {
+          const k = e.errorType ?? "unknown";
+          errorsByType[k] = (errorsByType[k] ?? 0) + 1;
+        }
+      }
+      return {
+        engine: eng,
+        totalCalls: evs.length,
+        successCount: evs.filter((e) => e.ok).length,
+        errorCount: evs.filter((e) => !e.ok).length,
+        avgDurationMs: evs.length
+          ? Math.round(evs.reduce((a, e) => a + e.durationMs, 0) / evs.length)
+          : null,
+        errorsByType,
+      };
+    })
+    .filter((e) => e.totalCalls > 0);
+
+  return { workflows, engines };
 }

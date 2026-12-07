@@ -1,5 +1,6 @@
 import type { Project, PromptTrigger, Settings, Ticket } from "./types";
 import { STATUS_LABELS, TYPE_LABELS } from "./types";
+import { classifyAiError, modelForSettings, recordAiEvent } from "./aiTelemetry";
 import { askAi, projectCwd } from "./vault";
 import { resolvePrompt } from "./promptsConfig";
 import { resolveAggregatedProximity, resolvePromptProximity } from "./proximity";
@@ -13,8 +14,13 @@ export interface FeatureAgent {
   defaultPrompt: string;
 }
 
+const compactBody = (s: string, max: number) => {
+  const t = s.trim();
+  return t.length <= max ? t : `${t.slice(0, max).trimEnd()}\n… [tronqué, ${t.length} car.]`;
+};
+
 const GROUNDING =
-  "Avant de répondre, consulte en priorité .pulsesdeck/code-graph.json (ou `node scripts/code-graph.mjs --query <mot>`) et docs/code-map.md s'ils existent, puis n'ouvre que les fichiers concernés (P1/P2) pour ancrer ton analyse dans l'existant. Ne modifie aucun fichier.";
+  "Consulte en priorité .pulsesdeck/code-graph.json (ou `node scripts/code-graph.mjs --query <mot>`) et n'ouvre que les fichiers concernés (P1/P2). Ne modifie aucun fichier.";
 
 export const FEATURE_AGENTS: FeatureAgent[] = [
   {
@@ -136,7 +142,7 @@ export function buildFeatureAgentPrompt(
     : "";
   const parentBlock =
     (isCycle || isPulse) && parent
-      ? `${TYPE_LABELS[parent.type]} parent ${parent.id} — ${parent.title}\n${parent.body || "(pas de description)"}`
+      ? `${TYPE_LABELS[parent.type]} parent ${parent.id} — ${parent.title}\n${compactBody(parent.body || "(pas de description)", 2500)}`
       : null;
   const ticketHeader = `${TYPE_LABELS[ticket.type]} ${ticket.id} — ${ticket.title}`;
   const proximityBlock = proximityOverride ?? resolveAggregatedProximity(ticket, children);
@@ -144,9 +150,9 @@ export function buildFeatureAgentPrompt(
   return [
     GROUNDING,
     instruction,
-    `Projet : ${project.name}\n${project.body || "(pas de description projet)"}`,
+    `Projet : ${project.name}\n${compactBody(project.body || "(pas de description projet)", 1200)}`,
     ...(parentBlock ? [parentBlock] : []),
-    `${ticketHeader}\n${ticket.body || "(pas de description)"}${childrenBlock}`,
+    `${ticketHeader}\n${compactBody(ticket.body || "(pas de description)", 5000)}${childrenBlock}`,
     ...(proximityBlock ? [proximityBlock] : []),
     "Réponds en français, de façon structurée, concise et actionnable (listes courtes, fichiers exacts si trouvés).",
   ].join("\n\n");
@@ -185,8 +191,36 @@ export async function runFeatureAgent(
 ): Promise<string> {
   const proximity = await resolvePromptProximity(project, ticket, children, parent?.body ?? "");
   const prompt = buildFeatureAgentPrompt(agent, project, ticket, children, customInstruction, parent, settings, proximity);
-  const out = await askAi(projectCwd(project), prompt, settings);
-  const trimmed = out.trim();
-  setFeatureAgentResult(project.slug, ticket.id, agent.id, trimmed);
-  return trimmed;
+  const t0 = Date.now();
+  try {
+    const out = await askAi(projectCwd(project), prompt, settings);
+    const trimmed = out.trim();
+    await recordAiEvent(project, {
+      ticketId: ticket.id,
+      action: `agent:${agent.id}`,
+      engine: settings.engine,
+      model: modelForSettings(settings),
+      durationMs: Date.now() - t0,
+      ok: true,
+      promptChars: prompt.length,
+      outputChars: trimmed.length,
+    });
+    setFeatureAgentResult(project.slug, ticket.id, agent.id, trimmed);
+    return trimmed;
+  } catch (err) {
+    const { errorType, errorMessage } = classifyAiError(err);
+    await recordAiEvent(project, {
+      ticketId: ticket.id,
+      action: `agent:${agent.id}`,
+      engine: settings.engine,
+      model: modelForSettings(settings),
+      durationMs: Date.now() - t0,
+      ok: false,
+      errorType,
+      errorMessage,
+      promptChars: prompt.length,
+      outputChars: 0,
+    });
+    throw err;
+  }
 }

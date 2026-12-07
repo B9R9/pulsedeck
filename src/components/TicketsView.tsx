@@ -76,6 +76,7 @@ function TicketDoneSummary({
   onSelect: (id: string) => void;
 }) {
   const [showAllFiles, setShowAllFiles] = useState(false);
+  const [showRawCmds, setShowRawCmds] = useState(false);
 
   const summary = useMemo(() => {
     const under = pulsesUnder(tickets, ticket);
@@ -86,6 +87,8 @@ function TicketDoneSummary({
 
     const commands: string[] = [];
     const seenCmd = new Set<string>();
+    const cmdBuckets = { explore: 0, testBuild: 0, git: 0, wf: 0, other: 0 };
+    let failedCmds = 0;
     let lastReport = "";
     for (const s of sessions) {
       const evs = sessionEvents(s);
@@ -99,15 +102,23 @@ function TicketDoneSummary({
         }
       }
       for (const ev of evs) {
+        if (ev.kind === "result" && ev.isError) failedCmds++;
         if (ev.kind !== "use") continue;
         if (ev.name !== "Bash" && ev.name !== "run_command") continue;
         const cmd = typeof ev.input?.command === "string" ? ev.input.command.trim() : "";
-        if (!cmd || seenCmd.has(cmd)) continue;
-        seenCmd.add(cmd);
-        commands.push(cmd);
+        if (!cmd) continue;
+        if (/\b(npm run|tsc|vitest|jest|node --test|cargo test)\b/.test(cmd)) cmdBuckets.testBuild++;
+        else if (/\.claude\/wf\//.test(cmd)) cmdBuckets.wf++;
+        else if (/\bgit\b/.test(cmd)) cmdBuckets.git++;
+        else if (/\b(grep|rg|ls|cat|head|tail|find)\b/.test(cmd)) cmdBuckets.explore++;
+        else cmdBuckets.other++;
+        if (!seenCmd.has(cmd)) {
+          seenCmd.add(cmd);
+          commands.push(cmd);
+        }
       }
     }
-    return { under, donePulses, touched, readCount, commands, lastReport };
+    return { under, donePulses, touched, readCount, commands, cmdBuckets, failedCmds, lastReport };
   }, [ticket, tickets, sessions]);
 
   const relPath = (p: string) => {
@@ -192,17 +203,36 @@ function TicketDoneSummary({
 
           {summary.commands.length > 0 && (
             <div className="tv-done-block">
-              <div className="tv-done-sub">Commandes exécutées ({summary.commands.length})</div>
-              <div className="tv-done-cmds">
-                {summary.commands.slice(0, 6).map((cmd, i) => (
-                  <code key={i} className="tv-done-cmd" title={cmd}>
-                    $ {cmd}
-                  </code>
-                ))}
-                {summary.commands.length > 6 && (
-                  <div className="tv-none">+{summary.commands.length - 6} autre(s) commande(s)</div>
+              <div className="tv-done-sub" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <span>Commandes exécutées ({summary.commands.length})</span>
+                <button type="button" className="tv-chip" onClick={() => setShowRawCmds((v) => !v)}>
+                  {showRawCmds ? "Masquer le détail brut" : "Voir le détail brut"}
+                </button>
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 11, marginBottom: showRawCmds ? 6 : 0 }}>
+                {summary.cmdBuckets.explore > 0 && <span className="tv-chip">🔍 Exploration : {summary.cmdBuckets.explore}</span>}
+                {summary.cmdBuckets.testBuild > 0 && <span className="tv-chip">🧪 Build/Tests : {summary.cmdBuckets.testBuild}</span>}
+                {summary.cmdBuckets.git > 0 && <span className="tv-chip">🔀 Git : {summary.cmdBuckets.git}</span>}
+                {summary.cmdBuckets.wf > 0 && <span className="tv-chip">⚙ Scripts wf : {summary.cmdBuckets.wf}</span>}
+                {summary.cmdBuckets.other > 0 && <span className="tv-chip">🔧 Autres : {summary.cmdBuckets.other}</span>}
+                {summary.failedCmds > 0 && (
+                  <span className="tv-chip" style={{ color: "#f87171", borderColor: "rgba(248,113,113,0.45)" }}>
+                    ✗ Rejetées / en erreur : {summary.failedCmds}
+                  </span>
                 )}
               </div>
+              {showRawCmds && (
+                <div className="tv-done-cmds">
+                  {summary.commands.slice(0, 12).map((cmd, i) => (
+                    <code key={i} className="tv-done-cmd" title={cmd}>
+                      $ {cmd.length > 140 ? `${cmd.slice(0, 137)}…` : cmd}
+                    </code>
+                  ))}
+                  {summary.commands.length > 12 && (
+                    <div className="tv-none">+{summary.commands.length - 12} autre(s) commande(s)</div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
