@@ -306,10 +306,16 @@ export async function resolvePromptProximity(
   allTickets: Ticket[],
   extraText = "",
 ): Promise<string> {
+  if (parseProximity(ticket.body)) return "";
   const { scope, inheritedFromCount } = resolveTicketProximity(ticket, allTickets);
-  if (scope) return inheritedFromCount > 0 ? formatProximityMarkdown(scope) : "";
+  if (scope && inheritedFromCount > 0) return formatProximityMarkdown(scope);
 
-  const seeds = extractMentionedPaths(`${ticket.title}\n${ticket.body}\n${extraText}`);
+  const seeds = Array.from(
+    new Set([
+      ...(ticket.promptContract?.contextFiles ?? []),
+      ...extractMentionedPaths(`${ticket.title}\n${ticket.body}\n${extraText}`),
+    ]),
+  );
   if (!seeds.length) return "";
   try {
     const raw = await api.readAbs(`${projectCwd(project)}/.pulsesdeck/code-graph.json`, 2_000_000);
