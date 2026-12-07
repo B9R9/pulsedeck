@@ -565,6 +565,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             });
           }
         }
+        const elapsedSec = rec?.meta.startedAt
+          ? Math.max(1, Math.round((Date.now() - rec.meta.startedAt) / 1000))
+          : undefined;
+        if (elapsedSec !== undefined) {
+          pulse.actualDurationSeconds = (pulse.actualDurationSeconds ?? 0) + elapsedSec;
+        }
+        if (!success) {
+          pulse.retryCount = (pulse.retryCount ?? 0) + 1;
+        }
         pulse.status = success ? (r.mode === "auto" ? "done" : "testing") : "failed";
         if (!success) pulse.body = appendFailureNote(pulse.body, String(res?.result ?? "") || `Code de sortie ${code ?? "inconnu"}.`);
         await saveTicket(pulse);
@@ -633,6 +642,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...tok,
         });
       }
+    }
+    const elapsedSec = rec.meta.startedAt
+      ? Math.max(1, Math.round((Date.now() - rec.meta.startedAt) / 1000))
+      : undefined;
+    if (elapsedSec !== undefined) {
+      t.actualDurationSeconds = (t.actualDurationSeconds ?? 0) + elapsedSec;
+    }
+    if (!success) {
+      t.retryCount = (t.retryCount ?? 0) + 1;
     }
     t.status = success ? (p?.mode === "auto" ? "done" : "testing") : "failed";
     if (!success) {

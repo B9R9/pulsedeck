@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T14:09:37.039Z",
-  "sha": "9518fa3",
+  "generatedAt": "2026-12-07T14:10:12.241Z",
+  "sha": "a987acb",
   "stats": {
     "totalFiles": 77,
-    "parsed": 2,
-    "reused": 75
+    "parsed": 1,
+    "reused": 76
   },
   "analysis": {
     "totalFunctions": 524,
@@ -37,8 +37,8 @@
         "exported": true,
         "callers": 1,
         "calls": 32,
-        "complexity": 179,
-        "lines": 601,
+        "complexity": 190,
+        "lines": 619,
         "sensitiveTags": [
           "exec",
           "fs-write",
@@ -47,7 +47,7 @@
         ],
         "reasons": [
           "connexions (33)",
-          "complexe (C:179, L:601)",
+          "complexe (C:190, L:619)",
           "sensible (exec, fs-write, auth/perm, network/ipc)"
         ],
         "score": 87
@@ -8664,7 +8664,7 @@
       ]
     },
     "src/lib/store.tsx": {
-      "hash": "5d668852b36c",
+      "hash": "f886ca1088df",
       "lang": "ts",
       "exports": [
         "PlanOptions",
@@ -8803,8 +8803,8 @@
             "src/lib/vault.ts#childrenOf",
             "src/lib/vault.ts#newTicket"
           ],
-          "lines": 601,
-          "complexity": 179,
+          "lines": 619,
+          "complexity": 190,
           "sensitiveTags": [
             "exec",
             "fs-write",
