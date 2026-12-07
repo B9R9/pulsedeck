@@ -4,6 +4,7 @@ import {
   clearAiEvents,
   clearTokenLedger,
   detectSessionEngine,
+  detectSessionFailure,
   detectSessionModel,
   engineDisplayName,
   extractSessionTokens,
@@ -63,8 +64,6 @@ export function PulseAnalyticsPanel() {
     [tickets, sessions, aiEvents],
   );
 
-  const recentErrors = useMemo(() => aiEvents.filter((e) => !e.ok).slice(0, 15), [aiEvents]);
-
   // Fusionner le ledger persisté avec les sessions en mémoire (pour voir immédiatement la dernière session lancée).
   const mergedLedger = useMemo(() => {
     const knownSids = new Set(ledger.map((e) => e.sessionId).filter(Boolean));
@@ -75,6 +74,7 @@ export function PulseAnalyticsPanel() {
       const tok = extractSessionTokens(s.lines);
       const detEng = detectSessionEngine(s.lines);
       const detModel = detectSessionModel(s.lines);
+      const liveFail = s.running ? null : detectSessionFailure(s.lines, s.exitCode);
       liveEntries.push({
         id: `live-${s.meta.sessionId}`,
         ts: new Date(s.meta.startedAt).toISOString(),
@@ -86,7 +86,8 @@ export function PulseAnalyticsPanel() {
         model: detModel,
         durationSec: s.running ? Math.max(1, Math.round((Date.now() - s.meta.startedAt) / 1000)) : undefined,
         sessionId: s.meta.sessionId,
-        ok: s.running || s.exitCode === 0,
+        ok: s.running || (!liveFail && s.exitCode === 0),
+        errorReason: liveFail ?? undefined,
         inputTokens: tok?.inputTokens ?? 0,
         outputTokens: tok?.outputTokens ?? 0,
         cacheReadTokens: tok?.cacheReadTokens ?? 0,
@@ -104,6 +105,43 @@ export function PulseAnalyticsPanel() {
     [mergedLedger, engineFilter],
   );
 
+  const recentErrors = useMemo(() => {
+    const out: { id: string; ts: string; engine: string; action: string; ticketId?: string; errorType: string; durationSec?: number; message: string }[] = [];
+    const seen = new Set<string>();
+    for (const ev of aiEvents) {
+      if (ev.ok) continue;
+      const key = `${ev.ticketId ?? ""}:${ev.action}:${ev.ts.slice(0, 16)}`;
+      seen.add(key);
+      out.push({
+        id: ev.id,
+        ts: ev.ts,
+        engine: ev.engine,
+        action: ev.action,
+        ticketId: ev.ticketId,
+        errorType: ev.errorType ?? "unknown",
+        durationSec: ev.durationMs ? Math.round(ev.durationMs / 1000) : undefined,
+        message: ev.errorMessage ?? "Échec",
+      });
+    }
+    for (const le of filteredLedger) {
+      if (le.ok) continue;
+      const key = `${le.ticketId ?? ""}:${le.action}:${le.ts.slice(0, 16)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        id: le.id,
+        ts: le.ts,
+        engine: le.engine,
+        action: le.action,
+        ticketId: le.ticketId,
+        errorType: le.source,
+        durationSec: le.durationSec,
+        message: le.errorReason ?? "Session terminée en échec",
+      });
+    }
+    return out.sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 20);
+  }, [aiEvents, filteredLedger]);
+
   const lastSessionEntry = useMemo(
     () => mergedLedger.find((e) => e.source === "session" || e.source === "terminal") ?? mergedLedger[0] ?? null,
     [mergedLedger],
@@ -116,6 +154,7 @@ export function PulseAnalyticsPanel() {
     let cacheCreate = 0;
     let costUsd = 0;
     let exactCount = 0;
+    let failCount = 0;
     for (const e of filteredLedger) {
       input += e.inputTokens;
       output += e.outputTokens;
@@ -123,6 +162,7 @@ export function PulseAnalyticsPanel() {
       cacheCreate += e.cacheCreationTokens;
       costUsd += e.costUsd ?? 0;
       if (e.exact) exactCount++;
+      if (!e.ok) failCount++;
     }
     return {
       input,
@@ -133,6 +173,7 @@ export function PulseAnalyticsPanel() {
       costUsd,
       exactCount,
       estCount: filteredLedger.length - exactCount,
+      failCount,
     };
   }, [filteredLedger]);
 
@@ -216,6 +257,11 @@ export function PulseAnalyticsPanel() {
               <span className="tv-chip">💵 Coût : <b>{lastSessionEntry.costUsd.toFixed(2)} $</b></span>
             )}
           </div>
+          {!lastSessionEntry.ok && lastSessionEntry.errorReason && (
+            <div style={{ marginTop: 6, fontSize: 11.5, color: "#fca5a5" }}>
+              ✗ {lastSessionEntry.errorReason}
+            </div>
+          )}
         </div>
       )}
 
@@ -271,6 +317,12 @@ export function PulseAnalyticsPanel() {
           <div style={{ padding: 8, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, fontSize: 12 }}>
             <div style={{ fontSize: 11, opacity: 0.7 }}>Coût cumulé</div>
             <b style={{ color: "#fbbf24" }}>{tokenSummary.costUsd.toFixed(2)} $</b>
+          </div>
+          <div style={{ padding: 8, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, fontSize: 12 }}>
+            <div style={{ fontSize: 11, opacity: 0.7 }}>Échecs</div>
+            <b style={{ color: tokenSummary.failCount > 0 ? "#f87171" : "#34d399" }}>
+              {tokenSummary.failCount} / {filteredLedger.length}
+            </b>
           </div>
         </div>
         {filteredLedger.length > 0 && (
@@ -347,8 +399,9 @@ export function PulseAnalyticsPanel() {
                             <td style={{ padding: "5px 6px", fontWeight: 600 }}>{r.total.toLocaleString()}</td>
                             <td style={{ padding: "5px 6px" }}>{r.durationSec > 0 ? `${Math.round(r.durationSec / 60)}m (${r.durationSec}s)` : "—"}</td>
                             <td style={{ padding: "5px 6px" }}>{r.costUsd > 0 ? `${r.costUsd.toFixed(2)} $` : "—"}</td>
-                            <td style={{ padding: "5px 6px" }}>
+                            <td style={{ padding: "5px 6px", color: r.okCount < r.calls ? "#f87171" : "#34d399" }}>
                               {r.okCount}/{r.calls}
+                              {r.okCount < r.calls ? ` (${r.calls - r.okCount} échec${r.calls - r.okCount > 1 ? "s" : ""})` : ""}
                             </td>
                           </tr>
                         ))}
@@ -456,10 +509,10 @@ export function PulseAnalyticsPanel() {
                   border: "1px solid rgba(239,68,68,0.28)",
                 }}
               >
-                <b>[{ev.engine}]</b> {ev.action}
-                {ev.ticketId ? ` (${ev.ticketId})` : ""} · <code>{ev.errorType ?? "unknown"}</code> ·{" "}
-                {(ev.durationMs / 1000).toFixed(1)}s ·{" "}
-                <span style={{ opacity: 0.8 }}>{ev.errorMessage}</span>
+                <b>[{engineDisplayName(ev.engine)}]</b> {ev.action}
+                {ev.ticketId ? ` (${ev.ticketId})` : ""} · <code>{ev.errorType}</code>
+                {ev.durationSec !== undefined ? ` · ${ev.durationSec}s` : ""} ·{" "}
+                <span style={{ opacity: 0.85 }}>{ev.message}</span>
               </div>
             ))}
           </div>

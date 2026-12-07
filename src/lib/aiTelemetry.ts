@@ -165,6 +165,7 @@ export interface TokenLedgerEntry extends TokenUsage {
   durationSec?: number;
   sessionId?: string;
   ok: boolean;
+  errorReason?: string;
 }
 
 const TRACE_REL = ".pulsesdeck/logs/trace.jsonl";
@@ -237,6 +238,44 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
     };
   }
 
+  return null;
+}
+
+/** Détecte si une session a échoué (code != 0, jetski auto-denied, status != SUCCESS, is_error) et retourne la raison. */
+export function detectSessionFailure(lines: string[], exitCode: number | null): string | null {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i];
+    if (!l) continue;
+    try {
+      const j = JSON.parse(l);
+      if (j?.event === "result" && j?.result && j.result.status && j.result.status !== "SUCCESS") {
+        const msg = typeof j.result.response === "string" && j.result.response.trim() ? j.result.response.trim() : String(j.result.status);
+        return msg.slice(0, 300);
+      }
+      if (j?.type === "result" && j?.is_error) {
+        const msg = typeof j.result === "string" && j.result.trim() ? j.result.trim() : "Erreur retournée par l'agent";
+        return msg.slice(0, 300);
+      }
+      if (j?.type === "stderr" && typeof j.text === "string" && /jetski: no output produced|auto-denied/i.test(j.text)) {
+        return j.text.trim().slice(0, 300);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  if (exitCode !== null && exitCode !== 0) {
+    for (let i = lines.length - 1; i >= 0; i--) {
+      try {
+        const j = JSON.parse(lines[i]);
+        if (j?.type === "stderr" && typeof j.text === "string" && j.text.trim()) {
+          return `Code ${exitCode} — ${j.text.trim().slice(0, 260)}`;
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    return `Code de sortie ${exitCode}`;
+  }
   return null;
 }
 

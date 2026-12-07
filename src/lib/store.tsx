@@ -7,11 +7,14 @@ import type { HudActionPayload, HudSyncPayload } from "./multiscreen";
 import { proposeCycles, proposeFeatures, proposePulses } from "./ai";
 import {
   appendTraceLog,
+  classifyAiError,
   detectSessionEngine,
+  detectSessionFailure,
   detectSessionModel,
   extractSessionResumeId,
   extractSessionTokens,
   modelForSettings,
+  recordAiEvent,
   recordTokenUsage,
   saveSessionRawLog,
 } from "./aiTelemetry";
@@ -658,22 +661,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             tokens: tok ?? undefined,
             logPath: logPath ?? undefined,
           });
-          if (tok) {
-            const detEng = detectSessionEngine(lines);
-            const detModel = detectSessionModel(lines) ?? modelForSettings(settingsRef.current);
-            const dur = rec?.meta.startedAt ? Math.max(1, Math.round((Date.now() - rec.meta.startedAt) / 1000)) : undefined;
-            await recordTokenUsage(proj, {
-              source: "session",
-              action: `session:${pulse.type}`,
-              ticketId: pulse.id,
-              engine: detEng !== "—" ? detEng : settingsRef.current.engine,
-              model: detModel,
-              durationSec: dur,
-              sessionId,
-              ok: success,
-              ...tok,
-            });
-          }
+          const detEng = detectSessionEngine(lines);
+          const resolvedEng = (detEng === "agy" || detEng === "claude" || detEng === "local" ? detEng : settingsRef.current.engine) as Settings["engine"];
+          const detModel = detectSessionModel(lines) ?? modelForSettings(settingsRef.current);
+          const durMs = rec?.meta.startedAt ? Math.max(1000, Date.now() - rec.meta.startedAt) : 0;
+          const dur = durMs > 0 ? Math.max(1, Math.round(durMs / 1000)) : undefined;
+          const failReason = !success
+            ? (stderrFailure || detectSessionFailure(lines, code) || String(res?.result ?? "") || `Code de sortie ${code ?? "inconnu"}.`)
+            : undefined;
+          await recordTokenUsage(proj, {
+            source: "session",
+            action: `session:${pulse.type}`,
+            ticketId: pulse.id,
+            engine: resolvedEng,
+            model: detModel,
+            durationSec: dur,
+            sessionId,
+            ok: success,
+            errorReason: failReason?.slice(0, 300),
+            inputTokens: tok?.inputTokens ?? 0,
+            outputTokens: tok?.outputTokens ?? 0,
+            cacheReadTokens: tok?.cacheReadTokens ?? 0,
+            cacheCreationTokens: tok?.cacheCreationTokens ?? 0,
+            totalTokens: tok?.totalTokens ?? 0,
+            costUsd: tok?.costUsd,
+            exact: !!tok,
+          });
+          await recordAiEvent(proj, {
+            action: `session:${pulse.type}`,
+            ticketId: pulse.id,
+            engine: resolvedEng,
+            model: detModel,
+            durationMs: durMs,
+            ok: success,
+            ...(failReason ? classifyAiError(failReason) : {}),
+          });
         }
         const elapsedSec = rec?.meta.startedAt
           ? Math.max(1, Math.round((Date.now() - rec.meta.startedAt) / 1000))
@@ -754,22 +776,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         tokens: tok ?? undefined,
         logPath: logPath ?? undefined,
       });
-      if (tok) {
-        const detEng = detectSessionEngine(rec.lines);
-        const detModel = detectSessionModel(rec.lines) ?? modelForSettings(settingsRef.current);
-        const dur = rec.meta.startedAt ? Math.max(1, Math.round((Date.now() - rec.meta.startedAt) / 1000)) : undefined;
-        await recordTokenUsage(p, {
-          source: "terminal",
-          action: `terminal:${t.type}`,
-          ticketId: t.id,
-          engine: detEng !== "—" ? detEng : settingsRef.current.engine,
-          model: detModel,
-          durationSec: dur,
-          sessionId,
-          ok: success,
-          ...tok,
-        });
-      }
+      const detEng = detectSessionEngine(rec.lines);
+      const resolvedEng = (detEng === "agy" || detEng === "claude" || detEng === "local" ? detEng : settingsRef.current.engine) as Settings["engine"];
+      const detModel = detectSessionModel(rec.lines) ?? modelForSettings(settingsRef.current);
+      const durMs = rec.meta.startedAt ? Math.max(1000, Date.now() - rec.meta.startedAt) : 0;
+      const dur = durMs > 0 ? Math.max(1, Math.round(durMs / 1000)) : undefined;
+      const failReason = !success
+        ? (detectSessionFailure(rec.lines, code) || String(lastResult?.result ?? "") || `Session terminal en échec (code ${code ?? "inconnu"}).`)
+        : undefined;
+      await recordTokenUsage(p, {
+        source: "terminal",
+        action: `terminal:${t.type}`,
+        ticketId: t.id,
+        engine: resolvedEng,
+        model: detModel,
+        durationSec: dur,
+        sessionId,
+        ok: success,
+        errorReason: failReason?.slice(0, 300),
+        inputTokens: tok?.inputTokens ?? 0,
+        outputTokens: tok?.outputTokens ?? 0,
+        cacheReadTokens: tok?.cacheReadTokens ?? 0,
+        cacheCreationTokens: tok?.cacheCreationTokens ?? 0,
+        totalTokens: tok?.totalTokens ?? 0,
+        costUsd: tok?.costUsd,
+        exact: !!tok,
+      });
+      await recordAiEvent(p, {
+        action: `terminal:${t.type}`,
+        ticketId: t.id,
+        engine: resolvedEng,
+        model: detModel,
+        durationMs: durMs,
+        ok: success,
+        ...(failReason ? classifyAiError(failReason) : {}),
+      });
     }
     const elapsedSec = rec.meta.startedAt
       ? Math.max(1, Math.round((Date.now() - rec.meta.startedAt) / 1000))

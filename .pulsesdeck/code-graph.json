@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T16:57:09.167Z",
-  "sha": "be07f05",
+  "generatedAt": "2026-12-07T17:11:20.799Z",
+  "sha": "cb60241",
   "stats": {
     "totalFiles": 78,
-    "parsed": 6,
-    "reused": 72
+    "parsed": 4,
+    "reused": 74
   },
   "analysis": {
-    "totalFunctions": 532,
-    "totalLinks": 739,
+    "totalFunctions": 533,
+    "totalLinks": 743,
     "keyFunctions": [
       {
         "file": "src/components/Hud.tsx",
@@ -33,12 +33,12 @@
       {
         "file": "src/lib/store.tsx",
         "name": "StoreProvider",
-        "line": 303,
+        "line": 306,
         "exported": true,
         "callers": 1,
-        "calls": 36,
-        "complexity": 250,
-        "lines": 749,
+        "calls": 39,
+        "complexity": 293,
+        "lines": 787,
         "sensitiveTags": [
           "exec",
           "fs-write",
@@ -46,11 +46,11 @@
           "network/ipc"
         ],
         "reasons": [
-          "connexions (37)",
-          "complexe (C:250, L:749)",
+          "connexions (40)",
+          "complexe (C:293, L:787)",
           "sensible (exec, fs-write, auth/perm, network/ipc)"
         ],
-        "score": 93
+        "score": 98
       },
       {
         "file": "src/lib/vault.ts",
@@ -95,7 +95,7 @@
       {
         "file": "src/lib/store.tsx",
         "name": "useStore",
-        "line": 124,
+        "line": 127,
         "exported": true,
         "callers": 21,
         "calls": 0,
@@ -125,22 +125,22 @@
       {
         "file": "src/components/PulseAnalyticsPanel.tsx",
         "name": "PulseAnalyticsPanel",
-        "line": 28,
+        "line": 29,
         "exported": true,
         "callers": 1,
-        "calls": 15,
-        "complexity": 89,
-        "lines": 573,
+        "calls": 16,
+        "complexity": 110,
+        "lines": 625,
         "sensitiveTags": [
           "secrets",
           "concurrence"
         ],
         "reasons": [
-          "connexions (16)",
-          "complexe (C:89, L:573)",
+          "connexions (17)",
+          "complexe (C:110, L:625)",
           "sensible (secrets, concurrence)"
         ],
-        "score": 54
+        "score": 55
       },
       {
         "file": "src/components/PanelWindow.tsx",
@@ -322,7 +322,7 @@
       {
         "file": "src/lib/store.tsx",
         "name": "planInto",
-        "line": 156,
+        "line": 159,
         "exported": false,
         "callers": 1,
         "calls": 13,
@@ -447,9 +447,9 @@
         "file": "src/lib/aiTelemetry.ts",
         "imports": 3,
         "importedBy": 6,
-        "exports": 21,
-        "functions": 19,
-        "score": 36
+        "exports": 22,
+        "functions": 20,
+        "score": 37
       },
       {
         "file": "src/components/Hud.tsx",
@@ -4985,7 +4985,7 @@
       ]
     },
     "src/components/PulseAnalyticsPanel.tsx": {
-      "hash": "5d7926555843",
+      "hash": "cd75d7242a56",
       "lang": "ts",
       "exports": [
         "PulseAnalyticsPanel"
@@ -5003,7 +5003,7 @@
       ],
       "functions": {
         "PulseAnalyticsPanel": {
-          "line": 28,
+          "line": 29,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/components/Sessions.tsx#useSessions",
@@ -5015,14 +5015,15 @@
             "src/lib/aiTelemetry.ts#extractSessionTokens",
             "src/lib/aiTelemetry.ts#detectSessionEngine",
             "src/lib/aiTelemetry.ts#detectSessionModel",
+            "src/lib/aiTelemetry.ts#detectSessionFailure",
             "src/lib/aiTelemetry.ts#aggregateTokensByScope",
             "src/lib/pulseEngine.ts#suggestWeightCalibration",
             "src/lib/aiTelemetry.ts#clearAiEvents",
             "src/lib/aiTelemetry.ts#clearTokenLedger",
             "src/lib/aiTelemetry.ts#engineDisplayName"
           ],
-          "lines": 573,
-          "complexity": 89,
+          "lines": 625,
+          "complexity": 110,
           "sensitiveTags": [
             "secrets",
             "concurrence"
@@ -5069,6 +5070,10 @@
         {
           "from": "PulseAnalyticsPanel",
           "to": "src/lib/aiTelemetry.ts#detectSessionModel"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/aiTelemetry.ts#detectSessionFailure"
         },
         {
           "from": "PulseAnalyticsPanel",
@@ -6490,7 +6495,7 @@
       ]
     },
     "src/lib/aiTelemetry.ts": {
-      "hash": "272676b0d4ca",
+      "hash": "272e285c5acb",
       "lang": "ts",
       "exports": [
         "AiCallEvent",
@@ -6504,6 +6509,7 @@
         "clearAiEvents",
         "clearTokenLedger",
         "detectSessionEngine",
+        "detectSessionFailure",
         "detectSessionModel",
         "engineDisplayName",
         "extractSessionResumeId",
@@ -6602,42 +6608,49 @@
           "sensitiveTags": []
         },
         "ledgerLsKey": {
-          "line": 173,
+          "line": 174,
           "calls": [],
           "lines": 1,
           "complexity": 1,
           "sensitiveTags": []
         },
         "extractSessionTokens": {
-          "line": 176,
+          "line": 177,
           "calls": [],
           "lines": 66,
           "complexity": 48,
           "sensitiveTags": []
         },
+        "detectSessionFailure": {
+          "line": 245,
+          "calls": [],
+          "lines": 36,
+          "complexity": 30,
+          "sensitiveTags": []
+        },
         "extractSessionResumeId": {
-          "line": 244,
+          "line": 283,
           "calls": [],
           "lines": 19,
           "complexity": 20,
           "sensitiveTags": []
         },
         "detectSessionEngine": {
-          "line": 265,
+          "line": 304,
           "calls": [],
           "lines": 7,
           "complexity": 6,
           "sensitiveTags": []
         },
         "detectSessionModel": {
-          "line": 274,
+          "line": 313,
           "calls": [],
           "lines": 16,
           "complexity": 23,
           "sensitiveTags": []
         },
         "appendTraceLog": {
-          "line": 292,
+          "line": 331,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api"
@@ -6649,7 +6662,7 @@
           ]
         },
         "saveSessionRawLog": {
-          "line": 307,
+          "line": 346,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api"
@@ -6661,7 +6674,7 @@
           ]
         },
         "loadTokenLedger": {
-          "line": 327,
+          "line": 366,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -6672,7 +6685,7 @@
           "sensitiveTags": []
         },
         "recordTokenUsage": {
-          "line": 349,
+          "line": 388,
           "calls": [
             "src/lib/aiTelemetry.ts#loadTokenLedger",
             "src/lib/vault.ts#projectCwd",
@@ -6686,7 +6699,7 @@
           ]
         },
         "clearTokenLedger": {
-          "line": 375,
+          "line": 414,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -6699,14 +6712,14 @@
           ]
         },
         "engineDisplayName": {
-          "line": 400,
+          "line": 439,
           "calls": [],
           "lines": 7,
           "complexity": 5,
           "sensitiveTags": []
         },
         "aggregateTokensByScope": {
-          "line": 408,
+          "line": 447,
           "calls": [
             "src/lib/aiTelemetry.ts#engineDisplayName"
           ],
@@ -7308,7 +7321,7 @@
       ]
     },
     "src/lib/featureAgents.ts": {
-      "hash": "8a9c4e98d3ef",
+      "hash": "d0c178329f28",
       "lang": "ts",
       "exports": [
         "FEATURE_AGENTS",
@@ -7330,14 +7343,14 @@
       ],
       "functions": {
         "compactBody": {
-          "line": 17,
+          "line": 15,
           "calls": [],
           "lines": 4,
           "complexity": 2,
           "sensitiveTags": []
         },
         "buildFeatureAgentPrompt": {
-          "line": 112,
+          "line": 63,
           "calls": [
             "src/lib/promptsConfig.ts#resolvePrompt",
             "src/lib/featureAgents.ts#compactBody",
@@ -7348,14 +7361,14 @@
           "sensitiveTags": []
         },
         "resultKey": {
-          "line": 161,
+          "line": 112,
           "calls": [],
           "lines": 2,
           "complexity": 1,
           "sensitiveTags": []
         },
         "getFeatureAgentResult": {
-          "line": 164,
+          "line": 115,
           "calls": [
             "src/lib/featureAgents.ts#resultKey"
           ],
@@ -7364,7 +7377,7 @@
           "sensitiveTags": []
         },
         "setFeatureAgentResult": {
-          "line": 172,
+          "line": 123,
           "calls": [
             "src/lib/featureAgents.ts#resultKey"
           ],
@@ -7373,7 +7386,7 @@
           "sensitiveTags": []
         },
         "runFeatureAgent": {
-          "line": 183,
+          "line": 134,
           "calls": [
             "src/lib/proximity.ts#resolvePromptProximity",
             "src/lib/featureAgents.ts#buildFeatureAgentPrompt",
@@ -8832,7 +8845,7 @@
       ]
     },
     "src/lib/store.tsx": {
-      "hash": "2542cbce8e96",
+      "hash": "d5917fa9ad87",
       "lang": "ts",
       "exports": [
         "PlanOptions",
@@ -8876,28 +8889,28 @@
       ],
       "functions": {
         "appendFailureNote": {
-          "line": 49,
+          "line": 52,
           "calls": [],
           "lines": 6,
           "complexity": 3,
           "sensitiveTags": []
         },
         "useStore": {
-          "line": 124,
+          "line": 127,
           "calls": [],
           "lines": 5,
           "complexity": 2,
           "sensitiveTags": []
         },
         "rootOf": {
-          "line": 131,
+          "line": 134,
           "calls": [],
           "lines": 6,
           "complexity": 3,
           "sensitiveTags": []
         },
         "needsPlanning": {
-          "line": 142,
+          "line": 145,
           "calls": [
             "src/lib/vault.ts#childrenOf"
           ],
@@ -8906,7 +8919,7 @@
           "sensitiveTags": []
         },
         "planInto": {
-          "line": 156,
+          "line": 159,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -8929,14 +8942,14 @@
           ]
         },
         "errMsg": {
-          "line": 301,
+          "line": 304,
           "calls": [],
           "lines": 1,
           "complexity": 2,
           "sensitiveTags": []
         },
         "StoreProvider": {
-          "line": 303,
+          "line": 306,
           "calls": [
             "src/lib/vault.ts#loadProjects",
             "src/lib/vault.ts#loadTickets",
@@ -8969,14 +8982,17 @@
             "src/lib/aiTelemetry.ts#appendTraceLog",
             "src/lib/aiTelemetry.ts#detectSessionModel",
             "src/lib/aiTelemetry.ts#modelForSettings",
+            "src/lib/aiTelemetry.ts#detectSessionFailure",
             "src/lib/aiTelemetry.ts#recordTokenUsage",
+            "src/lib/aiTelemetry.ts#recordAiEvent",
+            "src/lib/aiTelemetry.ts#classifyAiError",
             "src/lib/store.tsx#appendFailureNote",
             "src/lib/vault.ts#writeJournal",
             "src/lib/vault.ts#childrenOf",
             "src/lib/vault.ts#newTicket"
           ],
-          "lines": 749,
-          "complexity": 250,
+          "lines": 787,
+          "complexity": 293,
           "sensitiveTags": [
             "exec",
             "fs-write",
@@ -9176,7 +9192,19 @@
         },
         {
           "from": "StoreProvider",
+          "to": "src/lib/aiTelemetry.ts#detectSessionFailure"
+        },
+        {
+          "from": "StoreProvider",
           "to": "src/lib/aiTelemetry.ts#recordTokenUsage"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/aiTelemetry.ts#recordAiEvent"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/aiTelemetry.ts#classifyAiError"
         },
         {
           "from": "StoreProvider",
