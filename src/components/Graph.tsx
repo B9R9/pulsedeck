@@ -175,8 +175,23 @@ export function Graph({
       edges.push({ id: `t-${pl.id}`, fromId, toId: pl.id, a: from, b: pp, kind: "tree", tier: "pulse", active: pl.id === currentId, status: pl.status });
     };
 
-    const cycles = feature.type === "feature" ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle") : [];
-    const directLeaves = feature.type === "feature" ? childrenOf(tickets, feature.id).filter(isLeaf) : [];
+    const flowFeatures = feature.type === "flow" ? childrenOf(tickets, feature.id).filter((t) => t.type === "feature") : [];
+    const cycles =
+      feature.type === "flow"
+        ? [
+            ...childrenOf(tickets, feature.id).filter((t) => t.type === "cycle"),
+            ...flowFeatures.flatMap((f) => {
+              const cs = childrenOf(tickets, f.id).filter((t) => t.type === "cycle");
+              return cs.length ? cs : [f];
+            }),
+          ]
+        : feature.type === "feature"
+          ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle")
+          : [];
+    const directLeaves =
+      feature.type === "flow" || feature.type === "feature"
+        ? childrenOf(tickets, feature.id).filter(isLeaf)
+        : [];
 
     if (feature.type === "cycle") {
       const leaves = childrenOf(tickets, feature.id).filter(isLeaf);

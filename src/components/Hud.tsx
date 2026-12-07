@@ -155,7 +155,16 @@ export function Hud() {
   const currentId = run.current?.ticketId ?? run.awaiting;
   const current = tickets.find((t) => t.id === currentId) ?? null;
   const cycle = current?.parent ? tickets.find((t) => t.id === current.parent) : undefined;
-  const cycles = feature?.type === "feature" ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle") : [];
+  const childFeatures = feature?.type === "flow" ? childrenOf(tickets, feature.id).filter((t) => t.type === "feature") : [];
+  const cycles =
+    feature?.type === "flow"
+      ? [
+          ...childrenOf(tickets, feature.id).filter((t) => t.type === "cycle"),
+          ...childFeatures.flatMap((f) => childrenOf(tickets, f.id).filter((t) => t.type === "cycle")),
+        ]
+      : feature?.type === "feature"
+        ? childrenOf(tickets, feature.id).filter((t) => t.type === "cycle")
+        : [];
 
   const state: ReactorState = planning
     ? "planning"
@@ -175,9 +184,19 @@ export function Hud() {
   }, [sessions, run.current]);
 
   const featureSessions = useMemo(() => {
-    const ids = new Set(feature ? [feature.id, ...childrenOf(tickets, feature.id).map((t) => t.id), ...pulses.map((t) => t.id)] : []);
+    const ids = new Set(
+      feature
+        ? [
+            feature.id,
+            ...childFeatures.map((t) => t.id),
+            ...cycles.map((t) => t.id),
+            ...childrenOf(tickets, feature.id).map((t) => t.id),
+            ...pulses.map((t) => t.id),
+          ]
+        : [],
+    );
     return sessions.filter((x) => ids.has(x.meta.ticketId));
-  }, [sessions, tickets, feature, pulses]);
+  }, [sessions, tickets, feature, childFeatures, cycles, pulses]);
   const conflicts = useMemo(() => fileConflicts(featureSessions), [featureSessions]);
   const openEntry = useMemo(() => collectFiles(featureSessions).find((f) => f.path === openFile), [featureSessions, openFile]);
 
