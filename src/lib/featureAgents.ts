@@ -1,4 +1,4 @@
-import type { Project, PromptTrigger, Settings, Ticket } from "./types";
+import type { AgentCwdMode, AgentDefinition, AgentKind, Project, PromptTrigger, Settings, Ticket, TicketType } from "./types";
 import { STATUS_LABELS, TYPE_LABELS } from "./types";
 import { classifyAiError, modelForSettings, recordAiEvent } from "./aiTelemetry";
 import { askAi, projectCwd } from "./vault";
@@ -11,6 +11,16 @@ export interface FeatureAgent {
   icon: string;
   description: string;
 }
+
+export interface AgentValidationResult {
+  valid: boolean;
+  errors: string[];
+}
+
+const VALID_TICKET_TYPES: readonly TicketType[] = ["flow", "feature", "cycle", "pulse", "bug"];
+const VALID_AGENT_KINDS: readonly AgentKind[] = ["ai", "script"];
+const VALID_CWD_MODES: readonly AgentCwdMode[] = ["project", "repo", "workspace"];
+const DEFAULT_AGENT_TICKET_TYPES: readonly TicketType[] = ["feature", "cycle", "pulse"];
 
 const compactBody = (s: string, max: number) => {
   const t = s.trim();
@@ -55,6 +65,137 @@ export const FEATURE_AGENTS: FeatureAgent[] = [
     description: "Effets de bord sur l'existant et stratégie de tests ciblée.",
   },
 ];
+
+/** Agents d'analyse IA par défaut dérivés de FEATURE_AGENTS pour initialiser le registre. */
+export const DEFAULT_AGENTS: AgentDefinition[] = FEATURE_AGENTS.map((a) => ({
+  ...a,
+  kind: "ai",
+  ticketTypes: [...DEFAULT_AGENT_TICKET_TYPES],
+  promptTemplate: resolvePrompt(`agent_${a.id}` as PromptTrigger),
+}));
+
+/** Normalise un identifiant d'agent en slug sûr (`[a-z0-9_-]`). */
+export function normalizeAgentId(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^[-_]+|[-_]+$/g, "");
+}
+
+function normalizeTicketTypes(raw: unknown): TicketType[] {
+  if (raw === undefined) return [...DEFAULT_AGENT_TICKET_TYPES];
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<TicketType>();
+  for (const item of raw) {
+    if (typeof item === "string" && VALID_TICKET_TYPES.includes(item as TicketType)) {
+      seen.add(item as TicketType);
+    }
+  }
+  return [...seen];
+}
+
+/** Normalise une définition d'agent (slug d'id, valeurs par défaut et champs selon kind). */
+export function normalizeAgentDefinition(input: Partial<AgentDefinition>): AgentDefinition {
+  const kind: AgentKind = input.kind === "script" ? "script" : "ai";
+  const labelRaw = typeof input.label === "string" ? input.label.trim() : "";
+  const id = normalizeAgentId(typeof input.id === "string" ? input.id : "") || normalizeAgentId(labelRaw);
+  const label = labelRaw || id;
+  const icon = (typeof input.icon === "string" ? input.icon.trim() : "") || (kind === "script" ? "⚙" : "🤖");
+  const description = typeof input.description === "string" ? input.description.trim() : "";
+  const ticketTypes = normalizeTicketTypes(input.ticketTypes);
+
+  if (kind === "script") {
+    const scriptCommand = typeof input.scriptCommand === "string" ? input.scriptCommand.trim() : "";
+    const args = Array.isArray(input.args)
+      ? input.args.map((a) => String(a).trim()).filter(Boolean)
+      : [];
+    const cwdMode: AgentCwdMode =
+      typeof input.cwdMode === "string" && VALID_CWD_MODES.includes(input.cwdMode as AgentCwdMode)
+        ? (input.cwdMode as AgentCwdMode)
+        : "project";
+    return {
+      id,
+      label,
+      icon,
+      description,
+      kind,
+      ticketTypes,
+      scriptCommand,
+      args,
+      cwdMode,
+    };
+  }
+
+  const promptTemplate = typeof input.promptTemplate === "string" ? input.promptTemplate.trim() : "";
+  return {
+    id,
+    label,
+    icon,
+    description,
+    kind,
+    ticketTypes,
+    promptTemplate,
+  };
+}
+
+/** Normalise et déduplique par `id` une liste brute d'agents (ignore les entrées sans id). */
+export function normalizeAgents(items: Partial<AgentDefinition>[]): AgentDefinition[] {
+  const byId = new Map<string, AgentDefinition>();
+  for (const item of items) {
+    if (!item || typeof item !== "object") continue;
+    const normalized = normalizeAgentDefinition(item);
+    if (!normalized.id) continue;
+    byId.set(normalized.id, normalized);
+  }
+  return [...byId.values()];
+}
+
+/** Valide une définition d'agent selon son `kind` ('ai' vs 'script'). */
+export function validateAgentDefinition(agent: Partial<AgentDefinition>): AgentValidationResult {
+  const errors: string[] = [];
+  const id = normalizeAgentId(typeof agent.id === "string" ? agent.id : "");
+  const label = typeof agent.label === "string" ? agent.label.trim() : "";
+
+  if (!id) errors.push("Identifiant (id) obligatoire.");
+  if (!label) errors.push("Nom (label) obligatoire.");
+
+  if (!agent.kind || !VALID_AGENT_KINDS.includes(agent.kind)) {
+    errors.push("Type d'agent invalide (attendu 'ai' ou 'script').");
+  }
+
+  if (!Array.isArray(agent.ticketTypes) || agent.ticketTypes.length === 0) {
+    errors.push("Sélectionne au moins un type de ticket.");
+  } else {
+    const invalid = agent.ticketTypes.filter((t) => !VALID_TICKET_TYPES.includes(t));
+    if (invalid.length > 0) {
+      errors.push(`Type(s) de ticket invalide(s) : ${invalid.join(", ")}.`);
+    }
+  }
+
+  if (agent.kind === "ai") {
+    const prompt = typeof agent.promptTemplate === "string" ? agent.promptTemplate.trim() : "";
+    if (!prompt) errors.push("Le template de prompt est obligatoire pour un agent IA.");
+  } else if (agent.kind === "script") {
+    const cmd = typeof agent.scriptCommand === "string" ? agent.scriptCommand.trim() : "";
+    if (!cmd) {
+      errors.push("La commande script est obligatoire pour un agent script.");
+    } else if (/[\r\n\0]/.test(cmd)) {
+      errors.push("La commande script ne doit pas contenir de retour à la ligne ou d'octet nul.");
+    }
+    if (agent.cwdMode !== undefined && !VALID_CWD_MODES.includes(agent.cwdMode)) {
+      errors.push("Mode de répertoire (cwdMode) invalide.");
+    }
+    if (agent.args !== undefined && (!Array.isArray(agent.args) || agent.args.some((a) => typeof a !== "string"))) {
+      errors.push("Les arguments (args) doivent être une liste de chaînes.");
+    }
+  }
+
+  return { valid: errors.length === 0, errors };
+}
 
 /** Construit le prompt complet envoyé à l'agent pour une feature, un cycle ou une pulse. */
 export function buildFeatureAgentPrompt(
