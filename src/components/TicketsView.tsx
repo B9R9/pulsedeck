@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { detectSessionEngine, extractSessionTokens } from "../lib/aiTelemetry";
+import { detectSessionEngine, engineDisplayName, extractSessionTokens } from "../lib/aiTelemetry";
 import { api } from "../lib/api";
 import { calibrateFeatureFriction } from "../lib/ai";
 import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
@@ -98,7 +98,7 @@ function TicketDoneSummary({
     let costUsd = 0;
     for (const s of sessions) {
       const eng = detectSessionEngine(s.lines);
-      if (eng !== "—") engines.add(eng);
+      if (eng !== "—") engines.add(engineDisplayName(eng));
       const tok = extractSessionTokens(s.lines);
       if (tok) {
         tokIn += tok.inputTokens;

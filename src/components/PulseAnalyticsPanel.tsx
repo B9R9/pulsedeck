@@ -3,6 +3,10 @@ import {
   aggregateTokensByScope,
   clearAiEvents,
   clearTokenLedger,
+  detectSessionEngine,
+  detectSessionModel,
+  engineDisplayName,
+  extractSessionTokens,
   loadAiEvents,
   loadTokenLedger,
   type AiCallEvent,
@@ -26,7 +30,8 @@ export function PulseAnalyticsPanel() {
   const sessions = useSessions();
   const [aiEvents, setAiEvents] = useState<AiCallEvent[]>([]);
   const [ledger, setLedger] = useState<TokenLedgerEntry[]>([]);
-  const [tokenView, setTokenView] = useState<"flow" | "feature" | "cycle" | "pulse" | "agent" | "session">("flow");
+  const [engineFilter, setEngineFilter] = useState<"all" | "agy" | "claude" | "local">("all");
+  const [tokenView, setTokenView] = useState<"flow" | "feature" | "cycle" | "pulse" | "engine" | "model" | "agent" | "session">("engine");
 
   useEffect(() => {
     if (!project) return;
@@ -60,6 +65,50 @@ export function PulseAnalyticsPanel() {
 
   const recentErrors = useMemo(() => aiEvents.filter((e) => !e.ok).slice(0, 15), [aiEvents]);
 
+  // Fusionner le ledger persisté avec les sessions en mémoire (pour voir immédiatement la dernière session lancée).
+  const mergedLedger = useMemo(() => {
+    const knownSids = new Set(ledger.map((e) => e.sessionId).filter(Boolean));
+    const liveEntries: TokenLedgerEntry[] = [];
+    for (const s of [...sessions].sort((a, b) => b.meta.startedAt - a.meta.startedAt)) {
+      if (project && s.meta.project !== project.slug) continue;
+      if (knownSids.has(s.meta.sessionId)) continue;
+      const tok = extractSessionTokens(s.lines);
+      const detEng = detectSessionEngine(s.lines);
+      const detModel = detectSessionModel(s.lines);
+      liveEntries.push({
+        id: `live-${s.meta.sessionId}`,
+        ts: new Date(s.meta.startedAt).toISOString(),
+        project: s.meta.project,
+        source: s.meta.title.endsWith("(Terminal)") ? "terminal" : "session",
+        action: s.meta.title,
+        ticketId: s.meta.ticketId,
+        engine: detEng !== "—" ? detEng : settings.engine,
+        model: detModel,
+        durationSec: s.running ? Math.max(1, Math.round((Date.now() - s.meta.startedAt) / 1000)) : undefined,
+        sessionId: s.meta.sessionId,
+        ok: s.running || s.exitCode === 0,
+        inputTokens: tok?.inputTokens ?? 0,
+        outputTokens: tok?.outputTokens ?? 0,
+        cacheReadTokens: tok?.cacheReadTokens ?? 0,
+        cacheCreationTokens: tok?.cacheCreationTokens ?? 0,
+        totalTokens: tok?.totalTokens ?? 0,
+        costUsd: tok?.costUsd,
+        exact: !!tok,
+      });
+    }
+    return [...liveEntries, ...ledger].sort((a, b) => b.ts.localeCompare(a.ts));
+  }, [ledger, sessions, project, settings.engine]);
+
+  const filteredLedger = useMemo(
+    () => (engineFilter === "all" ? mergedLedger : mergedLedger.filter((e) => e.engine.toLowerCase() === engineFilter)),
+    [mergedLedger, engineFilter],
+  );
+
+  const lastSessionEntry = useMemo(
+    () => mergedLedger.find((e) => e.source === "session" || e.source === "terminal") ?? mergedLedger[0] ?? null,
+    [mergedLedger],
+  );
+
   const tokenSummary = useMemo(() => {
     let input = 0;
     let output = 0;
@@ -67,21 +116,13 @@ export function PulseAnalyticsPanel() {
     let cacheCreate = 0;
     let costUsd = 0;
     let exactCount = 0;
-    const byTicket = new Map<string, { ticketId: string; total: number; cost: number; calls: number; exact: boolean }>();
-    for (const e of ledger) {
+    for (const e of filteredLedger) {
       input += e.inputTokens;
       output += e.outputTokens;
       cacheRead += e.cacheReadTokens;
       cacheCreate += e.cacheCreationTokens;
       costUsd += e.costUsd ?? 0;
       if (e.exact) exactCount++;
-      const key = e.ticketId || e.action;
-      const cur = byTicket.get(key) ?? { ticketId: key, total: 0, cost: 0, calls: 0, exact: e.exact };
-      cur.total += e.totalTokens;
-      cur.cost += e.costUsd ?? 0;
-      cur.calls += 1;
-      cur.exact = cur.exact || e.exact;
-      byTicket.set(key, cur);
     }
     return {
       input,
@@ -91,12 +132,11 @@ export function PulseAnalyticsPanel() {
       total: input + output + cacheRead + cacheCreate,
       costUsd,
       exactCount,
-      estCount: ledger.length - exactCount,
-      topTickets: [...byTicket.values()].sort((a, b) => b.total - a.total).slice(0, 8),
+      estCount: filteredLedger.length - exactCount,
     };
-  }, [ledger]);
+  }, [filteredLedger]);
 
-  const tokenScopes = useMemo(() => aggregateTokensByScope(ledger, tickets), [ledger, tickets]);
+  const tokenScopes = useMemo(() => aggregateTokensByScope(filteredLedger, tickets), [filteredLedger, tickets]);
 
   const updateWeight = (w: PulseWeight, val: number) => {
     const clean = Math.max(1, Math.min(240, Math.round(val)));
@@ -146,17 +186,70 @@ export function PulseAnalyticsPanel() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {/* Dernière session lancée — mise en avant */}
+      {lastSessionEntry && (
+        <div className="tv-sec" style={{ padding: 12, borderColor: "var(--accent)", background: "rgb(var(--accent-rgb) / 0.06)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+            <b style={{ fontSize: 13 }}>
+              ⚡ Dernière session lancée — {lastSessionEntry.ticketId ?? lastSessionEntry.action}
+            </b>
+            <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: lastSessionEntry.ok ? "#34d399" : "#f87171" }}>
+              {lastSessionEntry.ok ? "✓ OK" : "✗ Échec"} · {lastSessionEntry.ts.slice(11, 19)}
+            </span>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
+            <span className="tv-chip">🤖 Moteur : <b>{engineDisplayName(lastSessionEntry.engine)}</b></span>
+            <span className="tv-chip">🧠 Modèle : <b>{lastSessionEntry.model ?? "défaut"}</b></span>
+            <span className="tv-chip">
+              🪙 Tokens :{" "}
+              <b>
+                {lastSessionEntry.inputTokens.toLocaleString()} in · {lastSessionEntry.outputTokens.toLocaleString()} out
+                {lastSessionEntry.cacheReadTokens + lastSessionEntry.cacheCreationTokens > 0
+                  ? ` · ${(lastSessionEntry.cacheReadTokens + lastSessionEntry.cacheCreationTokens).toLocaleString()} cache`
+                  : ""}
+              </b>
+            </span>
+            {lastSessionEntry.durationSec !== undefined && (
+              <span className="tv-chip">⏱ Durée : <b>{lastSessionEntry.durationSec}s</b></span>
+            )}
+            {lastSessionEntry.costUsd !== undefined && lastSessionEntry.costUsd > 0 && (
+              <span className="tv-chip">💵 Coût : <b>{lastSessionEntry.costUsd.toFixed(2)} $</b></span>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* 0. Consommation exacte de tokens & Logs bruts */}
       <div className="tv-sec" style={{ padding: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
           <b style={{ fontSize: 13 }}>
-            🪙 Consommation de Tokens & Logs ({ledger.length} entrées · {tokenSummary.exactCount} exactes / {tokenSummary.estCount} estimées)
+            🪙 Consommation de Tokens & Logs ({filteredLedger.length} entrées · {tokenSummary.exactCount} exactes / {tokenSummary.estCount} estimées)
           </b>
-          {ledger.length > 0 && (
-            <button type="button" className="btn" onClick={handleClearLedger} style={{ fontSize: 11, padding: "3px 8px" }}>
-              Réinitialiser compteur
-            </button>
-          )}
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+            {(
+              [
+                ["all", "Tous moteurs"],
+                ["agy", "Antigravity"],
+                ["claude", "Claude"],
+                ["local", "Local"],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                className={`btn ${engineFilter === k ? "btn-primary" : ""}`}
+                style={{ fontSize: 11, padding: "2px 8px" }}
+                onClick={() => setEngineFilter(k)}
+              >
+                {lbl}
+              </button>
+            ))}
+            {ledger.length > 0 && (
+              <button type="button" className="btn" onClick={handleClearLedger} style={{ fontSize: 11, padding: "2px 8px" }}>
+                Réinitialiser
+              </button>
+            )}
+          </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))", gap: 8, marginBottom: 8 }}>
           <div style={{ padding: 8, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, fontSize: 12 }}>
@@ -180,11 +273,13 @@ export function PulseAnalyticsPanel() {
             <b style={{ color: "#fbbf24" }}>{tokenSummary.costUsd.toFixed(2)} $</b>
           </div>
         </div>
-        {ledger.length > 0 && (
+        {filteredLedger.length > 0 && (
           <>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
               {(
                 [
+                  ["engine", `Moteurs (${tokenScopes.byEngine.length})`],
+                  ["model", `Modèles (${tokenScopes.byModel.length})`],
                   ["flow", `Flows (${tokenScopes.byFlow.length})`],
                   ["feature", `Features (${tokenScopes.byFeature.length})`],
                   ["cycle", `Cycles (${tokenScopes.byCycle.length})`],
@@ -208,44 +303,52 @@ export function PulseAnalyticsPanel() {
             {tokenView !== "session" ? (
               (() => {
                 const rows: TokenBucketRow[] =
-                  tokenView === "flow"
-                    ? tokenScopes.byFlow
-                    : tokenView === "feature"
-                      ? tokenScopes.byFeature
-                      : tokenView === "cycle"
-                        ? tokenScopes.byCycle
-                        : tokenView === "pulse"
-                          ? tokenScopes.byPulse
-                          : tokenScopes.byAgent;
+                  tokenView === "engine"
+                    ? tokenScopes.byEngine
+                    : tokenView === "model"
+                      ? tokenScopes.byModel
+                      : tokenView === "flow"
+                        ? tokenScopes.byFlow
+                        : tokenView === "feature"
+                          ? tokenScopes.byFeature
+                          : tokenView === "cycle"
+                            ? tokenScopes.byCycle
+                            : tokenView === "pulse"
+                              ? tokenScopes.byPulse
+                              : tokenScopes.byAgent;
                 if (!rows.length) return <div style={{ fontSize: 11, opacity: 0.7, marginBottom: 6 }}>Aucune donnée pour cette vue.</div>;
                 return (
                   <div style={{ overflowX: "auto", marginBottom: 8 }}>
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                       <thead>
                         <tr style={{ textAlign: "left", opacity: 0.7, borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
-                          <th style={{ padding: "4px 6px" }}>{tokenView === "agent" ? "Action / Moteur" : "Ticket"}</th>
-                          <th style={{ padding: "4px 6px" }}>Entrée</th>
-                          <th style={{ padding: "4px 6px" }}>Sortie</th>
-                          <th style={{ padding: "4px 6px" }}>Cache</th>
-                          <th style={{ padding: "4px 6px" }}>Total</th>
-                          <th style={{ padding: "4px 6px" }}>Coût</th>
-                          <th style={{ padding: "4px 6px" }}>Appels</th>
+                          <th style={{ padding: "5px 6px" }}>
+                            {tokenView === "engine" ? "Moteur" : tokenView === "model" ? "Modèle" : tokenView === "agent" ? "Action / Moteur" : "Ticket"}
+                          </th>
+                          <th style={{ padding: "5px 6px" }}>Entrée</th>
+                          <th style={{ padding: "5px 6px" }}>Sortie</th>
+                          <th style={{ padding: "5px 6px" }}>Cache</th>
+                          <th style={{ padding: "5px 6px" }}>Total</th>
+                          <th style={{ padding: "5px 6px" }}>Durée</th>
+                          <th style={{ padding: "5px 6px" }}>Coût</th>
+                          <th style={{ padding: "5px 6px" }}>OK / Total</th>
                         </tr>
                       </thead>
                       <tbody>
                         {rows.map((r) => (
                           <tr key={r.key} style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                            <td style={{ padding: "4px 6px" }}>
+                            <td style={{ padding: "5px 6px" }}>
                               <b>{r.label}</b>
                               {r.sub && <span style={{ opacity: 0.7, marginLeft: 6 }}>({r.sub})</span>}
                             </td>
-                            <td style={{ padding: "4px 6px" }}>{r.input.toLocaleString()}</td>
-                            <td style={{ padding: "4px 6px" }}>{r.output.toLocaleString()}</td>
-                            <td style={{ padding: "4px 6px" }}>{r.cache.toLocaleString()}</td>
-                            <td style={{ padding: "4px 6px", fontWeight: 600 }}>{r.total.toLocaleString()}</td>
-                            <td style={{ padding: "4px 6px" }}>{r.costUsd > 0 ? `${r.costUsd.toFixed(2)} $` : "—"}</td>
-                            <td style={{ padding: "4px 6px" }}>
-                              {r.calls}× {r.exactCount === r.calls ? "" : "(mix est.)"}
+                            <td style={{ padding: "5px 6px" }}>{r.input.toLocaleString()}</td>
+                            <td style={{ padding: "5px 6px" }}>{r.output.toLocaleString()}</td>
+                            <td style={{ padding: "5px 6px" }}>{r.cache.toLocaleString()}</td>
+                            <td style={{ padding: "5px 6px", fontWeight: 600 }}>{r.total.toLocaleString()}</td>
+                            <td style={{ padding: "5px 6px" }}>{r.durationSec > 0 ? `${Math.round(r.durationSec / 60)}m (${r.durationSec}s)` : "—"}</td>
+                            <td style={{ padding: "5px 6px" }}>{r.costUsd > 0 ? `${r.costUsd.toFixed(2)} $` : "—"}</td>
+                            <td style={{ padding: "5px 6px" }}>
+                              {r.okCount}/{r.calls}
                             </td>
                           </tr>
                         ))}
@@ -256,36 +359,39 @@ export function PulseAnalyticsPanel() {
               })()
             ) : (
               <div style={{ overflowX: "auto", marginBottom: 8 }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                   <thead>
                     <tr style={{ textAlign: "left", opacity: 0.7, borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
-                      <th style={{ padding: "4px 6px" }}>Heure</th>
-                      <th style={{ padding: "4px 6px" }}>Ticket</th>
-                      <th style={{ padding: "4px 6px" }}>Action / Moteur</th>
-                      <th style={{ padding: "4px 6px" }}>Entrée / Sortie / Cache</th>
-                      <th style={{ padding: "4px 6px" }}>Total</th>
-                      <th style={{ padding: "4px 6px" }}>Coût</th>
-                      <th style={{ padding: "4px 6px" }}>Statut</th>
+                      <th style={{ padding: "5px 6px" }}>Heure</th>
+                      <th style={{ padding: "5px 6px" }}>Ticket</th>
+                      <th style={{ padding: "5px 6px" }}>Moteur / Modèle</th>
+                      <th style={{ padding: "5px 6px" }}>Entrée / Sortie / Cache</th>
+                      <th style={{ padding: "5px 6px" }}>Total</th>
+                      <th style={{ padding: "5px 6px" }}>Durée</th>
+                      <th style={{ padding: "5px 6px" }}>Coût</th>
+                      <th style={{ padding: "5px 6px" }}>Statut</th>
                     </tr>
                   </thead>
                   <tbody>
                     {tokenScopes.bySession.map((e) => (
                       <tr key={e.id} style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                        <td style={{ padding: "4px 6px", opacity: 0.75 }}>{e.ts.slice(11, 19)}</td>
-                        <td style={{ padding: "4px 6px", fontFamily: "var(--mono)" }}>{e.ticketId ?? "—"}</td>
-                        <td style={{ padding: "4px 6px" }}>
-                          {e.action} <span style={{ opacity: 0.7 }}>({e.engine})</span>
+                        <td style={{ padding: "5px 6px", opacity: 0.75 }}>{e.ts.slice(11, 19)}</td>
+                        <td style={{ padding: "5px 6px", fontFamily: "var(--mono)" }}>{e.ticketId ?? e.action}</td>
+                        <td style={{ padding: "5px 6px" }}>
+                          <b>{engineDisplayName(e.engine)}</b>
+                          {e.model ? <span style={{ opacity: 0.75 }}> · {e.model}</span> : ""}
                         </td>
-                        <td style={{ padding: "4px 6px" }}>
+                        <td style={{ padding: "5px 6px" }}>
                           {e.inputTokens.toLocaleString()} / {e.outputTokens.toLocaleString()} /{" "}
                           {(e.cacheReadTokens + e.cacheCreationTokens).toLocaleString()}
                         </td>
-                        <td style={{ padding: "4px 6px", fontWeight: 600 }}>
+                        <td style={{ padding: "5px 6px", fontWeight: 600 }}>
                           {e.totalTokens.toLocaleString()}
                           {e.exact ? "" : " est."}
                         </td>
-                        <td style={{ padding: "4px 6px" }}>{e.costUsd ? `${e.costUsd.toFixed(2)} $` : "—"}</td>
-                        <td style={{ padding: "4px 6px", color: e.ok ? "#34d399" : "#f87171" }}>{e.ok ? "OK" : "Échec"}</td>
+                        <td style={{ padding: "5px 6px" }}>{e.durationSec ? `${e.durationSec}s` : "—"}</td>
+                        <td style={{ padding: "5px 6px" }}>{e.costUsd ? `${e.costUsd.toFixed(2)} $` : "—"}</td>
+                        <td style={{ padding: "5px 6px", color: e.ok ? "#34d399" : "#f87171" }}>{e.ok ? "OK" : "Échec"}</td>
                       </tr>
                     ))}
                   </tbody>

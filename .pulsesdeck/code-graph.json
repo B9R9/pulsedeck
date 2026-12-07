@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T16:00:54.055Z",
-  "sha": "42e2cc2",
+  "generatedAt": "2026-12-07T16:06:09.696Z",
+  "sha": "802c819",
   "stats": {
     "totalFiles": 77,
-    "parsed": 3,
-    "reused": 74
+    "parsed": 5,
+    "reused": 72
   },
   "analysis": {
-    "totalFunctions": 526,
-    "totalLinks": 722,
+    "totalFunctions": 528,
+    "totalLinks": 732,
     "keyFunctions": [
       {
         "file": "src/components/Hud.tsx",
@@ -33,12 +33,12 @@
       {
         "file": "src/lib/store.tsx",
         "name": "StoreProvider",
-        "line": 292,
+        "line": 300,
         "exported": true,
         "callers": 1,
-        "calls": 32,
-        "complexity": 218,
-        "lines": 656,
+        "calls": 35,
+        "complexity": 225,
+        "lines": 666,
         "sensitiveTags": [
           "exec",
           "fs-write",
@@ -46,11 +46,11 @@
           "network/ipc"
         ],
         "reasons": [
-          "connexions (33)",
-          "complexe (C:218, L:656)",
+          "connexions (36)",
+          "complexe (C:225, L:666)",
           "sensible (exec, fs-write, auth/perm, network/ipc)"
         ],
-        "score": 87
+        "score": 92
       },
       {
         "file": "src/lib/vault.ts",
@@ -75,7 +75,7 @@
       {
         "file": "src/lib/store.tsx",
         "name": "useStore",
-        "line": 113,
+        "line": 121,
         "exported": true,
         "callers": 21,
         "calls": 0,
@@ -121,6 +121,26 @@
           "connexions (17)"
         ],
         "score": 55
+      },
+      {
+        "file": "src/components/PulseAnalyticsPanel.tsx",
+        "name": "PulseAnalyticsPanel",
+        "line": 28,
+        "exported": true,
+        "callers": 1,
+        "calls": 15,
+        "complexity": 89,
+        "lines": 573,
+        "sensitiveTags": [
+          "secrets",
+          "concurrence"
+        ],
+        "reasons": [
+          "connexions (16)",
+          "complexe (C:89, L:573)",
+          "sensible (secrets, concurrence)"
+        ],
+        "score": 54
       },
       {
         "file": "src/components/PanelWindow.tsx",
@@ -262,26 +282,6 @@
         "score": 48
       },
       {
-        "file": "src/components/PulseAnalyticsPanel.tsx",
-        "name": "PulseAnalyticsPanel",
-        "line": 24,
-        "exported": true,
-        "callers": 1,
-        "calls": 11,
-        "complexity": 54,
-        "lines": 471,
-        "sensitiveTags": [
-          "secrets",
-          "concurrence"
-        ],
-        "reasons": [
-          "connexions (12)",
-          "complexe (C:54, L:471)",
-          "sensible (secrets, concurrence)"
-        ],
-        "score": 48
-      },
-      {
         "file": "src/components/GithubView.tsx",
         "name": "GithubView",
         "line": 152,
@@ -338,7 +338,7 @@
       {
         "file": "src/lib/store.tsx",
         "name": "planInto",
-        "line": 145,
+        "line": 153,
         "exported": false,
         "callers": 1,
         "calls": 13,
@@ -447,9 +447,9 @@
         "file": "src/lib/aiTelemetry.ts",
         "imports": 3,
         "importedBy": 6,
-        "exports": 18,
-        "functions": 16,
-        "score": 33
+        "exports": 20,
+        "functions": 18,
+        "score": 35
       },
       {
         "file": "src/components/Hud.tsx",
@@ -4972,7 +4972,7 @@
       ]
     },
     "src/components/PulseAnalyticsPanel.tsx": {
-      "hash": "4d211b61ae9c",
+      "hash": "5d7926555843",
       "lang": "ts",
       "exports": [
         "PulseAnalyticsPanel"
@@ -4990,7 +4990,7 @@
       ],
       "functions": {
         "PulseAnalyticsPanel": {
-          "line": 24,
+          "line": 28,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/components/Sessions.tsx#useSessions",
@@ -4999,13 +4999,17 @@
             "src/lib/pulseEngine.ts#computeWeightAndFrictionStats",
             "src/lib/pulseEngine.ts#computeWorkflowAndEngineStats",
             "src/lib/workflow.ts#workflowState",
+            "src/lib/aiTelemetry.ts#extractSessionTokens",
+            "src/lib/aiTelemetry.ts#detectSessionEngine",
+            "src/lib/aiTelemetry.ts#detectSessionModel",
             "src/lib/aiTelemetry.ts#aggregateTokensByScope",
             "src/lib/pulseEngine.ts#suggestWeightCalibration",
             "src/lib/aiTelemetry.ts#clearAiEvents",
-            "src/lib/aiTelemetry.ts#clearTokenLedger"
+            "src/lib/aiTelemetry.ts#clearTokenLedger",
+            "src/lib/aiTelemetry.ts#engineDisplayName"
           ],
-          "lines": 471,
-          "complexity": 54,
+          "lines": 573,
+          "complexity": 89,
           "sensitiveTags": [
             "secrets",
             "concurrence"
@@ -5043,6 +5047,18 @@
         },
         {
           "from": "PulseAnalyticsPanel",
+          "to": "src/lib/aiTelemetry.ts#extractSessionTokens"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/aiTelemetry.ts#detectSessionEngine"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/aiTelemetry.ts#detectSessionModel"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
           "to": "src/lib/aiTelemetry.ts#aggregateTokensByScope"
         },
         {
@@ -5056,6 +5072,10 @@
         {
           "from": "PulseAnalyticsPanel",
           "to": "src/lib/aiTelemetry.ts#clearTokenLedger"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/aiTelemetry.ts#engineDisplayName"
         }
       ]
     },
@@ -5566,7 +5586,7 @@
       ]
     },
     "src/components/TicketsView.tsx": {
-      "hash": "c29ba0bc4f92",
+      "hash": "44afb6ccda87",
       "lang": "ts",
       "exports": [
         "TicketsView"
@@ -5618,6 +5638,7 @@
             "src/lib/vault.ts#pulsesUnder",
             "src/components/FilesView.tsx#collectFiles",
             "src/lib/aiTelemetry.ts#detectSessionEngine",
+            "src/lib/aiTelemetry.ts#engineDisplayName",
             "src/lib/aiTelemetry.ts#extractSessionTokens",
             "src/lib/workflow.ts#sessionEvents"
           ],
@@ -5707,6 +5728,10 @@
         {
           "from": "TicketDoneSummary",
           "to": "src/lib/aiTelemetry.ts#detectSessionEngine"
+        },
+        {
+          "from": "TicketDoneSummary",
+          "to": "src/lib/aiTelemetry.ts#engineDisplayName"
         },
         {
           "from": "TicketDoneSummary",
@@ -6410,7 +6435,7 @@
       ]
     },
     "src/lib/aiTelemetry.ts": {
-      "hash": "a4b69d8ed628",
+      "hash": "d034d8ea814c",
       "lang": "ts",
       "exports": [
         "AiCallEvent",
@@ -6424,6 +6449,8 @@
         "clearAiEvents",
         "clearTokenLedger",
         "detectSessionEngine",
+        "detectSessionModel",
+        "engineDisplayName",
         "extractSessionTokens",
         "loadAiEvents",
         "loadTokenLedger",
@@ -6492,14 +6519,14 @@
             "src/lib/aiTelemetry.ts#appendTraceLog",
             "src/lib/aiTelemetry.ts#recordTokenUsage"
           ],
-          "lines": 54,
+          "lines": 56,
           "complexity": 9,
           "sensitiveTags": [
             "fs-write"
           ]
         },
         "clearAiEvents": {
-          "line": 128,
+          "line": 130,
           "calls": [
             "src/lib/aiTelemetry.ts#eventsFilePath",
             "src/lib/api.ts#api",
@@ -6512,35 +6539,42 @@
           ]
         },
         "modelForSettings": {
-          "line": 138,
+          "line": 140,
           "calls": [],
           "lines": 3,
           "complexity": 4,
           "sensitiveTags": []
         },
         "ledgerLsKey": {
-          "line": 169,
+          "line": 173,
           "calls": [],
           "lines": 1,
           "complexity": 1,
           "sensitiveTags": []
         },
         "extractSessionTokens": {
-          "line": 172,
+          "line": 176,
           "calls": [],
           "lines": 66,
           "complexity": 48,
           "sensitiveTags": []
         },
         "detectSessionEngine": {
-          "line": 240,
+          "line": 244,
           "calls": [],
           "lines": 7,
           "complexity": 6,
           "sensitiveTags": []
         },
+        "detectSessionModel": {
+          "line": 253,
+          "calls": [],
+          "lines": 16,
+          "complexity": 23,
+          "sensitiveTags": []
+        },
         "appendTraceLog": {
-          "line": 249,
+          "line": 271,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api"
@@ -6552,7 +6586,7 @@
           ]
         },
         "saveSessionRawLog": {
-          "line": 264,
+          "line": 286,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api"
@@ -6564,7 +6598,7 @@
           ]
         },
         "loadTokenLedger": {
-          "line": 284,
+          "line": 306,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -6575,7 +6609,7 @@
           "sensitiveTags": []
         },
         "recordTokenUsage": {
-          "line": 306,
+          "line": 328,
           "calls": [
             "src/lib/aiTelemetry.ts#loadTokenLedger",
             "src/lib/vault.ts#projectCwd",
@@ -6589,7 +6623,7 @@
           ]
         },
         "clearTokenLedger": {
-          "line": 332,
+          "line": 354,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -6601,11 +6635,20 @@
             "fs-write"
           ]
         },
-        "aggregateTokensByScope": {
-          "line": 355,
+        "engineDisplayName": {
+          "line": 379,
           "calls": [],
-          "lines": 70,
-          "complexity": 13,
+          "lines": 7,
+          "complexity": 5,
+          "sensitiveTags": []
+        },
+        "aggregateTokensByScope": {
+          "line": 387,
+          "calls": [
+            "src/lib/aiTelemetry.ts#engineDisplayName"
+          ],
+          "lines": 84,
+          "complexity": 17,
           "sensitiveTags": []
         }
       },
@@ -6721,6 +6764,10 @@
         {
           "from": "clearTokenLedger",
           "to": "src/lib/aiTelemetry.ts#ledgerLsKey"
+        },
+        {
+          "from": "aggregateTokensByScope",
+          "to": "src/lib/aiTelemetry.ts#engineDisplayName"
         }
       ]
     },
@@ -8199,7 +8246,7 @@
       ]
     },
     "src/lib/proximity.ts": {
-      "hash": "9fb5def08ead",
+      "hash": "dde9c69a5248",
       "lang": "ts",
       "exports": [
         "CodeGraphJson",
@@ -8306,6 +8353,7 @@
         "resolvePromptProximity": {
           "line": 303,
           "calls": [
+            "src/lib/proximity.ts#parseProximity",
             "src/lib/proximity.ts#resolveTicketProximity",
             "src/lib/proximity.ts#formatProximityMarkdown",
             "src/lib/proximity.ts#extractMentionedPaths",
@@ -8313,12 +8361,12 @@
             "src/lib/vault.ts#projectCwd",
             "src/lib/proximity.ts#computeProximityFromGraph"
           ],
-          "lines": 22,
-          "complexity": 8,
+          "lines": 28,
+          "complexity": 11,
           "sensitiveTags": []
         },
         "upsertProximityInBody": {
-          "line": 327,
+          "line": 333,
           "calls": [
             "src/lib/proximity.ts#formatProximityMarkdown"
           ],
@@ -8355,6 +8403,10 @@
         {
           "from": "resolveAggregatedProximity",
           "to": "src/lib/proximity.ts#formatProximityMarkdown"
+        },
+        {
+          "from": "resolvePromptProximity",
+          "to": "src/lib/proximity.ts#parseProximity"
         },
         {
           "from": "resolvePromptProximity",
@@ -8704,7 +8756,7 @@
       ]
     },
     "src/lib/store.tsx": {
-      "hash": "308866c7fbca",
+      "hash": "438b9a58d361",
       "lang": "ts",
       "exports": [
         "PlanOptions",
@@ -8748,28 +8800,28 @@
       ],
       "functions": {
         "appendFailureNote": {
-          "line": 40,
+          "line": 48,
           "calls": [],
           "lines": 6,
           "complexity": 3,
           "sensitiveTags": []
         },
         "useStore": {
-          "line": 113,
+          "line": 121,
           "calls": [],
           "lines": 5,
           "complexity": 2,
           "sensitiveTags": []
         },
         "rootOf": {
-          "line": 120,
+          "line": 128,
           "calls": [],
           "lines": 6,
           "complexity": 3,
           "sensitiveTags": []
         },
         "needsPlanning": {
-          "line": 131,
+          "line": 139,
           "calls": [
             "src/lib/vault.ts#childrenOf"
           ],
@@ -8778,7 +8830,7 @@
           "sensitiveTags": []
         },
         "planInto": {
-          "line": 145,
+          "line": 153,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -8801,14 +8853,14 @@
           ]
         },
         "errMsg": {
-          "line": 290,
+          "line": 298,
           "calls": [],
           "lines": 1,
           "complexity": 2,
           "sensitiveTags": []
         },
         "StoreProvider": {
-          "line": 292,
+          "line": 300,
           "calls": [
             "src/lib/vault.ts#loadProjects",
             "src/lib/vault.ts#loadTickets",
@@ -8837,14 +8889,17 @@
             "src/lib/aiTelemetry.ts#saveSessionRawLog",
             "src/lib/aiTelemetry.ts#extractSessionTokens",
             "src/lib/aiTelemetry.ts#appendTraceLog",
+            "src/lib/aiTelemetry.ts#detectSessionEngine",
+            "src/lib/aiTelemetry.ts#detectSessionModel",
+            "src/lib/aiTelemetry.ts#modelForSettings",
             "src/lib/aiTelemetry.ts#recordTokenUsage",
             "src/lib/store.tsx#appendFailureNote",
             "src/lib/vault.ts#writeJournal",
             "src/lib/vault.ts#childrenOf",
             "src/lib/vault.ts#newTicket"
           ],
-          "lines": 656,
-          "complexity": 218,
+          "lines": 666,
+          "complexity": 225,
           "sensitiveTags": [
             "exec",
             "fs-write",
@@ -9025,6 +9080,18 @@
         {
           "from": "StoreProvider",
           "to": "src/lib/aiTelemetry.ts#appendTraceLog"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/aiTelemetry.ts#detectSessionEngine"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/aiTelemetry.ts#detectSessionModel"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/aiTelemetry.ts#modelForSettings"
         },
         {
           "from": "StoreProvider",

@@ -5,7 +5,15 @@ import { checkAllClis, type CliStatus } from "./configCheck";
 import { buildSessionPrompt } from "./prompt";
 import type { HudActionPayload, HudSyncPayload } from "./multiscreen";
 import { proposeCycles, proposeFeatures, proposePulses } from "./ai";
-import { appendTraceLog, extractSessionTokens, recordTokenUsage, saveSessionRawLog } from "./aiTelemetry";
+import {
+  appendTraceLog,
+  detectSessionEngine,
+  detectSessionModel,
+  extractSessionTokens,
+  modelForSettings,
+  recordTokenUsage,
+  saveSessionRawLog,
+} from "./aiTelemetry";
 import { attachMcpBridge } from "./mcpBridge";
 import { say } from "./voice";
 import type { Project, ProjectSkill, PulseRitual, RunMode, Settings, Ticket } from "./types";
@@ -566,11 +574,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             logPath: logPath ?? undefined,
           });
           if (tok) {
+            const detEng = detectSessionEngine(lines);
+            const detModel = detectSessionModel(lines) ?? modelForSettings(settingsRef.current);
+            const dur = rec?.meta.startedAt ? Math.max(1, Math.round((Date.now() - rec.meta.startedAt) / 1000)) : undefined;
             await recordTokenUsage(proj, {
               source: "session",
               action: `session:${pulse.type}`,
               ticketId: pulse.id,
-              engine: settingsRef.current.engine,
+              engine: detEng !== "—" ? detEng : settingsRef.current.engine,
+              model: detModel,
+              durationSec: dur,
               sessionId,
               ok: success,
               ...tok,
@@ -657,11 +670,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         logPath: logPath ?? undefined,
       });
       if (tok) {
+        const detEng = detectSessionEngine(rec.lines);
+        const detModel = detectSessionModel(rec.lines) ?? modelForSettings(settingsRef.current);
+        const dur = rec.meta.startedAt ? Math.max(1, Math.round((Date.now() - rec.meta.startedAt) / 1000)) : undefined;
         await recordTokenUsage(p, {
           source: "terminal",
           action: `terminal:${t.type}`,
           ticketId: t.id,
-          engine: settingsRef.current.engine,
+          engine: detEng !== "—" ? detEng : settingsRef.current.engine,
+          model: detModel,
+          durationSec: dur,
           sessionId,
           ok: success,
           ...tok,

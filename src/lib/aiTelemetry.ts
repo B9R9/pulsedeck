@@ -111,6 +111,8 @@ export async function recordAiEvent(project: Project, event: Omit<AiCallEvent, "
         action: event.action,
         ticketId: event.ticketId,
         engine: event.engine,
+        model: event.model,
+        durationSec: Math.round(event.durationMs / 1000),
         inputTokens: inEst,
         outputTokens: outEst,
         cacheReadTokens: 0,
@@ -159,6 +161,8 @@ export interface TokenLedgerEntry extends TokenUsage {
   action: string;
   ticketId?: string;
   engine: string;
+  model?: string;
+  durationSec?: number;
   sessionId?: string;
   ok: boolean;
 }
@@ -236,13 +240,31 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
   return null;
 }
 
-/** Détecte le moteur IA depuis les lignes d'une session (AGY, Claude ou Local). */
+/** Détecte le moteur IA depuis les lignes d'une session (agy, claude ou local). */
 export function detectSessionEngine(lines: string[]): string {
   for (const l of lines) {
-    if (l.includes('"event":"step_update"') || l.includes('"event":"result"')) return "AGY";
-    if (l.includes('"type":"system"') || l.includes('"type":"assistant"')) return "Claude";
+    if (l.includes('"event":"step_update"') || l.includes('"event":"result"')) return "agy";
+    if (l.includes('"type":"system"') || l.includes('"type":"assistant"')) return "claude";
   }
   return "—";
+}
+
+/** Détecte le modèle IA utilisé dans une session (Claude model, AGY model, etc.). */
+export function detectSessionModel(lines: string[]): string | undefined {
+  for (const l of lines) {
+    try {
+      const j = JSON.parse(l);
+      if (j?.type === "system" && typeof j.model === "string" && j.model) return j.model;
+      if (j?.type === "assistant" && typeof j.message?.model === "string" && j.message.model) return j.message.model;
+      if (j?.event === "result" && typeof j.result?.model === "string" && j.result.model) return j.result.model;
+      if (typeof j?.model === "string" && j.model) return j.model;
+    } catch {
+      /* ignore */
+    }
+    const m = l.match(/AGY_MODEL=([a-zA-Z0-9._-]+)/);
+    if (m?.[1]) return m[1];
+  }
+  return undefined;
 }
 
 /** Ajoute une ligne JSONL dans `.pulsesdeck/logs/trace.jsonl` (log pur et dur). */
@@ -348,8 +370,18 @@ export interface TokenBucketRow {
   cache: number;
   total: number;
   costUsd: number;
+  durationSec: number;
   calls: number;
+  okCount: number;
   exactCount: number;
+}
+
+export function engineDisplayName(engine: string): string {
+  const e = engine.trim().toLowerCase();
+  if (e === "agy") return "Antigravity (AGY)";
+  if (e === "claude") return "Claude Code";
+  if (e === "local") return "Local";
+  return engine || "—";
 }
 
 export function aggregateTokensByScope(
@@ -360,6 +392,8 @@ export function aggregateTokensByScope(
   byFeature: TokenBucketRow[];
   byCycle: TokenBucketRow[];
   byPulse: TokenBucketRow[];
+  byEngine: TokenBucketRow[];
+  byModel: TokenBucketRow[];
   byAgent: TokenBucketRow[];
   bySession: TokenLedgerEntry[];
 } {
@@ -374,7 +408,9 @@ export function aggregateTokensByScope(
       cache: 0,
       total: 0,
       costUsd: 0,
+      durationSec: 0,
       calls: 0,
+      okCount: 0,
       exactCount: 0,
     };
     cur.input += e.inputTokens;
@@ -382,7 +418,9 @@ export function aggregateTokensByScope(
     cur.cache += e.cacheReadTokens + e.cacheCreationTokens;
     cur.total += e.totalTokens;
     cur.costUsd += e.costUsd ?? 0;
+    cur.durationSec += e.durationSec ?? 0;
     cur.calls += 1;
+    if (e.ok) cur.okCount += 1;
     if (e.exact) cur.exactCount += 1;
     map.set(key, cur);
   };
@@ -391,10 +429,16 @@ export function aggregateTokensByScope(
   const features = new Map<string, TokenBucketRow>();
   const cycles = new Map<string, TokenBucketRow>();
   const pulses = new Map<string, TokenBucketRow>();
+  const engines = new Map<string, TokenBucketRow>();
+  const models = new Map<string, TokenBucketRow>();
   const agents = new Map<string, TokenBucketRow>();
 
   for (const e of ledger) {
-    addTo(agents, `${e.engine}:${e.action}`, e.action, e, e.engine.toUpperCase());
+    const engKey = e.engine.toLowerCase();
+    addTo(engines, engKey, engineDisplayName(engKey), e);
+    const modKey = e.model?.trim() || `${engKey} (défaut)`;
+    addTo(models, `${engKey}:${modKey}`, modKey, e, engineDisplayName(engKey));
+    addTo(agents, `${engKey}:${e.action}`, e.action, e, engineDisplayName(engKey));
 
     if (!e.ticketId) continue;
     let cur = byId.get(e.ticketId);
@@ -418,7 +462,9 @@ export function aggregateTokensByScope(
     byFeature: sortDesc(features),
     byCycle: sortDesc(cycles),
     byPulse: sortDesc(pulses),
+    byEngine: sortDesc(engines),
+    byModel: sortDesc(models),
     byAgent: sortDesc(agents),
-    bySession: ledger.slice(0, 50),
+    bySession: ledger.slice(0, 60),
   };
 }
