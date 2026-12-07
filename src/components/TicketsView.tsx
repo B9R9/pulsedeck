@@ -512,9 +512,15 @@ export function TicketsView({
             className="hud-btn primary"
             disabled={busy || !project}
             onClick={() => project && launch(ticket, project.mode)}
-            title={`Lancer le moteur IA (${engineLabel}) sur ce ticket`}
+            title={
+              ticket.type === "cycle"
+                ? `Lancer /wf-cycle directement sur ce cycle (${engineLabel})`
+                : `Lancer le moteur IA (${engineLabel}) sur ce ticket`
+            }
           >
-            ⚡ LANCER ({engineLabel.toUpperCase()})
+            {ticket.type === "cycle"
+              ? `⚡ LANCER WF-CYCLE (${engineLabel.toUpperCase()})`
+              : `⚡ LANCER (${engineLabel.toUpperCase()})`}
           </button>
           {ticket.type === "flow" && (
             <>

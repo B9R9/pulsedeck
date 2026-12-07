@@ -475,7 +475,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const sessionId = crypto.randomUUID();
       pulse.status = "running";
       await saveTicket(pulse);
-      for (const t of rollupStatuses(all)) await saveTicket(t);
+      for (const t of rollupStatuses(all, pulse.id)) await saveTicket(t);
       setRun({ ...base, current: { ticketId: pulseId, sessionId }, awaiting: null, error: null });
       setFocus(rootOf(all, pulse));
       if (slugRef.current === p.slug) setTickets(all);
@@ -518,7 +518,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!p) return setError("Projet introuvable.");
       let all = await loadTickets(ticket.project);
       const t = all.find((x) => x.id === ticket.id) ?? ticket;
-      // Découpage automatique : feature → cycles → pulses, cycle → pulses.
+      // Un cycle lance directement /wf-cycle (qui orchestre lui-même ses pulses en parallèle + gate + audit).
+      if (t.type === "cycle") {
+        await next({ project: ticket.project, mode, queue: [t.id], current: null, awaiting: null, error: null });
+        return;
+      }
+      // Découpage automatique : feature → cycles → pulses.
       if (!isLeaf(t) && needsPlanning(all, t)) {
         setPlanning(t.id);
         say("J'analyse le code et je découpe le travail en pulses.");
@@ -577,7 +582,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (pulse) {
         pulse.status = "running";
         await saveTicket(pulse);
-        for (const t of rollupStatuses(all)) await saveTicket(t);
+        for (const t of rollupStatuses(all, pulse.id)) await saveTicket(t);
         if (slugRef.current === p.slug) setTickets(all);
       }
       const sessionId = crypto.randomUUID();
@@ -685,7 +690,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           pulse.body = appendFailureNote(pulse.body, reason);
         }
         await saveTicket(pulse);
-        for (const t of rollupStatuses(all)) await saveTicket(t);
+        for (const t of rollupStatuses(all, pulse.id)) await saveTicket(t);
         const byId = new Map(all.map((t) => [t.id, t]));
         const cycle = pulse.parent ? byId.get(pulse.parent) : undefined;
         const feature = cycle?.parent ? byId.get(cycle.parent) : undefined;
@@ -782,7 +787,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       say(`Échec sur ${t.title}. Vérifie la session.`);
     }
     await saveTicket(t);
-    for (const x of rollupStatuses(all)) await saveTicket(x);
+    for (const x of rollupStatuses(all, t.id)) await saveTicket(x);
     if (slugRef.current === rec.meta.project) setTickets(all);
   }, []);
 
@@ -808,7 +813,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (pulse) {
         pulse.status = "done";
         await saveTicket(pulse);
-        for (const t of rollupStatuses(all)) await saveTicket(t);
+        for (const t of rollupStatuses(all, pulse.id)) await saveTicket(t);
         if (slugRef.current === r.project) setTickets(all);
       }
       if (c === "validate") await next({ ...r, awaiting: null });
@@ -825,7 +830,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (pulse) {
       pulse.status = "done";
       await saveTicket(pulse);
-      for (const t of rollupStatuses(all)) await saveTicket(t);
+      for (const t of rollupStatuses(all, pulse.id)) await saveTicket(t);
       if (slugRef.current === r.project) setTickets(all);
     }
     return {};

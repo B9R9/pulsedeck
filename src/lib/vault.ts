@@ -466,7 +466,7 @@ export function pulsesUnder(all: Ticket[], t: Ticket): Ticket[] {
 }
 
 /** Recalcule le statut des cycles, features et flows à partir de leurs enfants. Retourne les tickets modifiés. */
-export function rollupStatuses(all: Ticket[]): Ticket[] {
+export function rollupStatuses(all: Ticket[], preserveId?: string): Ticket[] {
   const changed: Ticket[] = [];
   const derive = (kids: Ticket[]): Status | null => {
     if (!kids.length) return null;
@@ -479,6 +479,7 @@ export function rollupStatuses(all: Ticket[]): Ticket[] {
   };
   for (const type of ["cycle", "feature", "flow"] as TicketType[]) {
     for (const t of all.filter((x) => x.type === type)) {
+      if (preserveId && t.id === preserveId) continue;
       const s = derive(childrenOf(all, t.id));
       if (s && s !== t.status) {
         t.status = s;
