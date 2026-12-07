@@ -499,4 +499,21 @@ describe("Prompts de référence (non-régression)", () => {
     assert.equal(promptsCfgMod.resolvePrompt("ai_forgejo_obsidian_brain", projectAuto, customSettings, { projectPrefix: "DEM" }), "FJ_BRAIN DEM");
     assert.equal(promptsCfgMod.resolvePrompt("ai_codemap_analysis", projectAuto, customSettings, { summaryJson: "{}" }), "CODEMAP_CUSTOM {}");
   });
+
+  it("puls-13 : registre PROMPT_TRIGGERS complet, unique et compatible PromptsEditor", async () => {
+    const promptsCfgMod = await vite.ssrLoadModule("/src/lib/promptsConfig.ts");
+    const triggers = promptsCfgMod.PROMPT_TRIGGERS;
+    assert.equal(triggers.length, 43);
+    const keys = triggers.map((t) => t.key);
+    assert.equal(new Set(keys).size, keys.length, "clés dupliquées dans PROMPT_TRIGGERS");
+    for (const t of triggers) {
+      assert.ok(
+        t.key.startsWith("session_") || t.key.startsWith("ai_") || t.key.startsWith("agent_"),
+        `clé ${t.key} invisible dans PromptsEditor (préfixe attendu session_/ai_/agent_)`,
+      );
+      assert.ok(t.label.trim().length > 0, `label vide pour ${t.key}`);
+      assert.ok(t.hint.trim().length > 0, `hint vide pour ${t.key}`);
+      assert.ok(t.defaultValue.trim().length > 0, `defaultValue vide pour ${t.key}`);
+    }
+  });
 });

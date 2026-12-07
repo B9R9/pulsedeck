@@ -296,3 +296,18 @@ Décompte exact des **69 entrées** recensées dans les tableaux du §2 (`INV-01
 - **Volume minimum de C2** *(si les 5 points à trancher restent verrouillés)* : **22 nouvelles clés** `PromptTrigger` (ou **24** si `auditPr` est décliné en 3 clés) + refonte des groupes de `PromptsEditor` (`src/components/Modals.tsx`) + garde-fou sur le fallback de `generateSessionPrompt` (`src/lib/prompt.ts:249`).
 - **Volume maximum de C2** *(si les 5 points à trancher deviennent éditables)* : jusqu'à **~27–31 nouvelles clés** (selon le choix unitaire vs par sous-type pour `MEETING_META.purpose` et `auditPr`), portant `PROMPT_TRIGGERS` de **16** à **~38–47 entrées**.
 - **Nettoyage indépendant (`puls-8`)** : suppression des 6 doublons `FEATURE_AGENTS[].defaultPrompt` (`INV-45`).
+
+---
+
+## 6. Suivi de migration C2 (`cycl-3`)
+
+Toutes les entrées éditables retenues ont été migrées vers `PROMPT_TRIGGERS` (`src/lib/promptsConfig.ts`) et `PromptTrigger` (`src/lib/types.ts`), portant le registre de **16** à **43 clés** (toutes préfixées par `session_`, `ai_` ou `agent_` pour rester visibles dans `PromptsEditor`) :
+
+- **Décisions sur les 5 points à trancher** :
+  - `INV-22` (section Forgejo dans `prompt.ts`) : **verrouillé** (contrat technique `git push forgejo` + MCP `forgejo_publish`).
+  - `INV-36` (`pulsePart` dans `ai.ts`) : **éditable** via `ai_propose_cycles_with_pulses` et `ai_propose_cycles_no_pulses`.
+  - `INV-46` (adaptations regex cycle/pulse dans `featureAgents.ts`) : **verrouillé** (adaptation grammaticale technique quand `!hasOverride`).
+  - `INV-48` (suffixe de formatage dans `featureAgents.ts`) : **éditable** via `agent_output_format`.
+  - `INV-55` (`MEETING_META.purpose` dans `pulseMeetings.ts`) : **verrouillé** (définition canonique partagée avec l'UI `MeetingsPanel`, injectée via `{{meetingPurpose}}` dans `ai_meeting_chronicler`).
+- **Actions PR GitHub (`ai_pr_*`) vs Forgejo (`ai_forgejo_audit_pr`)** : les 5 actions `ai_pr_*` supportent `<PR_NUMBER>` et `{{prNumber}}` (remplacés après `resolvePrompt`, y compris en surcharge) ; `ai_forgejo_audit_pr` utilise une clé unique avec `{{mission}}`.
+- **Repli des anciennes surcharges (`puls-12`)** : la détection du modèle complet dans `generateSessionPrompt` se base sur le modèle brut (`rawPromptFor` : présence de `{{taskSection}}` ou `{{projectName}}`) et `consignes()` traite `flow` via `session_flow` sans `{{…}}` non résolus.

@@ -63,7 +63,7 @@ function PromptsEditor({
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 14, alignItems: "start" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, borderRight: "1px solid var(--line)", paddingRight: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, borderRight: "1px solid var(--line)", paddingRight: 12, maxHeight: 520, overflowY: "auto" }}>
         {groups.map((g) => (
           <div key={g.title} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
             <div className="muted" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 2 }}>
