@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { clearAiEvents, loadAiEvents, type AiCallEvent } from "../lib/aiTelemetry";
+import {
+  clearAiEvents,
+  clearTokenLedger,
+  loadAiEvents,
+  loadTokenLedger,
+  type AiCallEvent,
+  type TokenLedgerEntry,
+} from "../lib/aiTelemetry";
 import {
   computeWeightAndFrictionStats,
   computeWorkflowAndEngineStats,
@@ -16,17 +23,20 @@ export function PulseAnalyticsPanel() {
   const { project, tickets, settings, setSettings, setInfo } = useStore();
   const sessions = useSessions();
   const [aiEvents, setAiEvents] = useState<AiCallEvent[]>([]);
+  const [ledger, setLedger] = useState<TokenLedgerEntry[]>([]);
 
   useEffect(() => {
     if (!project) return;
     let alive = true;
-    loadAiEvents(project).then((evs) => {
-      if (alive) setAiEvents(evs);
+    Promise.all([loadAiEvents(project), loadTokenLedger(project)]).then(([evs, led]) => {
+      if (!alive) return;
+      setAiEvents(evs);
+      setLedger(led);
     });
     return () => {
       alive = false;
     };
-  }, [project, tickets.length]);
+  }, [project, tickets.length, sessions.length]);
 
   const cal = settings.pulseCalibration;
 
@@ -46,6 +56,42 @@ export function PulseAnalyticsPanel() {
   );
 
   const recentErrors = useMemo(() => aiEvents.filter((e) => !e.ok).slice(0, 15), [aiEvents]);
+
+  const tokenSummary = useMemo(() => {
+    let input = 0;
+    let output = 0;
+    let cacheRead = 0;
+    let cacheCreate = 0;
+    let costUsd = 0;
+    let exactCount = 0;
+    const byTicket = new Map<string, { ticketId: string; total: number; cost: number; calls: number; exact: boolean }>();
+    for (const e of ledger) {
+      input += e.inputTokens;
+      output += e.outputTokens;
+      cacheRead += e.cacheReadTokens;
+      cacheCreate += e.cacheCreationTokens;
+      costUsd += e.costUsd ?? 0;
+      if (e.exact) exactCount++;
+      const key = e.ticketId || e.action;
+      const cur = byTicket.get(key) ?? { ticketId: key, total: 0, cost: 0, calls: 0, exact: e.exact };
+      cur.total += e.totalTokens;
+      cur.cost += e.costUsd ?? 0;
+      cur.calls += 1;
+      cur.exact = cur.exact || e.exact;
+      byTicket.set(key, cur);
+    }
+    return {
+      input,
+      output,
+      cacheRead,
+      cacheCreate,
+      total: input + output + cacheRead + cacheCreate,
+      costUsd,
+      exactCount,
+      estCount: ledger.length - exactCount,
+      topTickets: [...byTicket.values()].sort((a, b) => b.total - a.total).slice(0, 8),
+    };
+  }, [ledger]);
 
   const updateWeight = (w: PulseWeight, val: number) => {
     const clean = Math.max(1, Math.min(240, Math.round(val)));
@@ -86,8 +132,65 @@ export function PulseAnalyticsPanel() {
     setInfo("Journal des appels IA vidé.");
   };
 
+  const handleClearLedger = async () => {
+    if (!project) return;
+    await clearTokenLedger(project);
+    setLedger([]);
+    setInfo("Compteur de tokens réinitialisé.");
+  };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {/* 0. Consommation exacte de tokens & Logs bruts */}
+      <div className="tv-sec" style={{ padding: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+          <b style={{ fontSize: 13 }}>
+            🪙 Consommation de Tokens & Logs ({ledger.length} entrées · {tokenSummary.exactCount} exactes / {tokenSummary.estCount} estimées)
+          </b>
+          {ledger.length > 0 && (
+            <button type="button" className="btn" onClick={handleClearLedger} style={{ fontSize: 11, padding: "3px 8px" }}>
+              Réinitialiser compteur
+            </button>
+          )}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))", gap: 8, marginBottom: 8 }}>
+          <div style={{ padding: 8, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, fontSize: 12 }}>
+            <div style={{ fontSize: 11, opacity: 0.7 }}>Entrée (input)</div>
+            <b>{tokenSummary.input.toLocaleString()}</b>
+          </div>
+          <div style={{ padding: 8, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, fontSize: 12 }}>
+            <div style={{ fontSize: 11, opacity: 0.7 }}>Sortie (output)</div>
+            <b>{tokenSummary.output.toLocaleString()}</b>
+          </div>
+          <div style={{ padding: 8, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, fontSize: 12 }}>
+            <div style={{ fontSize: 11, opacity: 0.7 }}>Cache (read + create)</div>
+            <b>{(tokenSummary.cacheRead + tokenSummary.cacheCreate).toLocaleString()}</b>
+          </div>
+          <div style={{ padding: 8, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, fontSize: 12 }}>
+            <div style={{ fontSize: 11, opacity: 0.7 }}>Total tokens</div>
+            <b style={{ color: "var(--accent)" }}>{tokenSummary.total.toLocaleString()}</b>
+          </div>
+          <div style={{ padding: 8, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, fontSize: 12 }}>
+            <div style={{ fontSize: 11, opacity: 0.7 }}>Coût cumulé</div>
+            <b style={{ color: "#fbbf24" }}>{tokenSummary.costUsd.toFixed(2)} $</b>
+          </div>
+        </div>
+        {tokenSummary.topTickets.length > 0 && (
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 11, marginBottom: 6 }}>
+            {tokenSummary.topTickets.map((t) => (
+              <span key={t.ticketId} className="tv-chip">
+                <b>{t.ticketId}</b> · {t.total.toLocaleString()} tok
+                {t.cost > 0 ? ` · ${t.cost.toFixed(2)} $` : ""} ({t.calls}×{t.exact ? "" : " est."})
+              </span>
+            ))}
+          </div>
+        )}
+        <div style={{ fontSize: 11, opacity: 0.7 }}>
+          Logs bruts persistés : <code>.pulsesdeck/logs/trace.jsonl</code> &amp; <code>.pulsesdeck/logs/sessions/*.jsonl</code> ·{" "}
+          <code>.pulsesdeck/token-ledger.json</code>
+        </div>
+      </div>
+
       {/* 1. Plantages & Moteurs IA */}
       <div className="tv-sec" style={{ padding: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>

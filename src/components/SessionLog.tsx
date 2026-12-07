@@ -89,15 +89,21 @@ function Line({ raw, showHooks }: { raw: string; showHooks: boolean }) {
         </>
       );
     }
-    case "result":
+    case "result": {
+      const u = j.usage;
+      const tokIn = typeof u?.input_tokens === "number" ? u.input_tokens : 0;
+      const tokOut = typeof u?.output_tokens === "number" ? u.output_tokens : 0;
+      const tokCache = (typeof u?.cache_read_input_tokens === "number" ? u.cache_read_input_tokens : 0) + (typeof u?.cache_creation_input_tokens === "number" ? u.cache_creation_input_tokens : 0);
       return (
         <div className={j.is_error ? "log-result err" : "log-result"}>
           <strong>{j.is_error ? "Échec" : "Terminé"}</strong>
           {typeof j.total_cost_usd === "number" && ` · ${j.total_cost_usd.toFixed(2)} $`}
           {typeof j.num_turns === "number" && ` · ${j.num_turns} tours`}
+          {(tokIn > 0 || tokOut > 0) && ` · ${tokIn.toLocaleString()} in / ${tokOut.toLocaleString()} out${tokCache > 0 ? ` / ${tokCache.toLocaleString()} cache` : ""} tok`}
           {j.result && <div className="log-text">{j.result}</div>}
         </div>
       );
+    }
     case "hook": {
       // Sessions Terminal : on ne voit que les hooks.
       if (!showHooks) return null;

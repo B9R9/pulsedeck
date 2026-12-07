@@ -90,6 +90,36 @@ export async function recordAiEvent(project: Project, event: Omit<AiCallEvent, "
     } catch {
       /* ignore */
     }
+    const inEst = Math.ceil((event.promptChars ?? 0) / 4);
+    const outEst = Math.ceil((event.outputChars ?? 0) / 4);
+    await appendTraceLog(project, {
+      kind: "ai_call",
+      action: event.action,
+      ticketId: event.ticketId,
+      engine: event.engine,
+      model: event.model,
+      durationMs: event.durationMs,
+      ok: event.ok,
+      errorType: event.errorType,
+      errorMessage: event.errorMessage,
+      estInputTokens: inEst,
+      estOutputTokens: outEst,
+    });
+    if (inEst > 0 || outEst > 0) {
+      await recordTokenUsage(project, {
+        source: "ai_call",
+        action: event.action,
+        ticketId: event.ticketId,
+        engine: event.engine,
+        inputTokens: inEst,
+        outputTokens: outEst,
+        cacheReadTokens: 0,
+        cacheCreationTokens: 0,
+        totalTokens: inEst + outEst,
+        exact: false,
+        ok: event.ok,
+      });
+    }
   } catch {
     /* telemetry must never break the caller */
   }
@@ -107,4 +137,186 @@ export async function clearAiEvents(project: Project): Promise<void> {
 
 export function modelForSettings(settings: Settings): string | undefined {
   return settings.engine === "local" ? settings.localAiModel?.trim() || undefined : undefined;
+}
+
+// ---------- Logs bruts (.pulsesdeck/logs/) & Comptabilité Tokens (.pulsesdeck/token-ledger.json) ----------
+
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheCreationTokens: number;
+  totalTokens: number;
+  costUsd?: number;
+  exact: boolean;
+}
+
+export interface TokenLedgerEntry extends TokenUsage {
+  id: string;
+  ts: string;
+  project: string;
+  source: "session" | "terminal" | "ai_call";
+  action: string;
+  ticketId?: string;
+  engine: string;
+  sessionId?: string;
+  ok: boolean;
+}
+
+const TRACE_REL = ".pulsesdeck/logs/trace.jsonl";
+const LEDGER_REL = ".pulsesdeck/token-ledger.json";
+const MAX_LEDGER = 500;
+const ledgerLsKey = (slug: string) => `pulsedeck.tokenLedger.${slug}`;
+
+/** Extrait la consommation exacte de tokens depuis les lignes stream-json d'une session Claude Code. */
+export function extractSessionTokens(lines: string[]): TokenUsage | null {
+  let lastResult: any = null;
+  let sumIn = 0;
+  let sumOut = 0;
+  let sumCacheRead = 0;
+  let sumCacheCreate = 0;
+  let hasAssistantUsage = false;
+
+  for (const l of lines) {
+    let j: any;
+    try {
+      j = JSON.parse(l);
+    } catch {
+      continue;
+    }
+    if (j?.type === "result") lastResult = j;
+    const u = j?.type === "assistant" ? j?.message?.usage : null;
+    if (u && typeof u === "object") {
+      hasAssistantUsage = true;
+      sumIn += Number(u.input_tokens) || 0;
+      sumOut += Number(u.output_tokens) || 0;
+      sumCacheRead += Number(u.cache_read_input_tokens) || 0;
+      sumCacheCreate += Number(u.cache_creation_input_tokens) || 0;
+    }
+  }
+
+  const ru = lastResult?.usage;
+  if (ru && typeof ru === "object") {
+    const inputTokens = Number(ru.input_tokens) || 0;
+    const outputTokens = Number(ru.output_tokens) || 0;
+    const cacheReadTokens = Number(ru.cache_read_input_tokens) || 0;
+    const cacheCreationTokens = Number(ru.cache_creation_input_tokens) || 0;
+    return {
+      inputTokens,
+      outputTokens,
+      cacheReadTokens,
+      cacheCreationTokens,
+      totalTokens: inputTokens + outputTokens + cacheReadTokens + cacheCreationTokens,
+      costUsd: typeof lastResult.total_cost_usd === "number" ? lastResult.total_cost_usd : undefined,
+      exact: true,
+    };
+  }
+
+  if (hasAssistantUsage) {
+    return {
+      inputTokens: sumIn,
+      outputTokens: sumOut,
+      cacheReadTokens: sumCacheRead,
+      cacheCreationTokens: sumCacheCreate,
+      totalTokens: sumIn + sumOut + sumCacheRead + sumCacheCreate,
+      costUsd: typeof lastResult?.total_cost_usd === "number" ? lastResult.total_cost_usd : undefined,
+      exact: true,
+    };
+  }
+
+  return null;
+}
+
+/** Ajoute une ligne JSONL dans `.pulsesdeck/logs/trace.jsonl` (log pur et dur). */
+export async function appendTraceLog(project: Project, entry: Record<string, unknown>): Promise<void> {
+  const cwd = projectCwd(project);
+  if (!cwd) return;
+  const path = `${cwd}/${TRACE_REL}`;
+  const line = JSON.stringify({ ts: new Date().toISOString(), ...entry });
+  try {
+    const prev = (await api.readAbs(path, 5_000_000)) ?? "";
+    const next = prev ? `${prev.replace(/\n$/, "")}\n${line}\n` : `${line}\n`;
+    await api.writeAbs(path, next);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Sauvegarde les lignes brutes complètes d'une session dans `.pulsesdeck/logs/sessions/`. */
+export async function saveSessionRawLog(
+  project: Project,
+  ticketId: string,
+  sessionId: string,
+  lines: string[],
+): Promise<string | null> {
+  const cwd = projectCwd(project);
+  if (!cwd || !lines.length) return null;
+  const day = new Date().toISOString().slice(0, 10);
+  const safeTicket = ticketId.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const safeSid = sessionId.slice(0, 8).replace(/[^a-zA-Z0-9_-]/g, "_");
+  const path = `${cwd}/.pulsesdeck/logs/sessions/${day}-${safeTicket}-${safeSid}.jsonl`;
+  try {
+    await api.writeAbs(path, lines.join("\n") + "\n");
+    return path;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadTokenLedger(project: Project): Promise<TokenLedgerEntry[]> {
+  const cwd = projectCwd(project);
+  if (cwd) {
+    try {
+      const raw = await api.readAbs(`${cwd}/${LEDGER_REL}`, 4_000_000);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      /* fallback */
+    }
+  }
+  try {
+    const raw = localStorage.getItem(ledgerLsKey(project.slug));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function recordTokenUsage(
+  project: Project,
+  entry: Omit<TokenLedgerEntry, "id" | "ts" | "project">,
+): Promise<void> {
+  try {
+    const existing = await loadTokenLedger(project);
+    const full: TokenLedgerEntry = {
+      ...entry,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      ts: new Date().toISOString(),
+      project: project.slug,
+    };
+    const next = [full, ...existing].slice(0, MAX_LEDGER);
+    const json = JSON.stringify(next, null, 2) + "\n";
+    const cwd = projectCwd(project);
+    if (cwd) await api.writeAbs(`${cwd}/${LEDGER_REL}`, json).catch(() => {});
+    try {
+      localStorage.setItem(ledgerLsKey(project.slug), json);
+    } catch {
+      /* ignore */
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function clearTokenLedger(project: Project): Promise<void> {
+  const cwd = projectCwd(project);
+  if (cwd) await api.writeAbs(`${cwd}/${LEDGER_REL}`, "[]\n").catch(() => {});
+  try {
+    localStorage.removeItem(ledgerLsKey(project.slug));
+  } catch {
+    /* ignore */
+  }
 }

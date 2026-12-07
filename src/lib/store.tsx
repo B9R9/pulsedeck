@@ -5,6 +5,7 @@ import { checkAllClis, type CliStatus } from "./configCheck";
 import { buildSessionPrompt } from "./prompt";
 import type { HudActionPayload, HudSyncPayload } from "./multiscreen";
 import { proposeCycles, proposeFeatures, proposePulses } from "./ai";
+import { appendTraceLog, extractSessionTokens, recordTokenUsage, saveSessionRawLog } from "./aiTelemetry";
 import { attachMcpBridge } from "./mcpBridge";
 import { say } from "./voice";
 import type { Project, ProjectSkill, PulseRitual, RunMode, Settings, Ticket } from "./types";
@@ -535,6 +536,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const all = await loadTickets(r.project!);
       const pulse = all.find((t) => t.id === r.current!.ticketId);
       if (pulse) {
+        const proj = r.project ? projectsRef.current.find((x) => x.slug === r.project) : undefined;
+        const rec = (await api.listSessions()).find((x) => x.meta.sessionId === sessionId);
+        if (proj) {
+          const lines = rec?.lines ?? [];
+          const logPath = await saveSessionRawLog(proj, pulse.id, sessionId, lines);
+          const tok = extractSessionTokens(lines);
+          await appendTraceLog(proj, {
+            kind: "session",
+            ticketId: pulse.id,
+            sessionId,
+            engine: settingsRef.current.engine,
+            success,
+            code,
+            costUsd: tok?.costUsd ?? (typeof res?.total_cost_usd === "number" ? res.total_cost_usd : undefined),
+            tokens: tok ?? undefined,
+            logPath: logPath ?? undefined,
+          });
+          if (tok) {
+            await recordTokenUsage(proj, {
+              source: "session",
+              action: `session:${pulse.type}`,
+              ticketId: pulse.id,
+              engine: settingsRef.current.engine,
+              sessionId,
+              ok: success,
+              ...tok,
+            });
+          }
+        }
         pulse.status = success ? (r.mode === "auto" ? "done" : "testing") : "failed";
         if (!success) pulse.body = appendFailureNote(pulse.body, String(res?.result ?? "") || `Code de sortie ${code ?? "inconnu"}.`);
         await saveTicket(pulse);
@@ -578,6 +608,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const t = all.find((x) => x.id === rec.meta.ticketId);
     if (!t || t.status === "done") return;
     const p = projectsRef.current.find((x) => x.slug === rec.meta.project);
+    if (p) {
+      const logPath = await saveSessionRawLog(p, t.id, sessionId, rec.lines);
+      const tok = extractSessionTokens(rec.lines);
+      await appendTraceLog(p, {
+        kind: "terminal",
+        ticketId: t.id,
+        sessionId,
+        engine: settingsRef.current.engine,
+        success,
+        code,
+        costUsd: tok?.costUsd,
+        tokens: tok ?? undefined,
+        logPath: logPath ?? undefined,
+      });
+      if (tok) {
+        await recordTokenUsage(p, {
+          source: "terminal",
+          action: `terminal:${t.type}`,
+          ticketId: t.id,
+          engine: settingsRef.current.engine,
+          sessionId,
+          ok: success,
+          ...tok,
+        });
+      }
+    }
     t.status = success ? (p?.mode === "auto" ? "done" : "testing") : "failed";
     if (!success) {
       t.body = appendFailureNote(t.body, String(lastResult?.result ?? "") || `Session terminal terminée en échec (code ${code ?? "inconnu"}).`);
