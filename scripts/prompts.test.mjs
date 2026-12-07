@@ -441,4 +441,28 @@ describe("Prompts de référence (non-régression)", () => {
     });
     assert.equal(reply, "REPLY_CUSTOM puls-1 OK");
   });
+
+  it("puls-11 : surcharges ai_pr_* (projet et globale) et remplacement <PR_NUMBER>", () => {
+    const customSettings = {
+      ...settings,
+      prompts: {
+        ai_pr_review: "GLOBAL_REVIEW #<PR_NUMBER>",
+        ai_pr_testing: "GLOBAL_TESTING #<PR_NUMBER>",
+        ai_pr_security: "GLOBAL_SECURITY #<PR_NUMBER>",
+        ai_pr_summary: "GLOBAL_SUMMARY #<PR_NUMBER>",
+        ai_pr_fix: "GLOBAL_FIX #<PR_NUMBER>",
+      },
+    };
+    const customProject = {
+      ...projectAuto,
+      prompts: {
+        ai_pr_review: "PROJECT_REVIEW #<PR_NUMBER>",
+      },
+    };
+    assert.ok(prAiMod.buildPrAiPrompt(prAiMod.PR_AI_ACTIONS[0], prRow, null, customProject, customSettings).startsWith("PROJECT_REVIEW #42"));
+    assert.ok(prAiMod.buildPrAiPrompt(prAiMod.PR_AI_ACTIONS[1], prRow, null, customProject, customSettings).startsWith("GLOBAL_TESTING #42"));
+    assert.ok(prAiMod.buildPrAiPrompt(prAiMod.PR_AI_ACTIONS[2], prRow, null, customProject, customSettings).startsWith("GLOBAL_SECURITY #42"));
+    assert.ok(prAiMod.buildPrAiPrompt(prAiMod.PR_AI_ACTIONS[3], prRow, null, customProject, customSettings).startsWith("GLOBAL_SUMMARY #42"));
+    assert.ok(prAiMod.buildPrAiPrompt(prAiMod.PR_AI_ACTIONS[4], prRow, null, customProject, customSettings).startsWith("GLOBAL_FIX #42"));
+  });
 });

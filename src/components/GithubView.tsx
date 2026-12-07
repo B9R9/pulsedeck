@@ -291,7 +291,7 @@ export function GithubView({
         await openPrAiInTerminal(repo, action, pr, detail, project, effectiveSettings);
         setActionInfo(`Terminal lancé pour #${pr.number} (${action.label}).`);
       } else {
-        const out = await runPrAiAction(repo, action, pr, detail, effectiveSettings);
+        const out = await runPrAiAction(repo, action, pr, detail, effectiveSettings, project);
         setAiResults((prev) => ({ ...prev, [key]: out }));
       }
     } catch (e) {

@@ -1,5 +1,6 @@
 import { api, type GhPrDetail, type GhPrRow } from "./api";
-import type { Project, Settings } from "./types";
+import { resolvePrompt } from "./promptsConfig";
+import type { Project, PromptTrigger, Settings } from "./types";
 import { askAi, engineBin } from "./vault";
 
 export interface PrAiAction {
@@ -9,7 +10,6 @@ export interface PrAiAction {
   description: string;
   /** True si l'action est pensée pour modifier le code / résoudre dans un terminal interactif. */
   interactiveDefault?: boolean;
-  instruction: string;
 }
 
 export const PR_AI_ACTIONS: PrAiAction[] = [
@@ -18,57 +18,24 @@ export const PR_AI_ACTIONS: PrAiAction[] = [
     label: "Review",
     icon: "🔍",
     description: "Revue de code complète : bugs, cas limites, lisibilité, architecture et verdict.",
-    instruction: [
-      "Tu es un reviewer senior exigeant et pragmatique.",
-      "Réalise une revue de code approfondie de cette Pull Request :",
-      "1. Commence par récupérer le diff complet avec `gh pr diff <PR_NUMBER>` et inspecte les fichiers modifiés si besoin.",
-      "2. Identifie les bugs potentiels, régressions, cas limites non gérés et problèmes de concurrence.",
-      "3. Signale les problèmes de lisibilité, duplication, typage ou dette technique (avec fichier et ligne précise).",
-      "4. Termine par un verdict clair : APPROVE, REQUEST_CHANGES ou COMMENT, avec la liste priorisée des points bloquants vs suggestions.",
-      "Ne modifie aucun fichier.",
-    ].join("\n"),
   },
   {
     id: "testing",
     label: "Tests",
     icon: "🧪",
     description: "Vérifie la couverture de test, lance les tests pertinents et liste les cas manquants.",
-    instruction: [
-      "Tu es un ingénieur QA / test automation.",
-      "Évalue et vérifie les tests de cette Pull Request :",
-      "1. Inspecte le diff via `gh pr diff <PR_NUMBER>` et repère les comportements ajoutés ou modifiés.",
-      "2. Exécute les commandes de test / build du projet si disponibles (sans modifier de fichiers) et rapporte les résultats exacts.",
-      "3. Liste les scénarios non couverts : cas nominaux, cas limites, erreurs, et propose des tests concrets (fichier + cas à ajouter).",
-      "Ne modifie aucun fichier.",
-    ].join("\n"),
   },
   {
     id: "security",
     label: "Sécurité",
     icon: "🛡",
     description: "Audit sécurité du diff : injections, permissions, validation des entrées et secrets.",
-    instruction: [
-      "Tu es un auditeur sécurité applicative.",
-      "Audite les changements de cette Pull Request (`gh pr diff <PR_NUMBER>`) :",
-      "1. Contrôle les entrées utilisateur, commandes shell/IPC, chemins de fichiers, requêtes et permissions.",
-      "2. Vérifie l'absence de secrets, tokens, fuites d'informations ou contournements de garde-fous.",
-      "3. Classe les constats par sévérité (Critique / Élevée / Moyenne / RAS) avec remédiation concrète.",
-      "Ne modifie aucun fichier.",
-    ].join("\n"),
   },
   {
     id: "summary",
     label: "Résumé & Impact",
     icon: "📝",
     description: "Synthèse claire des changements réels, modules impactés et risques avant merge.",
-    instruction: [
-      "Tu es un tech lead qui prépare un merge.",
-      "Résume fidèlement cette Pull Request à partir de `gh pr diff <PR_NUMBER>` :",
-      "1. Ce que fait concrètement la PR (en 3-5 puces claires, au-delà du titre).",
-      "2. Modules, contrats ou APIs impactés et effets de bord possibles.",
-      "3. Prérequis ou risques avant merge (migrations, config, conflits, checks CI).",
-      "Ne modifie aucun fichier.",
-    ].join("\n"),
   },
   {
     id: "fix",
@@ -76,12 +43,6 @@ export const PR_AI_ACTIONS: PrAiAction[] = [
     icon: "🔧",
     description: "Résout les retours de review, checks CI en échec ou conflits sur la branche de la PR.",
     interactiveDefault: true,
-    instruction: [
-      "Tu es un développeur senior chargé de finaliser cette Pull Request.",
-      "1. Vérifie l'état de la PR (`gh pr view <PR_NUMBER>`, commentaires, checks en échec, conflits éventuels).",
-      "2. Place-toi sur la branche de la PR (`gh pr checkout <PR_NUMBER>` si nécessaire et si le working tree est propre).",
-      "3. Corrige les problèmes demandés / checks en échec / conflits, puis lance les tests et le build pour valider.",
-    ].join("\n"),
   },
 ];
 
@@ -107,7 +68,13 @@ export function setPrAiResult(repo: string, prNumber: number, actionId: string, 
   }
 }
 
-export function buildPrAiPrompt(action: PrAiAction, pr: GhPrRow, detail: GhPrDetail | null): string {
+export function buildPrAiPrompt(
+  action: PrAiAction,
+  pr: GhPrRow,
+  detail: GhPrDetail | null,
+  project?: Project | null,
+  settings?: Settings | null,
+): string {
   const failingChecks = detail?.checks
     .filter((c) => /fail|error|timed_out|action_required|cancelled/i.test(c.state))
     .map((c) => `- ${c.name} (${c.state})`) ?? [];
@@ -116,8 +83,12 @@ export function buildPrAiPrompt(action: PrAiAction, pr: GhPrRow, detail: GhPrDet
     .map((c) => `- ${c.author}: ${c.body.slice(0, 400)}`) ?? [];
   const files = detail?.files.slice(0, 40).map((f) => `- ${f.path} (+${f.additions} −${f.deletions})`) ?? [];
 
+  const trigger = `ai_pr_${action.id}` as PromptTrigger;
+  const instruction = resolvePrompt(trigger, project, settings, { prNumber: pr.number })
+    .replace(/<PR_NUMBER>/g, () => String(pr.number));
+
   const parts = [
-    action.instruction.replace(/<PR_NUMBER>/g, String(pr.number)),
+    instruction,
     "",
     `PR #${pr.number} : ${pr.title}`,
     `Auteur : ${pr.author} | Branches : ${pr.headRef} -> ${pr.baseRef} | Groupe : ${pr.group} | CI : ${pr.ci}`,
@@ -144,8 +115,9 @@ export async function runPrAiAction(
   pr: GhPrRow,
   detail: GhPrDetail | null,
   settings: Settings,
+  project?: Project | null,
 ): Promise<string> {
-  const prompt = buildPrAiPrompt(action, pr, detail);
+  const prompt = buildPrAiPrompt(action, pr, detail, project, settings);
   const out = await askAi(repo, prompt, settings);
   setPrAiResult(repo, pr.number, action.id, out);
   return out;
@@ -159,7 +131,7 @@ export async function openPrAiInTerminal(
   project: Project | null,
   settings: Settings,
 ): Promise<void> {
-  const prompt = buildPrAiPrompt(action, pr, detail);
+  const prompt = buildPrAiPrompt(action, pr, detail, project, settings);
   await api.openInTerminal({
     sessionId: crypto.randomUUID(),
     ticketId: `pr-${pr.number}`,

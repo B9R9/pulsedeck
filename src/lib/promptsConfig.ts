@@ -331,6 +331,70 @@ export const PROMPT_TRIGGERS: PromptTriggerMeta[] = [
       "Applique cette réponse dans le dépôt et mets à jour le bilan du ticket.",
     ].join("\n"),
   },
+  {
+    key: "ai_pr_review",
+    label: "PR GitHub — Review",
+    hint: "Variables : <PR_NUMBER> ou {{prNumber}} (contexte PR ajouté automatiquement).",
+    defaultValue: [
+      "Tu es un reviewer senior exigeant et pragmatique.",
+      "Réalise une revue de code approfondie de cette Pull Request :",
+      "1. Commence par récupérer le diff complet avec `gh pr diff <PR_NUMBER>` et inspecte les fichiers modifiés si besoin.",
+      "2. Identifie les bugs potentiels, régressions, cas limites non gérés et problèmes de concurrence.",
+      "3. Signale les problèmes de lisibilité, duplication, typage ou dette technique (avec fichier et ligne précise).",
+      "4. Termine par un verdict clair : APPROVE, REQUEST_CHANGES ou COMMENT, avec la liste priorisée des points bloquants vs suggestions.",
+      "Ne modifie aucun fichier.",
+    ].join("\n"),
+  },
+  {
+    key: "ai_pr_testing",
+    label: "PR GitHub — Tests",
+    hint: "Variables : <PR_NUMBER> ou {{prNumber}} (contexte PR ajouté automatiquement).",
+    defaultValue: [
+      "Tu es un ingénieur QA / test automation.",
+      "Évalue et vérifie les tests de cette Pull Request :",
+      "1. Inspecte le diff via `gh pr diff <PR_NUMBER>` et repère les comportements ajoutés ou modifiés.",
+      "2. Exécute les commandes de test / build du projet si disponibles (sans modifier de fichiers) et rapporte les résultats exacts.",
+      "3. Liste les scénarios non couverts : cas nominaux, cas limites, erreurs, et propose des tests concrets (fichier + cas à ajouter).",
+      "Ne modifie aucun fichier.",
+    ].join("\n"),
+  },
+  {
+    key: "ai_pr_security",
+    label: "PR GitHub — Sécurité",
+    hint: "Variables : <PR_NUMBER> ou {{prNumber}} (contexte PR ajouté automatiquement).",
+    defaultValue: [
+      "Tu es un auditeur sécurité applicative.",
+      "Audite les changements de cette Pull Request (`gh pr diff <PR_NUMBER>`) :",
+      "1. Contrôle les entrées utilisateur, commandes shell/IPC, chemins de fichiers, requêtes et permissions.",
+      "2. Vérifie l'absence de secrets, tokens, fuites d'informations ou contournements de garde-fous.",
+      "3. Classe les constats par sévérité (Critique / Élevée / Moyenne / RAS) avec remédiation concrète.",
+      "Ne modifie aucun fichier.",
+    ].join("\n"),
+  },
+  {
+    key: "ai_pr_summary",
+    label: "PR GitHub — Résumé & Impact",
+    hint: "Variables : <PR_NUMBER> ou {{prNumber}} (contexte PR ajouté automatiquement).",
+    defaultValue: [
+      "Tu es un tech lead qui prépare un merge.",
+      "Résume fidèlement cette Pull Request à partir de `gh pr diff <PR_NUMBER>` :",
+      "1. Ce que fait concrètement la PR (en 3-5 puces claires, au-delà du titre).",
+      "2. Modules, contrats ou APIs impactés et effets de bord possibles.",
+      "3. Prérequis ou risques avant merge (migrations, config, conflits, checks CI).",
+      "Ne modifie aucun fichier.",
+    ].join("\n"),
+  },
+  {
+    key: "ai_pr_fix",
+    label: "PR GitHub — Corriger",
+    hint: "Variables : <PR_NUMBER> ou {{prNumber}} (contexte PR ajouté automatiquement).",
+    defaultValue: [
+      "Tu es un développeur senior chargé de finaliser cette Pull Request.",
+      "1. Vérifie l'état de la PR (`gh pr view <PR_NUMBER>`, commentaires, checks en échec, conflits éventuels).",
+      "2. Place-toi sur la branche de la PR (`gh pr checkout <PR_NUMBER>` si nécessaire et si le working tree est propre).",
+      "3. Corrige les problèmes demandés / checks en échec / conflits, puis lance les tests et le build pour valider.",
+    ].join("\n"),
+  },
 ];
 
 const BY_KEY = new Map(PROMPT_TRIGGERS.map((t) => [t.key, t]));
