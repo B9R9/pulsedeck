@@ -800,9 +800,13 @@ export function watchTickets(slug: string, onChange: () => void): () => void {
       if (path) {
         const text = await api.readAbs(path, CSV_READ_MAX);
         const seen = lastSeen.get(path);
-        if (text !== null && seen !== undefined && text !== seen) {
-          lastSeen.set(path, text);
-          onChange();
+        if (text !== null) {
+          if (seen === undefined) {
+            lastSeen.set(path, text);
+          } else if (text !== seen) {
+            lastSeen.set(path, text);
+            onChange();
+          }
         }
       }
     } catch {

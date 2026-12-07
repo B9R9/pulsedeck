@@ -174,7 +174,7 @@ export function Graph({
       const pp = polar(r, a);
       pos.set(pl.id, { ...pp, angle: a });
       nodes.push({ id: pl.id, kind: "pulse", ...pp, label: trunc(pl.title, 22), title: `${pl.id} · ${pl.title}`, status: pl.status, ticket: pl });
-      edges.push({ id: `t-${pl.id}`, fromId, toId: pl.id, a: from, b: pp, kind: "tree", tier: "pulse", active: pl.id === currentId, status: pl.status });
+      edges.push({ id: `t-${pl.id}`, fromId, toId: pl.id, a: from, b: pp, kind: "tree", tier: "pulse", active: pl.id === currentId || pl.status === "running", status: pl.status });
     };
 
     const flowFeatures = feature.type === "flow" ? childrenOf(tickets, feature.id).filter((t) => t.type === "feature") : [];
@@ -359,20 +359,35 @@ export function Graph({
       }
     }
 
-    // Fichiers : un seul nœud par chemin, relié à chaque pulse qui le touche.
-    // Le lien est actif quand l'agent de cette pulse travaille dessus (dernier fichier d'une session en cours).
+    // Fichiers : un seul nœud par chemin, relié à chaque pulse (ou cycle) qui le touche.
+    // Quand une session tourne sur un cycle (/wf-cycle), on rattache aussi le fichier aux pulses enfants
+    // dont le contrat ou la description mentionne ce fichier, pour visualiser l'avancement par pulse.
     const fileMap = new Map<string, { write: boolean; links: { ticketId: string; active: boolean }[] }>();
     for (const ses of sessions) {
       const anchorId = ses.meta.ticketId;
       if (!pos.has(anchorId)) continue;
+      const anchorTicket = byId.get(anchorId);
+      const childPulses =
+        anchorTicket?.type === "cycle"
+          ? childrenOf(tickets, anchorId).filter((t) => isLeaf(t) && pos.has(t.id))
+          : [];
       const files = filesTouched(ses);
       files.forEach((f, k) => {
         const e = fileMap.get(f.path) ?? { write: false, links: [] };
         e.write ||= f.write;
         const active = !!ses.running && k === files.length - 1;
-        const l = e.links.find((x) => x.ticketId === anchorId);
-        if (l) l.active ||= active;
-        else e.links.push({ ticketId: anchorId, active });
+        const matchedPulses = childPulses.filter((p) => {
+          const base = f.path.split("/").pop() ?? "";
+          const rel = f.path.replace(/^.*\/(src|scripts|docs|\.pulsesdeck)\//, "$1/");
+          if (p.promptContract?.contextFiles.some((cf) => f.path.endsWith(cf) || cf.endsWith(rel))) return true;
+          return (rel && p.body.includes(rel)) || (base.length > 4 && p.body.includes(base));
+        });
+        const targets = matchedPulses.length ? matchedPulses.map((p) => p.id) : [anchorId];
+        for (const tid of targets) {
+          const l = e.links.find((x) => x.ticketId === tid);
+          if (l) l.active ||= active;
+          else e.links.push({ ticketId: tid, active });
+        }
         fileMap.set(f.path, e);
       });
     }

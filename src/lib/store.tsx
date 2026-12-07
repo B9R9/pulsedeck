@@ -714,6 +714,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           pulse.body = appendFailureNote(pulse.body, reason);
         }
         await saveTicket(pulse);
+        // Si un cycle se termine avec succès, synchroniser ses pulses enfants non terminées (done en auto, testing en HITL)
+        // pour que le graphe reflète immédiatement les pulses réalisées par /wf-cycle.
+        if (success && pulse.type === "cycle") {
+          const childTargetStatus = r.mode === "auto" ? "done" : "testing";
+          for (const ch of childrenOf(all, pulse.id).filter(isLeaf)) {
+            if (ch.status !== "done" && ch.status !== "failed" && ch.status !== childTargetStatus) {
+              ch.status = childTargetStatus;
+              await saveTicket(ch);
+            }
+          }
+        }
         for (const t of rollupStatuses(all, pulse.id)) await saveTicket(t);
         const byId = new Map(all.map((t) => [t.id, t]));
         const cycle = pulse.parent ? byId.get(pulse.parent) : undefined;
@@ -856,6 +867,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (pulse) {
         pulse.status = "done";
         await saveTicket(pulse);
+        if (pulse.type === "cycle") {
+          for (const ch of childrenOf(all, pulse.id).filter(isLeaf)) {
+            if (ch.status !== "done") {
+              ch.status = "done";
+              await saveTicket(ch);
+            }
+          }
+        }
         for (const t of rollupStatuses(all, pulse.id)) await saveTicket(t);
         if (slugRef.current === r.project) setTickets(all);
       }
@@ -873,6 +892,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (pulse) {
       pulse.status = "done";
       await saveTicket(pulse);
+      if (pulse.type === "cycle") {
+        for (const ch of childrenOf(all, pulse.id).filter(isLeaf)) {
+          if (ch.status !== "done") {
+            ch.status = "done";
+            await saveTicket(ch);
+          }
+        }
+      }
       for (const t of rollupStatuses(all, pulse.id)) await saveTicket(t);
       if (slugRef.current === r.project) setTickets(all);
     }
