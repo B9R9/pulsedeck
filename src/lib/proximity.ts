@@ -46,14 +46,50 @@ function parseEntry(rawLine: string): ProximityEntry | null {
   return null;
 }
 
-/** Extrait la section `## Périmètre & Proximité` depuis la description d'un ticket. */
+function ownTicketProximity(ticket: Ticket): ProximityScope | null {
+  const parsed = parseProximity(ticket.body);
+  if (parsed) return parsed;
+  const ctx = ticket.promptContract?.contextFiles?.filter(Boolean) ?? [];
+  if (ctx.length) {
+    return {
+      p1: ctx.map((path) => ({ path, note: "contrat pulse" })),
+      p2: [],
+      p3: [],
+      create: [],
+    };
+  }
+  return null;
+}
+
+/** Extrait la section `## Périmètre & Proximité` (ou des lignes inline `**P1** : ...`) depuis la description d'un ticket. */
 export function parseProximity(body: string): ProximityScope | null {
   if (!body.trim()) return null;
   const lines = body.split(/\r?\n/);
   const startIdx = lines.findIndex((l) => HEADER_RE.test(l.trim()));
-  if (startIdx === -1) return null;
 
   const scope: ProximityScope = { p1: [], p2: [], p3: [], create: [] };
+  const addInline = (lvl: ProximityLevel, rest: string) => {
+    for (const p of extractMentionedPaths(rest)) {
+      if (!scope[lvl].some((x) => x.path === p)) scope[lvl].push({ path: p });
+    }
+  };
+
+  if (startIdx === -1) {
+    for (const line of lines) {
+      const t = line.trim();
+      let m = t.match(/^[-*]?\s*\*\*P1[^*]*\*\*\s*[:：]\s*(.+)$/i);
+      if (m) { addInline("p1", m[1]); continue; }
+      m = t.match(/^[-*]?\s*\*\*P2[^*]*\*\*\s*[:：]\s*(.+)$/i);
+      if (m) { addInline("p2", m[1]); continue; }
+      m = t.match(/^[-*]?\s*\*\*P3[^*]*\*\*\s*[:：]\s*(.+)$/i);
+      if (m) { addInline("p3", m[1]); continue; }
+      m = t.match(/^[-*]?\s*\*\*[ÀA]\s+créer[^*]*\*\*\s*[:：]\s*(.+)$/i);
+      if (m) { addInline("create", m[1]); continue; }
+    }
+    const totalInline = scope.p1.length + scope.p2.length + scope.p3.length + scope.create.length;
+    return totalInline > 0 ? scope : null;
+  }
+
   let current: ProximityLevel | "p4" | null = null;
 
   for (let i = startIdx + 1; i < lines.length; i++) {
@@ -63,18 +99,26 @@ export function parseProximity(body: string): ProximityScope | null {
     const trimmed = line.trim();
     if (/^[-*]?\s*\*\*P1\b/i.test(trimmed)) {
       current = "p1";
+      const rest = trimmed.replace(/^[-*]?\s*\*\*P1[^*]*\*\*\s*[:：]?\s*/i, "");
+      if (rest) addInline("p1", rest);
       continue;
     }
     if (/^[-*]?\s*\*\*P2\b/i.test(trimmed)) {
       current = "p2";
+      const rest = trimmed.replace(/^[-*]?\s*\*\*P2[^*]*\*\*\s*[:：]?\s*/i, "");
+      if (rest) addInline("p2", rest);
       continue;
     }
     if (/^[-*]?\s*\*\*P3\b/i.test(trimmed)) {
       current = "p3";
+      const rest = trimmed.replace(/^[-*]?\s*\*\*P3[^*]*\*\*\s*[:：]?\s*/i, "");
+      if (rest) addInline("p3", rest);
       continue;
     }
     if (/^[-*]?\s*\*\*À créer\b/i.test(trimmed) || /^[-*]?\s*\*\*A créer\b/i.test(trimmed)) {
       current = "create";
+      const rest = trimmed.replace(/^[-*]?\s*\*\*[ÀA]\s+créer[^*]*\*\*\s*[:：]?\s*/i, "");
+      if (rest) addInline("create", rest);
       continue;
     }
     const p4Match = trimmed.match(/^[-*]?\s*\*\*P4[^*]*\*\*\s*[:：]?\s*(.*)$/i);
@@ -117,10 +161,10 @@ export function resolveTicketProximity(
   ticket: Ticket,
   allTickets: Ticket[],
 ): { scope: ProximityScope | null; inheritedFromCount: number } {
-  const own = parseProximity(ticket.body);
+  const own = ownTicketProximity(ticket);
   if (own) return { scope: own, inheritedFromCount: 0 };
 
-  if (ticket.type !== "feature" && ticket.type !== "cycle") {
+  if (ticket.type !== "flow" && ticket.type !== "feature" && ticket.type !== "cycle") {
     return { scope: null, inheritedFromCount: 0 };
   }
 
@@ -130,7 +174,7 @@ export function resolveTicketProximity(
   let contributors = 0;
 
   for (const child of descendants) {
-    const childScope = parseProximity(child.body);
+    const childScope = ownTicketProximity(child);
     if (!childScope) continue;
     contributors++;
     for (const lvl of ["p1", "create", "p2", "p3"] as const) {

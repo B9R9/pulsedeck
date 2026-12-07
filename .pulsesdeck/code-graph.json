@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T15:54:29.248Z",
-  "sha": "88ad4b5",
+  "generatedAt": "2026-12-07T16:00:54.055Z",
+  "sha": "42e2cc2",
   "stats": {
     "totalFiles": 77,
-    "parsed": 4,
-    "reused": 73
+    "parsed": 3,
+    "reused": 74
   },
   "analysis": {
-    "totalFunctions": 525,
-    "totalLinks": 720,
+    "totalFunctions": 526,
+    "totalLinks": 722,
     "keyFunctions": [
       {
         "file": "src/components/Hud.tsx",
@@ -18,14 +18,14 @@
         "exported": true,
         "callers": 1,
         "calls": 49,
-        "complexity": 309,
-        "lines": 997,
+        "complexity": 301,
+        "lines": 959,
         "sensitiveTags": [
           "exec"
         ],
         "reasons": [
           "connexions (50)",
-          "complexe (C:309, L:997)",
+          "complexe (C:301, L:959)",
           "sensible (exec)"
         ],
         "score": 101
@@ -496,7 +496,7 @@
         "imports": 3,
         "importedBy": 5,
         "exports": 13,
-        "functions": 10,
+        "functions": 11,
         "score": 26
       },
       {
@@ -3776,7 +3776,7 @@
       ]
     },
     "src/components/Hud.tsx": {
-      "hash": "58b9c40605f4",
+      "hash": "2f783db0af17",
       "lang": "ts",
       "exports": [
         "Hud"
@@ -3884,21 +3884,21 @@
             "src/components/MultiscreenModal.tsx#MultiscreenModal",
             "src/components/PageTutorialModal.tsx#PageTutorialModal"
           ],
-          "lines": 997,
-          "complexity": 309,
+          "lines": 959,
+          "complexity": 301,
           "sensitiveTags": [
             "exec"
           ]
         },
         "CliWarningBanner": {
-          "line": 1066,
+          "line": 1028,
           "calls": [],
           "lines": 42,
           "complexity": 6,
           "sensitiveTags": []
         },
         "Onboarding": {
-          "line": 1110,
+          "line": 1072,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#cliWarningFor",
@@ -4907,7 +4907,7 @@
       ]
     },
     "src/components/ProximityPanel.tsx": {
-      "hash": "c15e98cb4fa6",
+      "hash": "d90c3433aeac",
       "lang": "ts",
       "exports": [
         "ProximityPanel"
@@ -4933,8 +4933,8 @@
             "src/lib/proximity.ts#upsertProximityInBody",
             "src/lib/vault.ts#saveTicket"
           ],
-          "lines": 98,
-          "complexity": 19,
+          "lines": 99,
+          "complexity": 21,
           "sensitiveTags": [
             "fs-write"
           ]
@@ -8199,7 +8199,7 @@
       ]
     },
     "src/lib/proximity.ts": {
-      "hash": "4b4cd9a7f419",
+      "hash": "9fb5def08ead",
       "lang": "ts",
       "exports": [
         "CodeGraphJson",
@@ -8236,55 +8236,65 @@
           "complexity": 17,
           "sensitiveTags": []
         },
-        "parseProximity": {
-          "line": 50,
+        "ownTicketProximity": {
+          "line": 49,
           "calls": [
+            "src/lib/proximity.ts#parseProximity"
+          ],
+          "lines": 14,
+          "complexity": 6,
+          "sensitiveTags": []
+        },
+        "parseProximity": {
+          "line": 65,
+          "calls": [
+            "src/lib/proximity.ts#extractMentionedPaths",
             "src/lib/proximity.ts#parseEntry"
           ],
-          "lines": 47,
-          "complexity": 28,
+          "lines": 76,
+          "complexity": 56,
           "sensitiveTags": []
         },
         "collectDescendants": {
-          "line": 98,
+          "line": 142,
           "calls": [],
           "lines": 16,
           "complexity": 5,
           "sensitiveTags": []
         },
         "resolveTicketProximity": {
-          "line": 116,
+          "line": 160,
           "calls": [
-            "src/lib/proximity.ts#parseProximity",
+            "src/lib/proximity.ts#ownTicketProximity",
             "src/lib/proximity.ts#collectDescendants"
           ],
           "lines": 38,
-          "complexity": 13,
+          "complexity": 14,
           "sensitiveTags": []
         },
         "extractMentionedPaths": {
-          "line": 156,
+          "line": 200,
           "calls": [],
           "lines": 8,
           "complexity": 2,
           "sensitiveTags": []
         },
         "computeProximityFromGraph": {
-          "line": 166,
+          "line": 210,
           "calls": [],
           "lines": 54,
           "complexity": 22,
           "sensitiveTags": []
         },
         "formatProximityMarkdown": {
-          "line": 221,
+          "line": 265,
           "calls": [],
           "lines": 21,
           "complexity": 10,
           "sensitiveTags": []
         },
         "resolveAggregatedProximity": {
-          "line": 247,
+          "line": 291,
           "calls": [
             "src/lib/proximity.ts#resolveTicketProximity",
             "src/lib/proximity.ts#formatProximityMarkdown"
@@ -8294,7 +8304,7 @@
           "sensitiveTags": []
         },
         "resolvePromptProximity": {
-          "line": 259,
+          "line": 303,
           "calls": [
             "src/lib/proximity.ts#resolveTicketProximity",
             "src/lib/proximity.ts#formatProximityMarkdown",
@@ -8308,7 +8318,7 @@
           "sensitiveTags": []
         },
         "upsertProximityInBody": {
-          "line": 283,
+          "line": 327,
           "calls": [
             "src/lib/proximity.ts#formatProximityMarkdown"
           ],
@@ -8319,12 +8329,20 @@
       },
       "links": [
         {
+          "from": "ownTicketProximity",
+          "to": "src/lib/proximity.ts#parseProximity"
+        },
+        {
+          "from": "parseProximity",
+          "to": "src/lib/proximity.ts#extractMentionedPaths"
+        },
+        {
           "from": "parseProximity",
           "to": "src/lib/proximity.ts#parseEntry"
         },
         {
           "from": "resolveTicketProximity",
-          "to": "src/lib/proximity.ts#parseProximity"
+          "to": "src/lib/proximity.ts#ownTicketProximity"
         },
         {
           "from": "resolveTicketProximity",

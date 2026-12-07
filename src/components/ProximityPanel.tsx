@@ -43,6 +43,7 @@ export function ProximityPanel({ project, ticket, tickets }: Props) {
       const graph = JSON.parse(raw) as CodeGraphJson;
       const seeds = new Set<string>([
         ...(scope?.p1.map((x) => x.path) ?? []),
+        ...(ticket.promptContract?.contextFiles ?? []),
         ...extractMentionedPaths(`${ticket.title}\n${ticket.body}`),
       ]);
       if (seeds.size === 0) {
