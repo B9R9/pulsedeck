@@ -49,7 +49,6 @@ const R_CYCLE = 165;
 const R_PULSE = 285;
 const R_FILE = 340;
 const R_NOTE = 410;
-const R_AGENT = 205;
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const polar = (r: number, deg: number) => ({ x: r * Math.cos(rad(deg)), y: r * Math.sin(rad(deg)) });
 const trunc = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
@@ -309,16 +308,22 @@ export function Graph({
       for (const l of f.e.links) edges.push({ id: `e-${id}-${l.ticketId}`, fromId: l.ticketId, toId: id, a: pos.get(l.ticketId)!, b: p, kind: "file", tier: "file", conflict: conflicts.has(f.path) && f.e.write, active: l.active });
     });
 
-    // Agents du workflow en cours, en satellites de la pulse active.
+    // Agents du workflow en cours : placés sur une orbite dédiée à l'extérieur du nœud actif pour éviter toute collision.
     const live = currentId ? pos.get(currentId) : undefined;
     if (live && agents.length) {
-      const span = Math.min(30 * (agents.length - 1), 100);
+      const liveR = Math.hypot(live.x, live.y);
+      const baseAngle = liveR < 10 ? -90 : live.angle;
+      const baseR = liveR < 10 ? Math.max(maxR + 75, R_CYCLE + 115) : Math.max(liveR + 108, R_FILE + 45);
+      const step = agents.length > 4 ? 22 : 28;
+      const span = Math.min(step * (agents.length - 1), 140);
       agents.forEach((ag, k) => {
-        const a = agents.length === 1 ? live.angle - 14 : live.angle - 14 - span / 2 + (span * k) / (agents.length - 1);
-        const p = polar(R_AGENT, a);
+        const a = agents.length === 1 ? baseAngle : baseAngle - span / 2 + (span * k) / (agents.length - 1);
+        const r = baseR + (agents.length > 2 ? (k % 2) * 38 : 0);
+        maxR = Math.max(maxR, r + 48);
+        const p = polar(r, a);
         const id = `a-${ag.name}`;
         nodes.push({ id, kind: "agent", ...p, label: ag.name, title: `Agent ${ag.name}${ag.note ? ` — ${ag.note}` : ""}`, status: ag.status, agent: ag });
-        edges.push({ id: `e-${id}`, fromId: currentId!, toId: id, a: live, b: p, kind: "agent", active: true });
+        edges.push({ id: `e-${id}`, fromId: currentId!, toId: id, a: live, b: p, kind: "agent", active: ag.status === "running" || ag.status === "waiting" });
       });
     }
 
@@ -455,8 +460,8 @@ export function Graph({
             key={n.id}
             className={`gnode ${n.kind} ${n.status ?? ""} ${n.id === currentId ? "current" : ""} ${n.write ? "write" : ""} ${n.conflict ? "conflict" : ""} ${dim ? "dimmed" : ""}`}
             transform={`translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`}
-            onMouseEnter={() => n.ticket && setHoveredId(n.id)}
-            onMouseLeave={() => n.ticket && setHoveredId((cur) => (cur === n.id ? null : cur))}
+            onMouseEnter={() => (n.ticket || n.kind === "agent") && setHoveredId(n.id)}
+            onMouseLeave={() => (n.ticket || n.kind === "agent") && setHoveredId((cur) => (cur === n.id ? null : cur))}
             onClick={() => (n.ticket ? onOpen(n.ticket) : n.kind === "file" && onOpenFile?.(n.title))}
           >
             <title>{n.status ? `${n.title} — ${STATUS_LABELS[n.status as keyof typeof STATUS_LABELS] ?? n.status}` : n.title}</title>
@@ -470,31 +475,50 @@ export function Graph({
               {n.kind === "pulse" && n.id === currentId && <circle r="30" className="ping" />}
               {n.kind === "file" && <rect x="-5" y="-6" width="10" height="12" rx="1.5" />}
               {n.kind === "note" && <polygon points="0,-8 7,-4 7,4 0,8 -7,4 -7,-4" />}
-              {n.kind === "agent" && (
-                <>
-                  <circle r="20" className="agent-ring" />
-                  <polygon points="0,-11 9.5,-5.5 9.5,5.5 0,11 -9.5,5.5 -9.5,-5.5" className={n.agent?.opus ? "opus" : ""} />
-                </>
-              )}
-              {n.kind === "agent" && n.agent?.note && (
-                <text className="agent-note" x={0} y={36} textAnchor="middle">
-                  « {trunc(n.agent.note, 46)} »
+              {n.kind === "agent" && (() => {
+                const ag = n.agent;
+                const nameText = trunc(n.label, 20);
+                const subParts: string[] = [];
+                if (ag?.opus) subParts.push("OPUS");
+                if ((ag?.attempts ?? 0) > 1) subParts.push(`↻${(ag?.attempts ?? 1) - 1}`);
+                if (ag?.note) subParts.push(trunc(ag.note, 26));
+                const subText = subParts.join(" · ");
+                const pillW = Math.max(132, Math.min(230, Math.max(nameText.length * 7.6 + 38, subText.length * 6.0 + 26)));
+                const pillH = subText ? 40 : 28;
+                const x0 = -pillW / 2;
+                const y0 = -pillH / 2;
+                const isRunning = ag?.status === "running";
+                return (
+                  <g className={`agent-pill ${ag?.opus ? "opus" : ""} st-${ag?.status ?? "running"}`}>
+                    <rect x={x0} y={y0} width={pillW} height={pillH} rx={10} className="agent-card" />
+                    {isRunning && <circle cx={x0 + 14} cy={subText ? y0 + 14 : 0} r="7" className="agent-dot-ping" />}
+                    <circle cx={x0 + 14} cy={subText ? y0 + 14 : 0} r="3.8" className="agent-dot" />
+                    <text
+                      className="agent-title"
+                      x={x0 + 26}
+                      y={subText ? y0 + 18 : 4}
+                      textAnchor="start"
+                    >
+                      {nameText}
+                    </text>
+                    {subText && (
+                      <text className="agent-sub" x={x0 + 14} y={y0 + 32} textAnchor="start">
+                        {subText}
+                      </text>
+                    )}
+                  </g>
+                );
+              })()}
+              {n.kind !== "agent" && (
+                <text
+                  className="glabel"
+                  x={n.kind === "cycle" ? 0 : n.x >= 0 ? 24 : -24}
+                  y={n.kind === "cycle" ? -38 : 4}
+                  textAnchor={n.kind === "cycle" ? "middle" : n.x >= 0 ? "start" : "end"}
+                >
+                  {n.kind === "pulse" ? `${n.id}  ${n.label}` : n.label}
                 </text>
               )}
-              {n.kind === "agent" && (n.agent?.attempts ?? 0) > 1 && (
-                <text className="agent-badge" x={0} y={-26} textAnchor="middle">
-                  ↻{(n.agent?.attempts ?? 1) - 1}
-                  {n.agent?.opus ? " · OPUS" : ""}
-                </text>
-              )}
-              <text
-                className="glabel"
-                x={n.kind === "cycle" ? 0 : n.kind === "agent" ? (n.x >= 0 ? 26 : -26) : n.x >= 0 ? 24 : -24}
-                y={n.kind === "cycle" ? -38 : n.kind === "agent" ? 4 : 4}
-                textAnchor={n.kind === "cycle" ? "middle" : n.x >= 0 ? "start" : "end"}
-              >
-                {n.kind === "pulse" ? `${n.id}  ${n.label}` : n.label}
-              </text>
             </g>
           </g>
         );
