@@ -1,6 +1,6 @@
 import { api } from "./api";
 import type { AiEngine, Project, Settings } from "./types";
-import { projectCwd } from "./vault";
+import { getVaultRoot, projectCwd } from "./vault";
 
 export type AiErrorType = "json_parse" | "cli_error" | "timeout" | "empty" | "quota" | "interrupted" | "unknown";
 
@@ -49,12 +49,16 @@ export function classifyAiError(err: unknown): { errorType: AiErrorType; errorMe
   return { errorType: "unknown", errorMessage: msg.slice(0, 400) };
 }
 
-function eventsFilePath(project: Project): string | null {
-  const cwd = projectCwd(project);
+const projectSlug = (project?: Project | null) => project?.slug || "_global";
+const telemetryCwd = (project?: Project | null) => (project ? projectCwd(project) : getVaultRoot());
+
+function eventsFilePath(project?: Project | null): string | null {
+  const cwd = telemetryCwd(project);
   return cwd ? `${cwd}/${REL_PATH}` : null;
 }
 
-export async function loadAiEvents(project: Project): Promise<AiCallEvent[]> {
+export async function loadAiEvents(project?: Project | null): Promise<AiCallEvent[]> {
+  const slug = projectSlug(project);
   const file = eventsFilePath(project);
   if (file) {
     try {
@@ -68,7 +72,7 @@ export async function loadAiEvents(project: Project): Promise<AiCallEvent[]> {
     }
   }
   try {
-    const raw = localStorage.getItem(lsKey(project.slug));
+    const raw = localStorage.getItem(lsKey(slug));
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -76,14 +80,18 @@ export async function loadAiEvents(project: Project): Promise<AiCallEvent[]> {
   }
 }
 
-export async function recordAiEvent(project: Project, event: Omit<AiCallEvent, "id" | "ts" | "project">): Promise<void> {
+export async function recordAiEvent(
+  project: Project | null | undefined,
+  event: Omit<AiCallEvent, "id" | "ts" | "project">,
+): Promise<void> {
   try {
+    const slug = projectSlug(project);
     const existing = await loadAiEvents(project);
     const full: AiCallEvent = {
       ...event,
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       ts: new Date().toISOString(),
-      project: project.slug,
+      project: slug,
     };
     const next = [full, ...existing].slice(0, MAX_EVENTS);
     const json = JSON.stringify(next, null, 2) + "\n";
@@ -92,7 +100,7 @@ export async function recordAiEvent(project: Project, event: Omit<AiCallEvent, "
       await api.writeAbs(file, json).catch(() => {});
     }
     try {
-      localStorage.setItem(lsKey(project.slug), json);
+      localStorage.setItem(lsKey(slug), json);
     } catch {
       /* ignore */
     }
@@ -133,11 +141,11 @@ export async function recordAiEvent(project: Project, event: Omit<AiCallEvent, "
   }
 }
 
-export async function clearAiEvents(project: Project): Promise<void> {
+export async function clearAiEvents(project?: Project | null): Promise<void> {
   const file = eventsFilePath(project);
   if (file) await api.writeAbs(file, "[]\n").catch(() => {});
   try {
-    localStorage.removeItem(lsKey(project.slug));
+    localStorage.removeItem(lsKey(projectSlug(project)));
   } catch {
     /* ignore */
   }
@@ -417,8 +425,11 @@ export function detectSessionModel(lines: string[]): string | undefined {
 }
 
 /** Ajoute une ligne JSONL dans `.pulsesdeck/logs/trace.jsonl` (log pur et dur). */
-export async function appendTraceLog(project: Project, entry: Record<string, unknown>): Promise<void> {
-  const cwd = projectCwd(project);
+export async function appendTraceLog(
+  project: Project | null | undefined,
+  entry: Record<string, unknown>,
+): Promise<void> {
+  const cwd = telemetryCwd(project);
   if (!cwd) return;
   const path = `${cwd}/${TRACE_REL}`;
   const line = JSON.stringify({ ts: new Date().toISOString(), ...entry });
@@ -473,8 +484,9 @@ export async function saveSessionRawLog(
   }
 }
 
-export async function loadTokenLedger(project: Project): Promise<TokenLedgerEntry[]> {
-  const cwd = projectCwd(project);
+export async function loadTokenLedger(project?: Project | null): Promise<TokenLedgerEntry[]> {
+  const slug = projectSlug(project);
+  const cwd = telemetryCwd(project);
   if (cwd) {
     try {
       const raw = await api.readAbs(`${cwd}/${LEDGER_REL}`, 4_000_000);
@@ -487,7 +499,7 @@ export async function loadTokenLedger(project: Project): Promise<TokenLedgerEntr
     }
   }
   try {
-    const raw = localStorage.getItem(ledgerLsKey(project.slug));
+    const raw = localStorage.getItem(ledgerLsKey(slug));
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -496,23 +508,24 @@ export async function loadTokenLedger(project: Project): Promise<TokenLedgerEntr
 }
 
 export async function recordTokenUsage(
-  project: Project,
+  project: Project | null | undefined,
   entry: Omit<TokenLedgerEntry, "id" | "ts" | "project">,
 ): Promise<void> {
   try {
+    const slug = projectSlug(project);
     const existing = await loadTokenLedger(project);
     const full: TokenLedgerEntry = {
       ...entry,
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       ts: new Date().toISOString(),
-      project: project.slug,
+      project: slug,
     };
     const next = [full, ...existing].slice(0, MAX_LEDGER);
     const json = JSON.stringify(next, null, 2) + "\n";
-    const cwd = projectCwd(project);
+    const cwd = telemetryCwd(project);
     if (cwd) await api.writeAbs(`${cwd}/${LEDGER_REL}`, json).catch(() => {});
     try {
-      localStorage.setItem(ledgerLsKey(project.slug), json);
+      localStorage.setItem(ledgerLsKey(slug), json);
     } catch {
       /* ignore */
     }
@@ -521,11 +534,11 @@ export async function recordTokenUsage(
   }
 }
 
-export async function clearTokenLedger(project: Project): Promise<void> {
-  const cwd = projectCwd(project);
+export async function clearTokenLedger(project?: Project | null): Promise<void> {
+  const cwd = telemetryCwd(project);
   if (cwd) await api.writeAbs(`${cwd}/${LEDGER_REL}`, "[]\n").catch(() => {});
   try {
-    localStorage.removeItem(ledgerLsKey(project.slug));
+    localStorage.removeItem(ledgerLsKey(projectSlug(project)));
   } catch {
     /* ignore */
   }

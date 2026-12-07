@@ -559,6 +559,49 @@ export function diffVariables(before: string, after: string): { missing: string[
   };
 }
 
+export type PromptProposalValidation =
+  | { ok: true; tokens: number }
+  | { ok: false; reason: string };
+
+/**
+ * Valide une proposition de prompt générée par l'IA :
+ * - refuse une proposition vide,
+ * - refuse toute perte ou invention de variable `{{clé}}`,
+ * - refuse tout dépassement de `limit` si une limite positive est définie.
+ */
+export function validatePromptProposal(
+  original: string,
+  proposal: string,
+  limit?: number,
+): PromptProposalValidation {
+  const trimmed = proposal.trim();
+  if (!trimmed) {
+    return { ok: false, reason: "La proposition de l'IA est vide." };
+  }
+
+  const { missing, added } = diffVariables(original, trimmed);
+  if (missing.length > 0 || added.length > 0) {
+    const parts: string[] = [];
+    if (missing.length > 0) {
+      parts.push(`manquantes (${missing.map((v) => `{{${v}}}`).join(", ")})`);
+    }
+    if (added.length > 0) {
+      parts.push(`inventées (${added.map((v) => `{{${v}}}`).join(", ")})`);
+    }
+    return { ok: false, reason: `Variables modifiées dans la proposition : ${parts.join(", ")}.` };
+  }
+
+  const tokens = estimateTokens(trimmed);
+  if (limit !== undefined && limit > 0 && tokens > limit) {
+    return {
+      ok: false,
+      reason: `La proposition (${tokens} tokens est.) dépasse la limite de ${limit} tokens.`,
+    };
+  }
+
+  return { ok: true, tokens };
+}
+
 /**
  * Nettoie une map de limites de tokens par déclencheur : ne conserve que les
  * clés connues avec un entier strictement positif (retourne undefined si vide).

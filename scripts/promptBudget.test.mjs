@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanPromptLimits, diffVariables, estimateTokens } from "../src/lib/promptsConfig.ts";
+import {
+  cleanPromptLimits,
+  diffVariables,
+  estimateTokens,
+  validatePromptProposal,
+} from "../src/lib/promptsConfig.ts";
 
 test("estimateTokens: texte vide et arrondi à 4 caractères par token", () => {
   assert.equal(estimateTokens(""), 0);
@@ -98,4 +103,47 @@ test("cleanPromptLimits: rejette 0, négatifs, décimaux, NaN, Infinity, chaîne
     }),
     undefined,
   );
+});
+
+test("validatePromptProposal: cas valides sans limite et sous la limite", () => {
+  assert.deepEqual(
+    validatePromptProposal("Projet {{projectName}} dans {{cwd}}", "Cible {{cwd}} ({{projectName}})"),
+    { ok: true, tokens: 8 },
+  );
+  assert.deepEqual(
+    validatePromptProposal("Texte long {{a}}", "Court {{a}}", 3),
+    { ok: true, tokens: 3 },
+  );
+  assert.deepEqual(
+    validatePromptProposal("Sans variable et verbeux", "Concis", 10),
+    { ok: true, tokens: 2 },
+  );
+});
+
+test("validatePromptProposal: rejette une proposition vide ou blanche", () => {
+  const empty = validatePromptProposal("Bonjour {{name}}", "");
+  assert.equal(empty.ok, false);
+  assert.match(empty.reason, /vide/i);
+
+  const blank = validatePromptProposal("Bonjour {{name}}", "   \n\t  ");
+  assert.equal(blank.ok, false);
+  assert.match(blank.reason, /vide/i);
+});
+
+test("validatePromptProposal: rejette une variable perdue", () => {
+  const res = validatePromptProposal("Projet {{projectName}} dans {{cwd}}", "Projet {{projectName}}");
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /\{\{cwd\}\}/);
+});
+
+test("validatePromptProposal: rejette une variable inventée", () => {
+  const res = validatePromptProposal("Projet {{projectName}}", "Projet {{projectName}} ({{repo}})");
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /\{\{repo\}\}/);
+});
+
+test("validatePromptProposal: rejette un dépassement de la limite de tokens", () => {
+  const res = validatePromptProposal("Texte {{a}}", "Texte {{a}} trop long", 3);
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /dépasse la limite de 3 tokens/i);
 });
