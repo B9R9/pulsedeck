@@ -206,6 +206,12 @@ export function Hud() {
   const notebook = useNotebook(project, session, wfBase);
   const live = !!(run.current || session?.running);
   const wf = useMemo(() => inferActive(applyJournal(wfBase, notebook.entries.flatMap((e) => (e.cells ? [e.cells] : []))), live), [wfBase, notebook.entries, live]);
+  const awaitingTicket = run.awaiting ? tickets.find((t) => t.id === run.awaiting) ?? null : null;
+  const failedTicket = run.failedTicketId ? tickets.find((t) => t.id === run.failedTicketId) ?? null : null;
+  const failedWfStep = useMemo(
+    () => (wf ? [...wf.steps.flat(), ...wf.extras].find((n) => n.status === "failed") ?? null : null),
+    [wf],
+  );
   const [panel, setPanel] = useState<"flux" | "carnet">("flux");
   const lastNote = useMemo(() => {
     const m = new Map<string, string>();
@@ -428,6 +434,102 @@ export function Hud() {
             <div className="pulse-activity-meta">
               <span>{s.settings.engine === "agy" ? "AGY" : s.settings.engine === "local" ? "Local" : "Claude"}</span>
               <span className="pulse-activity-time">{planTimer}</span>
+            </div>
+          </div>
+        )}
+        {awaitingTicket && (
+          <div className="hitl-banner" role="alert">
+            <div className="hitl-banner-body">
+              <div className="hitl-banner-head">
+                <span className="hitl-banner-tag">⏸ VALIDATION HUMAINE REQUISE (HITL)</span>
+                <span className="hitl-banner-title">
+                  {awaitingTicket.id} — {awaitingTicket.title}
+                </span>
+              </div>
+              <div className="hitl-banner-desc">
+                {awaitingTicket.promptContract?.doneCriteria
+                  ? `À vérifier : ${awaitingTicket.promptContract.doneCriteria}`
+                  : "Vérifie les fichiers modifiés et le bilan de l'agent, puis valide pour passer à la suite."}
+              </div>
+            </div>
+            <div className="hitl-banner-actions">
+              <button
+                type="button"
+                className="hud-btn"
+                onClick={() => {
+                  setTicketSel(awaitingTicket.id);
+                  setStageView("ticket");
+                }}
+              >
+                Voir fiche
+              </button>
+              <button type="button" className="hud-btn" onClick={() => setStageView("files")}>
+                Voir fichiers
+              </button>
+              <button type="button" className="hud-btn primary" onClick={() => s.command("validate")}>
+                ✓ VALIDER {run.queue.length ? `(+${run.queue.length})` : ""}
+              </button>
+              <button type="button" className="hud-btn" onClick={() => s.command("resume")}>
+                ⟫ AUTO
+              </button>
+              <button type="button" className="hud-btn" onClick={() => s.command("retry")}>
+                ↻ RETRY
+              </button>
+              <button type="button" className="hud-btn danger" onClick={() => s.command("stop")}>
+                ■ STOP
+              </button>
+            </div>
+          </div>
+        )}
+        {run.error && (
+          <div className="wf-error-banner" role="alert">
+            <div className="hitl-banner-body">
+              <div className="hitl-banner-head">
+                <span className="wf-error-tag">✗ ÉCHEC DU WORKFLOW</span>
+                {failedWfStep && <span className="wf-error-step">Étape : {failedWfStep.name}</span>}
+                {failedTicket && (
+                  <span className="hitl-banner-title">
+                    {failedTicket.id} — {failedTicket.title}
+                  </span>
+                )}
+              </div>
+              <div className="hitl-banner-desc">{run.error}</div>
+            </div>
+            <div className="hitl-banner-actions">
+              {failedTicket && (
+                <>
+                  <button
+                    type="button"
+                    className="hud-btn"
+                    onClick={() => {
+                      setTicketSel(failedTicket.id);
+                      setStageView("ticket");
+                    }}
+                  >
+                    Voir fiche
+                  </button>
+                  <button
+                    type="button"
+                    className="hud-btn primary"
+                    onClick={() => s.launch(failedTicket, project.mode)}
+                  >
+                    ↻ RELANCER {failedTicket.id}
+                  </button>
+                  <button
+                    type="button"
+                    className="hud-btn"
+                    onClick={() => {
+                      s.openInTerminal(failedTicket);
+                      if (s.settings.terminalApp === "integrated") setStageView("terminals");
+                    }}
+                  >
+                    ⌨ TERMINAL
+                  </button>
+                </>
+              )}
+              <button type="button" className="hud-btn" onClick={() => s.command("stop")} title="Fermer l'alerte">
+                ✕
+              </button>
             </div>
           </div>
         )}

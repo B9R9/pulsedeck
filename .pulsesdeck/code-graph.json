@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T14:12:35.788Z",
-  "sha": "b8442e2",
+  "generatedAt": "2026-12-07T15:14:28.276Z",
+  "sha": "6ba8ca9",
   "stats": {
     "totalFiles": 77,
     "parsed": 3,
@@ -18,14 +18,14 @@
         "exported": true,
         "callers": 1,
         "calls": 49,
-        "complexity": 252,
-        "lines": 773,
+        "complexity": 267,
+        "lines": 875,
         "sensitiveTags": [
           "exec"
         ],
         "reasons": [
           "connexions (50)",
-          "complexe (C:252, L:773)",
+          "complexe (C:267, L:875)",
           "sensible (exec)"
         ],
         "score": 101
@@ -33,12 +33,12 @@
       {
         "file": "src/lib/store.tsx",
         "name": "StoreProvider",
-        "line": 290,
+        "line": 292,
         "exported": true,
         "callers": 1,
         "calls": 32,
-        "complexity": 200,
-        "lines": 631,
+        "complexity": 213,
+        "lines": 650,
         "sensitiveTags": [
           "exec",
           "fs-write",
@@ -47,7 +47,7 @@
         ],
         "reasons": [
           "connexions (33)",
-          "complexe (C:200, L:631)",
+          "complexe (C:213, L:650)",
           "sensible (exec, fs-write, auth/perm, network/ipc)"
         ],
         "score": 87
@@ -75,7 +75,7 @@
       {
         "file": "src/lib/store.tsx",
         "name": "useStore",
-        "line": 111,
+        "line": 113,
         "exported": true,
         "callers": 21,
         "calls": 0,
@@ -337,7 +337,7 @@
       {
         "file": "src/lib/store.tsx",
         "name": "planInto",
-        "line": 143,
+        "line": 145,
         "exported": false,
         "callers": 1,
         "calls": 13,
@@ -1526,7 +1526,7 @@
       "links": []
     },
     "src-tauri/src/lib.rs": {
-      "hash": "b9e2ba620cc9",
+      "hash": "79ea3d24c958",
       "lang": "rust",
       "exports": [
         "expand_home",
@@ -1625,26 +1625,26 @@
         "write_abs": {
           "line": 204,
           "calls": [],
-          "lines": 16,
+          "lines": 17,
           "complexity": 5,
           "sensitiveTags": []
         },
         "latest_file": {
-          "line": 220,
+          "line": 221,
           "calls": [],
           "lines": 38,
           "complexity": 7,
           "sensitiveTags": []
         },
         "check_path": {
-          "line": 258,
+          "line": 259,
           "calls": [],
           "lines": 31,
           "complexity": 4,
           "sensitiveTags": []
         },
         "check_cli": {
-          "line": 289,
+          "line": 290,
           "calls": [],
           "lines": 27,
           "complexity": 6,
@@ -1653,21 +1653,21 @@
           ]
         },
         "trash_file": {
-          "line": 316,
+          "line": 317,
           "calls": [],
           "lines": 17,
           "complexity": 4,
           "sensitiveTags": []
         },
         "shell_quote": {
-          "line": 333,
+          "line": 334,
           "calls": [],
           "lines": 4,
           "complexity": 1,
           "sensitiveTags": []
         },
         "expand_home": {
-          "line": 337,
+          "line": 338,
           "calls": [],
           "lines": 11,
           "complexity": 3,
@@ -1676,7 +1676,7 @@
           ]
         },
         "cli_command": {
-          "line": 348,
+          "line": 349,
           "calls": [],
           "lines": 22,
           "complexity": 4,
@@ -1685,14 +1685,14 @@
           ]
         },
         "write_prompt_file": {
-          "line": 370,
+          "line": 371,
           "calls": [],
           "lines": 12,
           "complexity": 3,
           "sensitiveTags": []
         },
         "check_permission_mode": {
-          "line": 382,
+          "line": 383,
           "calls": [],
           "lines": 7,
           "complexity": 2,
@@ -1701,7 +1701,7 @@
           ]
         },
         "agy_mode_args": {
-          "line": 389,
+          "line": 390,
           "calls": [],
           "lines": 53,
           "complexity": 2,
@@ -1711,7 +1711,7 @@
           ]
         },
         "start_session": {
-          "line": 442,
+          "line": 443,
           "calls": [],
           "lines": 165,
           "complexity": 30,
@@ -1722,7 +1722,7 @@
           ]
         },
         "push_line": {
-          "line": 607,
+          "line": 608,
           "calls": [],
           "lines": 18,
           "complexity": 2,
@@ -1732,7 +1732,7 @@
           ]
         },
         "mcp_pending": {
-          "line": 625,
+          "line": 626,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -1741,21 +1741,21 @@
           ]
         },
         "mcp_runtime_path": {
-          "line": 630,
+          "line": 631,
           "calls": [],
           "lines": 4,
           "complexity": 1,
           "sensitiveTags": []
         },
         "write_runtime_file": {
-          "line": 634,
+          "line": 635,
           "calls": [],
           "lines": 13,
           "complexity": 3,
           "sensitiveTags": []
         },
         "write_http_json": {
-          "line": 647,
+          "line": 648,
           "calls": [],
           "lines": 8,
           "complexity": 1,
@@ -1764,7 +1764,7 @@
           ]
         },
         "handle_mcp_rpc": {
-          "line": 655,
+          "line": 656,
           "calls": [],
           "lines": 30,
           "complexity": 5,
@@ -1773,7 +1773,7 @@
           ]
         },
         "list_local_models": {
-          "line": 685,
+          "line": 686,
           "calls": [],
           "lines": 61,
           "complexity": 21,
@@ -1784,7 +1784,7 @@
           ]
         },
         "local_ai_ask": {
-          "line": 746,
+          "line": 747,
           "calls": [],
           "lines": 46,
           "complexity": 8,
@@ -1793,7 +1793,7 @@
           ]
         },
         "run_local_shell": {
-          "line": 792,
+          "line": 793,
           "calls": [],
           "lines": 30,
           "complexity": 6,
@@ -1803,7 +1803,7 @@
           ]
         },
         "mcp_reply": {
-          "line": 822,
+          "line": 823,
           "calls": [],
           "lines": 6,
           "complexity": 2,
@@ -1812,7 +1812,7 @@
           ]
         },
         "start_hook_server": {
-          "line": 828,
+          "line": 829,
           "calls": [],
           "lines": 65,
           "complexity": 13,
@@ -1822,7 +1822,7 @@
           ]
         },
         "agy_wf": {
-          "line": 893,
+          "line": 894,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -1831,7 +1831,7 @@
           ]
         },
         "agy_to_claude": {
-          "line": 898,
+          "line": 899,
           "calls": [],
           "lines": 69,
           "complexity": 13,
@@ -1840,7 +1840,7 @@
           ]
         },
         "handle_hook": {
-          "line": 967,
+          "line": 968,
           "calls": [],
           "lines": 53,
           "complexity": 14,
@@ -1849,7 +1849,7 @@
           ]
         },
         "hook_settings": {
-          "line": 1020,
+          "line": 1021,
           "calls": [],
           "lines": 23,
           "complexity": 5,
@@ -1858,7 +1858,7 @@
           ]
         },
         "ensure_agy_hooks": {
-          "line": 1043,
+          "line": 1044,
           "calls": [],
           "lines": 21,
           "complexity": 5,
@@ -1867,7 +1867,7 @@
           ]
         },
         "stop_session": {
-          "line": 1064,
+          "line": 1065,
           "calls": [],
           "lines": 11,
           "complexity": 3,
@@ -1876,7 +1876,7 @@
           ]
         },
         "list_sessions": {
-          "line": 1075,
+          "line": 1076,
           "calls": [],
           "lines": 8,
           "complexity": 1,
@@ -1885,7 +1885,7 @@
           ]
         },
         "ai_ask": {
-          "line": 1083,
+          "line": 1084,
           "calls": [],
           "lines": 47,
           "complexity": 20,
@@ -1896,7 +1896,7 @@
           ]
         },
         "open_in_terminal": {
-          "line": 1130,
+          "line": 1131,
           "calls": [],
           "lines": 102,
           "complexity": 22,
@@ -1906,7 +1906,7 @@
           ]
         },
         "term_windows": {
-          "line": 1232,
+          "line": 1233,
           "calls": [],
           "lines": 6,
           "complexity": 1,
@@ -1915,7 +1915,7 @@
           ]
         },
         "term_tabs": {
-          "line": 1238,
+          "line": 1239,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -1924,7 +1924,7 @@
           ]
         },
         "osascript": {
-          "line": 1243,
+          "line": 1244,
           "calls": [],
           "lines": 10,
           "complexity": 3,
@@ -1933,7 +1933,7 @@
           ]
         },
         "run_in_terminal": {
-          "line": 1253,
+          "line": 1254,
           "calls": [],
           "lines": 29,
           "complexity": 11,
@@ -1942,7 +1942,7 @@
           ]
         },
         "terminal_tab_action": {
-          "line": 1282,
+          "line": 1283,
           "calls": [],
           "lines": 30,
           "complexity": 14,
@@ -1951,14 +1951,14 @@
           ]
         },
         "focus_terminal": {
-          "line": 1312,
+          "line": 1313,
           "calls": [],
           "lines": 6,
           "complexity": 1,
           "sensitiveTags": []
         },
         "close_terminal": {
-          "line": 1318,
+          "line": 1319,
           "calls": [],
           "lines": 9,
           "complexity": 2,
@@ -1968,21 +1968,21 @@
           ]
         },
         "open_sessions_window": {
-          "line": 1327,
+          "line": 1328,
           "calls": [],
           "lines": 17,
           "complexity": 2,
           "sensitiveTags": []
         },
         "build_menu": {
-          "line": 1344,
+          "line": 1345,
           "calls": [],
           "lines": 82,
           "complexity": 39,
           "sensitiveTags": []
         },
         "run_code_graph": {
-          "line": 1426,
+          "line": 1427,
           "calls": [],
           "lines": 49,
           "complexity": 11,
@@ -1992,42 +1992,42 @@
           ]
         },
         "llama_port_open": {
-          "line": 1475,
+          "line": 1476,
           "calls": [],
           "lines": 5,
           "complexity": 1,
           "sensitiveTags": []
         },
         "find_llama_server_bin": {
-          "line": 1480,
+          "line": 1481,
           "calls": [],
           "lines": 9,
           "complexity": 3,
           "sensitiveTags": []
         },
         "scan_gguf_dir": {
-          "line": 1489,
+          "line": 1490,
           "calls": [],
           "lines": 15,
           "complexity": 6,
           "sensitiveTags": []
         },
         "discover_llama_models": {
-          "line": 1504,
+          "line": 1505,
           "calls": [],
           "lines": 18,
           "complexity": 2,
           "sensitiveTags": []
         },
         "list_llama_gguf_models": {
-          "line": 1522,
+          "line": 1523,
           "calls": [],
           "lines": 5,
           "complexity": 1,
           "sensitiveTags": []
         },
         "llama_server_status": {
-          "line": 1527,
+          "line": 1528,
           "calls": [],
           "lines": 27,
           "complexity": 5,
@@ -2036,7 +2036,7 @@
           ]
         },
         "start_llama_server": {
-          "line": 1554,
+          "line": 1555,
           "calls": [],
           "lines": 66,
           "complexity": 21,
@@ -2046,7 +2046,7 @@
           ]
         },
         "stop_llama_server": {
-          "line": 1620,
+          "line": 1621,
           "calls": [],
           "lines": 11,
           "complexity": 3,
@@ -2055,7 +2055,7 @@
           ]
         },
         "run": {
-          "line": 1631,
+          "line": 1632,
           "calls": [],
           "lines": 100,
           "complexity": 8,
@@ -3775,7 +3775,7 @@
       ]
     },
     "src/components/Hud.tsx": {
-      "hash": "05822779d0bf",
+      "hash": "b1e956e12140",
       "lang": "ts",
       "exports": [
         "Hud"
@@ -3883,21 +3883,21 @@
             "src/components/Modals.tsx#PromptsModal",
             "src/components/PageTutorialModal.tsx#PageTutorialModal"
           ],
-          "lines": 773,
-          "complexity": 252,
+          "lines": 875,
+          "complexity": 267,
           "sensitiveTags": [
             "exec"
           ]
         },
         "CliWarningBanner": {
-          "line": 842,
+          "line": 944,
           "calls": [],
           "lines": 42,
           "complexity": 6,
           "sensitiveTags": []
         },
         "Onboarding": {
-          "line": 886,
+          "line": 988,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#cliWarningFor",
@@ -8664,7 +8664,7 @@
       ]
     },
     "src/lib/store.tsx": {
-      "hash": "c36a9300cacc",
+      "hash": "ac8f000eeca7",
       "lang": "ts",
       "exports": [
         "PlanOptions",
@@ -8715,21 +8715,21 @@
           "sensitiveTags": []
         },
         "useStore": {
-          "line": 111,
+          "line": 113,
           "calls": [],
           "lines": 5,
           "complexity": 2,
           "sensitiveTags": []
         },
         "rootOf": {
-          "line": 118,
+          "line": 120,
           "calls": [],
           "lines": 6,
           "complexity": 3,
           "sensitiveTags": []
         },
         "needsPlanning": {
-          "line": 129,
+          "line": 131,
           "calls": [
             "src/lib/vault.ts#childrenOf"
           ],
@@ -8738,7 +8738,7 @@
           "sensitiveTags": []
         },
         "planInto": {
-          "line": 143,
+          "line": 145,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -8761,14 +8761,14 @@
           ]
         },
         "errMsg": {
-          "line": 288,
+          "line": 290,
           "calls": [],
           "lines": 1,
           "complexity": 2,
           "sensitiveTags": []
         },
         "StoreProvider": {
-          "line": 290,
+          "line": 292,
           "calls": [
             "src/lib/vault.ts#loadProjects",
             "src/lib/vault.ts#loadTickets",
@@ -8803,8 +8803,8 @@
             "src/lib/vault.ts#childrenOf",
             "src/lib/vault.ts#newTicket"
           ],
-          "lines": 631,
-          "complexity": 200,
+          "lines": 650,
+          "complexity": 213,
           "sensitiveTags": [
             "exec",
             "fs-write",

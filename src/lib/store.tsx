@@ -53,6 +53,8 @@ export interface RunState {
   /** Mode humain : pulse terminée qui attend la validation avant la suite. */
   awaiting: string | null;
   error: string | null;
+  /** Dernier ticket en échec (permet de proposer un bouton Relancer clair). */
+  failedTicketId?: string | null;
 }
 
 export type RunnerCommand = "validate" | "validate-stop" | "retry" | "stop" | "pause" | "resume";
@@ -606,7 +608,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (slugRef.current === r.project) setTickets(all);
       const base = { ...r, current: null };
       if (!success) {
-        setRun({ ...base, queue: [], error: `La pulse ${r.current.ticketId} a échoué (voir la session).` });
+        const reason = stderrFailure || String(res?.result ?? "") || `Code de sortie ${code ?? "inconnu"}.`;
+        setRun({
+          ...base,
+          queue: [],
+          error: `Échec sur ${r.current.ticketId} : ${reason.slice(0, 260)}`,
+          failedTicketId: r.current.ticketId,
+        });
         say(`Échec sur ${pulse?.title ?? r.current.ticketId}. J'attends tes instructions.`);
       } else if (r.mode === "auto") {
         if (!base.queue.length) say("Feature terminée. Tout est livré.");
@@ -690,9 +698,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       if (c === "stop") {
         if (r.current) {
-          setRun({ ...r, queue: [] });
+          setRun({ ...r, queue: [], error: null, failedTicketId: null });
           await api.stopSession(r.current.sessionId);
-        } else setRun({ ...r, queue: [], awaiting: null });
+        } else setRun({ ...r, queue: [], awaiting: null, error: null, failedTicketId: null });
         return;
       }
       if (!r.awaiting || !r.project) return;
