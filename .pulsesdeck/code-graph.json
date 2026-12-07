@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T15:22:26.617Z",
-  "sha": "1f74e5b",
+  "generatedAt": "2026-12-07T15:47:10.365Z",
+  "sha": "37439fc",
   "stats": {
     "totalFiles": 77,
-    "parsed": 6,
-    "reused": 71
+    "parsed": 2,
+    "reused": 75
   },
   "analysis": {
     "totalFunctions": 525,
@@ -94,17 +94,18 @@
         "exported": true,
         "callers": 1,
         "calls": 22,
-        "complexity": 97,
-        "lines": 276,
+        "complexity": 111,
+        "lines": 332,
         "sensitiveTags": [
+          "exec",
           "fs-write"
         ],
         "reasons": [
           "connexions (23)",
-          "complexe (C:97, L:276)",
-          "sensible (fs-write)"
+          "complexe (C:111, L:332)",
+          "sensible (exec, fs-write)"
         ],
-        "score": 60
+        "score": 64
       },
       {
         "file": "src/lib/vault.ts",
@@ -3775,7 +3776,7 @@
       ]
     },
     "src/components/Hud.tsx": {
-      "hash": "48d2abfee80e",
+      "hash": "f0310d95fb7f",
       "lang": "ts",
       "exports": [
         "Hud"
@@ -5565,7 +5566,7 @@
       ]
     },
     "src/components/TicketsView.tsx": {
-      "hash": "68c3cb9aa70e",
+      "hash": "5cdef6402585",
       "lang": "ts",
       "exports": [
         "TicketsView"
@@ -5643,16 +5644,17 @@
             "src/lib/api.ts#api",
             "src/lib/workflow.ts#workflowNotice",
             "src/lib/workflow.ts#workflowFor",
-            "src/components/FeatureAgentsPanel.tsx#FeatureAgentsPanel",
-            "src/components/TicketsView.tsx#PromptEditor",
             "src/components/TicketsView.tsx#TicketDoneSummary",
-            "src/components/ProximityPanel.tsx#ProximityPanel",
             "src/components/CarnetView.tsx#CarnetView",
-            "src/components/SessionLog.tsx#SessionLog"
+            "src/components/SessionLog.tsx#SessionLog",
+            "src/components/ProximityPanel.tsx#ProximityPanel",
+            "src/components/FeatureAgentsPanel.tsx#FeatureAgentsPanel",
+            "src/components/TicketsView.tsx#PromptEditor"
           ],
-          "lines": 276,
-          "complexity": 97,
+          "lines": 332,
+          "complexity": 111,
           "sensitiveTags": [
+            "exec",
             "fs-write"
           ]
         }
@@ -5780,19 +5782,7 @@
         },
         {
           "from": "TicketsView",
-          "to": "src/components/FeatureAgentsPanel.tsx#FeatureAgentsPanel"
-        },
-        {
-          "from": "TicketsView",
-          "to": "src/components/TicketsView.tsx#PromptEditor"
-        },
-        {
-          "from": "TicketsView",
           "to": "src/components/TicketsView.tsx#TicketDoneSummary"
-        },
-        {
-          "from": "TicketsView",
-          "to": "src/components/ProximityPanel.tsx#ProximityPanel"
         },
         {
           "from": "TicketsView",
@@ -5801,6 +5791,18 @@
         {
           "from": "TicketsView",
           "to": "src/components/SessionLog.tsx#SessionLog"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/components/ProximityPanel.tsx#ProximityPanel"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/components/FeatureAgentsPanel.tsx#FeatureAgentsPanel"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/components/TicketsView.tsx#PromptEditor"
         }
       ]
     },

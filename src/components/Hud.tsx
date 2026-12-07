@@ -100,9 +100,9 @@ export function Hud() {
   const [termSel, setTermSel] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(() => {
     try {
-      return localStorage.getItem("pulsesdeck.drawer") !== "0";
+      return localStorage.getItem("pulsesdeck.drawer") === "1";
     } catch {
-      return true;
+      return false;
     }
   });
   const toggleDrawer = () => {
@@ -251,8 +251,23 @@ export function Hud() {
     }
   };
 
+  const promptsGuardRef = useRef<(() => boolean) | null>(null);
+  const canLeavePrompts = () => modal !== "prompts" || !promptsGuardRef.current || promptsGuardRef.current();
+
   const menuHandlerRef = useRef<(id: string) => void>(() => {});
   menuHandlerRef.current = (id: string) => {
+    if (
+      (id === "settings" ||
+        id === "new-project" ||
+        id === "open-folder" ||
+        (id === "project" && project) ||
+        (id === "check" && project) ||
+        (id === "map" && project) ||
+        id === "multiscreen") &&
+      !canLeavePrompts()
+    ) {
+      return;
+    }
     if (id === "settings") setModal("settings");
     else if (id === "new-project") setModal("new-project");
     else if (id === "open-folder") openFolder();
@@ -926,7 +941,9 @@ export function Hud() {
       {modal === "map" && <TicketsMapModal onClose={() => setModal(null)} onFocusFeature={(id) => s.setFocus(id)} onOpenTicket={setEditing} />}
       {modal === "multiscreen" && <MultiscreenModal onClose={() => setModal(null)} />}
       {modal === "skills" && <SkillsRegistryModal onClose={() => setModal(null)} />}
-      {modal === "prompts" && <PromptsModal key={project.slug} project={project} onClose={() => setModal(null)} />}
+      {modal === "prompts" && (
+        <PromptsModal key={project.slug} project={project} guardCloseRef={promptsGuardRef} onClose={() => setModal(null)} />
+      )}
       {modal === "tutorial" && (
         <PageTutorialModal
           initialPage={

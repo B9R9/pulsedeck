@@ -313,6 +313,7 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
   }, [sessions, tickets, ticket]);
   const [pick, setPick] = useState<string | null>(null);
   const [flux, setFlux] = useState(false);
+  const [tab, setTab] = useState<"overview" | "exec" | "details">("overview");
   const cur = mine.find((x) => x.meta.sessionId === pick) ?? mine[0];
   const notebook = useNotebook(project, cur, null);
 
@@ -535,45 +536,100 @@ export function TicketsView({ ticket, tickets, sessions, project, onSelect, onEd
           ))}
         </div>
       )}
-      <div className="tv-split">
-        <div className="tv-sec">
-          <div className="tv-h"><span>Description</span></div>
-          {ticket.body.trim() ? <pre className="tv-body">{ticket.body.trim()}</pre> : <div className="tv-none">Aucune description</div>}
-        </div>
-        {project &&
-          (ticket.type === "feature" || ticket.type === "cycle" || ticket.type === "pulse" ? (
-            <FeatureAgentsPanel project={project} ticket={ticket} tickets={tickets} children={kids} />
-          ) : (
-            <PromptEditor ticket={ticket} tickets={tickets} project={project} />
-          ))}
+      <div className="tv-tabs" role="tablist" aria-label="Sections de la fiche ticket">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "overview"}
+          className={`tv-tab ${tab === "overview" ? "on" : ""}`}
+          onClick={() => setTab("overview")}
+        >
+          Aperçu
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "exec"}
+          className={`tv-tab ${tab === "exec" ? "on" : ""}`}
+          onClick={() => setTab("exec")}
+        >
+          Exécution &amp; Logs{mine.length ? ` (${mine.length})` : ""}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "details"}
+          className={`tv-tab ${tab === "details" ? "on" : ""}`}
+          onClick={() => setTab("details")}
+        >
+          Détails &amp; Outils
+        </button>
       </div>
-      <TicketDoneSummary ticket={ticket} tickets={tickets} sessions={mine} repo={project?.repo} onSelect={onSelect} />
-      <ProximityPanel project={project} ticket={ticket} tickets={tickets} />
-      <div className="tv-sec">
-        <div className="tv-h"><span>Sessions</span><span>{mine.length || ""}</span></div>
-        {mine.length ? mine.map((x) => (
-          <button key={x.meta.sessionId} className={`tv-chip ${x === cur ? "on" : ""}`} onClick={() => setPick(x.meta.sessionId)} title={x.meta.sessionId}>
-            <span className={`dot ${x.running ? "running" : x.exitCode ? "failed" : "done"}`} />
-            <b>{x.meta.ticketId}</b>
-            <span>{x.meta.title}</span>
-            <i>{x.running ? "en cours" : `code ${x.exitCode ?? "—"}`} · {new Date(x.meta.startedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · {x.meta.sessionId.slice(0, 8)}</i>
-          </button>
-        )) : <div className="tv-none">Aucune session lancée sur ce ticket</div>}
-      </div>
-      {cur && (
-        <div className="tv-sec">
-          <div className="tv-h"><span>Carnet de suivi</span><span>{notebook.entries.length || ""}</span></div>
-          {notebook.entries.length ? <CarnetView entries={notebook.entries} /> : <div className="tv-none">Carnet vide ou introuvable pour cette session</div>}
-          <button className="tv-chip" onClick={() => setFlux(!flux)}>{flux ? "Masquer le flux" : "Voir le flux en détail"}</button>
-          {flux && <div className="tv-flux"><SessionLog lines={cur.lines} /></div>}
-        </div>
+
+      {tab === "overview" && (
+        <>
+          <div className="tv-sec">
+            <div className="tv-h"><span>Description</span></div>
+            {ticket.body.trim() ? <pre className="tv-body">{ticket.body.trim()}</pre> : <div className="tv-none">Aucune description</div>}
+          </div>
+          {kids.length > 0 && section("Enfants", kids.map((t) => chip(t)), "Aucun enfant")}
+          {mine.length > 0 && (
+            <div className="tv-sec" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <div style={{ fontSize: 13 }}>
+                <b>{mine.length} session{mine.length > 1 ? "s" : ""}</b> enregistrée{mine.length > 1 ? "s" : ""} sur ce ticket
+                {ticket.actualDurationSeconds ? ` · ⏱ ${Math.round(ticket.actualDurationSeconds / 60)}m (${ticket.actualDurationSeconds}s)` : ""}
+                {(ticket.retryCount ?? 0) > 0 ? ` · 🔄 ${ticket.retryCount} retry(s)` : ""}
+              </div>
+              <button type="button" className="hud-btn" onClick={() => setTab("exec")}>
+                Voir stats, carnet &amp; logs →
+              </button>
+            </div>
+          )}
+        </>
       )}
-      <div className="tv-grid">
-        {section("Parents", parents.map((t) => chip(t)), "Aucun parent : ticket posé seul")}
-        {section("Enfants", kids.map((t) => chip(t)), "Aucun enfant")}
-        {ticket.parent && section("Même parent", siblings.map((t) => chip(t)), "Aucun autre ticket")}
-        {section("Liens", links.map((l) => chip(l.t, l.label)), "Aucun lien (bloque, dépend de, lié à…)")}
-      </div>
+
+      {tab === "exec" && (
+        <>
+          <TicketDoneSummary ticket={ticket} tickets={tickets} sessions={mine} repo={project?.repo} onSelect={onSelect} />
+          <div className="tv-sec">
+            <div className="tv-h"><span>Sessions</span><span>{mine.length || ""}</span></div>
+            {mine.length ? mine.map((x) => (
+              <button key={x.meta.sessionId} className={`tv-chip ${x === cur ? "on" : ""}`} onClick={() => setPick(x.meta.sessionId)} title={x.meta.sessionId}>
+                <span className={`dot ${x.running ? "running" : x.exitCode ? "failed" : "done"}`} />
+                <b>{x.meta.ticketId}</b>
+                <span>{x.meta.title}</span>
+                <i>{x.running ? "en cours" : `code ${x.exitCode ?? "—"}`} · {new Date(x.meta.startedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · {x.meta.sessionId.slice(0, 8)}</i>
+              </button>
+            )) : <div className="tv-none">Aucune session lancée sur ce ticket</div>}
+          </div>
+          {cur && (
+            <div className="tv-sec">
+              <div className="tv-h"><span>Carnet de suivi</span><span>{notebook.entries.length || ""}</span></div>
+              {notebook.entries.length ? <CarnetView entries={notebook.entries} /> : <div className="tv-none">Carnet vide ou introuvable pour cette session</div>}
+              <button className="tv-chip" onClick={() => setFlux(!flux)}>{flux ? "Masquer le flux" : "Voir le flux en détail"}</button>
+              {flux && <div className="tv-flux"><SessionLog lines={cur.lines} /></div>}
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === "details" && (
+        <>
+          <ProximityPanel project={project} ticket={ticket} tickets={tickets} />
+          {project &&
+            (ticket.type === "feature" || ticket.type === "cycle" || ticket.type === "pulse" ? (
+              <FeatureAgentsPanel project={project} ticket={ticket} tickets={tickets} children={kids} />
+            ) : (
+              <PromptEditor ticket={ticket} tickets={tickets} project={project} />
+            ))}
+          <div className="tv-grid">
+            {section("Parents", parents.map((t) => chip(t)), "Aucun parent : ticket posé seul")}
+            {section("Enfants", kids.map((t) => chip(t)), "Aucun enfant")}
+            {ticket.parent && section("Même parent", siblings.map((t) => chip(t)), "Aucun autre ticket")}
+            {section("Liens", links.map((l) => chip(l.t, l.label)), "Aucun lien (bloque, dépend de, lié à…)")}
+          </div>
+        </>
+      )}
     </div>
   );
 }
