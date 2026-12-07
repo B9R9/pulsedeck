@@ -277,6 +277,16 @@ export function defaultPromptFor(key: PromptTrigger): string {
   return BY_KEY.get(key)?.defaultValue ?? "";
 }
 
+/** Surcharge brute (projet puis globale) si non vide, sinon undefined. */
+export function overridePromptFor(key: PromptTrigger, project?: Project | null, settings?: Settings | null): string | undefined {
+  return project?.prompts?.[key]?.trim() || settings?.prompts?.[key]?.trim() || undefined;
+}
+
+/** Modèle brut effectif (surcharge projet, puis globale, sinon valeur par défaut intégrée). */
+export function rawPromptFor(key: PromptTrigger, project?: Project | null, settings?: Settings | null): string {
+  return overridePromptFor(key, project, settings) ?? defaultPromptFor(key);
+}
+
 /**
  * Résout le prompt effectif pour un déclencheur :
  * 1. Surcharge projet (si non vide)
@@ -290,10 +300,7 @@ export function resolvePrompt(
   settings?: Settings | null,
   vars?: Record<string, string | number>,
 ): string {
-  const raw =
-    project?.prompts?.[key]?.trim() ||
-    settings?.prompts?.[key]?.trim() ||
-    defaultPromptFor(key);
+  const raw = rawPromptFor(key, project, settings);
   if (!vars) return raw;
   return raw.replace(/\{\{(\w+)\}\}/g, (_, k: string) => (k in vars ? String(vars[k]) : `{{${k}}}`));
 }

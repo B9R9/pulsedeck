@@ -105,6 +105,11 @@ function PromptsEditor({
           <div>
             <strong>{active.label}</strong>
             <div className="muted" style={{ fontSize: 12 }}>{active.hint}</div>
+            {active.key.startsWith("session_") && !active.key.includes("_mode_") && !active.key.includes("_consigne_") && !active.key.includes("_executor_") && !active.key.includes("_debug_") && !active.key.includes("_reply_") && (
+              <div className="muted" style={{ fontSize: 11 }}>
+                Modèle complet : conserve <code>{"{{taskSection}}"}</code> ou <code>{"{{projectName}}"}</code> pour garder ce gabarit, sinon le repli standard s'applique dans <code>## Consignes</code>.
+              </div>
+            )}
             {note?.(active.key) && <div style={{ fontSize: 12, color: "var(--accent)" }}>{note(active.key)}</div>}
           </div>
           {cur ? (

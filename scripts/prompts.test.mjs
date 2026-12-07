@@ -199,29 +199,23 @@ const EXPECTED = {
   "session_bug_debug": "/wf-debug Tu travailles sur le projet « DemoApp » dans le dossier /tmp/demo-repo.\nTa tâche : bug bug-1 « Crash au démarrage », dans le cycle cycl-1 « C1 — Inventaire » de la feature feat-1 « Prompts éditables » (flow flow-1).\n\n## Contexte du projet\n\nApplication de démonstration.\n## Feature feat-1 — Prompts éditables\n\nRendre les prompts éditables.\n## Cycle cycl-1 — C1 — Inventaire\n\nInventorier les prompts.\n\nPlan du cycle :\n1. puls-1 Capturer les références — À faire\n2. bug-1 Crash au démarrage — À faire  ← toi\n## bug-1 — Crash au démarrage (ta tâche)\n\nErreur silencieuse au lancement.\n\n## Consignes\n- Tickets : `.pulsesdeck/tickets/tickets.csv` | Graphe : `.pulsesdeck/code-graph.json`.\nCause inconnue : diagnostique sans rien modifier, et termine par la cause racine et le correctif proposé.\n- Mode AUTO : va jusqu'au bout — mets à jour le statut dans .pulsesdeck/tickets/tickets.csv (running → testing pendant les vérifications → done une fois validé) et crée la Pull Request si tout est vert (sinon passe à failed avec une note d'échec).\n",
   "executor_context": "## Contexte d'Exécution PULSE\n\n### [1. System Role: Executor]\nTu exécutes le ticket atomique `puls-1` (Capturer les références) en mode `AUTOPILOT` (poids `STANDARD`).\nRespecte strictement le périmètre de fichiers autorisés et les critères de sortie ci-dessous.\n\n### [2. Active Skills]\n\n#### Skill `skill-ts-strict` (VERIFIED)\n- Périmètre autorisé : `src/lib/**/*.ts`\n\n- Aucun any\n- Vérifier npm run build\n\n### [3. Minimal Context — Fichiers autorisés]\n\n- `src/lib/prompt.ts`\n\n### [4. Pulse Objective, Constraints & Done Criteria]\n- **Objectif :** Figer les prompts actuels\n- **Contraintes strictes :**\n  - Aucun changement de texte\n- **Critère de sortie (Done Criteria) :** `node --test passe`",
   "consignes_feature": [
-    "{{wfPrefix}}Tu travailles sur le projet « {{projectName}} » dans le dossier {{cwd}}.\nTa tâche : {{ticketType}} feat-1 « {{ticketTitle}} »{{hierarchyContext}}.\n\n{{projectContextSection}}\n{{parentFeatureSection}}\n{{parentCycleSection}}\n{{taskSection}}\n{{childrenSection}}\n{{proximitySection}}\n{{linksSection}}\n{{documentationSection}}\n## Consignes\n- Tickets : `{{ticketsCsv}}` (`type=cycle`, `parent=feat-1`, `workflow=wf-cycle`, `depends_on:<id>`).\n- Graphe : `.pulsesdeck/code-graph.json` (`node scripts/code-graph.mjs --around <fichier> --ticket-block`).\n- Renseigne `## Périmètre & Proximité` (P1/P2/P3) et `## Réflexion & Décisions` dans chaque cycle. Si une ADR est prise, écris-la dans `brain/adr-<slug>.md` (Obsidian) et cite `[[adr-<slug>]]`.\n- Ne lance aucun cycle. {{modeNote}}",
     "La validation humaine finale (HITL) se fait dans PulseDeck après la session : termine par ton rapport HITL, sans attendre de réponse."
   ],
   "consignes_cycle_plan": [
-    "{{wfPrefix}}Tu travailles sur le projet « {{projectName}} » dans le dossier {{cwd}}.\nTa tâche : {{ticketType}} cycl-1 « {{ticketTitle}} »{{hierarchyContext}}.\n\n{{projectContextSection}}\n{{parentFeatureSection}}\n{{parentCycleSection}}\n{{taskSection}}\n{{childrenSection}}\n{{proximitySection}}\n{{linksSection}}\n{{documentationSection}}\n## Consignes\n- Tickets : `{{ticketsCsv}}` (`type=pulse`, `parent=cycl-1`, `workflow=wf-pulse`, `pulse_weight`, `pulse_mode`, `pulse_skills`, `pulse_contract`).\n- Graphe : `.pulsesdeck/code-graph.json`. Renseigne P1/P2/P3 et `## Réflexion & Décisions` dans chaque pulse.\n- Arrête-toi après le plan : n'exécute aucune pulse. Termine par `Prochaine étape : lancer cycl-1`.",
     "La validation humaine finale (HITL) se fait dans PulseDeck après la session : termine par ton rapport HITL, sans attendre de réponse."
   ],
   "consignes_cycle_run": [
-    "{{wfPrefix}}Tu travailles sur le projet « {{projectName}} » dans le dossier {{cwd}}.\nTa tâche : {{ticketType}} cycl-1 « {{ticketTitle}} »{{hierarchyContext}}.\n\n{{projectContextSection}}\n{{parentFeatureSection}}\n{{parentCycleSection}}\n{{taskSection}}\n{{childrenSection}}\n{{proximitySection}}\n{{linksSection}}\n{{documentationSection}}\n## Consignes\n- Tickets : `{{ticketsCsv}}` | Graphe : `.pulsesdeck/code-graph.json`.\n- Limite : 2 pulse(s) max en parallèle par vague. Respecte `## Points critiques`.\n- Évite les chaînes bash (`;`, `&&`) et les `grep` globaux ; utilise `.pulsesdeck/code-graph.json` et les fichiers P1.\n- Si une ADR est prise, sauvegarde-la dans `brain/adr-<slug>.md` (Obsidian) et cite `[[adr-<slug>]]`. {{modeNote}}",
     "La validation humaine finale (HITL) se fait dans PulseDeck après la session : termine par ton rapport HITL, sans attendre de réponse."
   ],
   "consignes_pulse_wf": [
-    "{{wfPrefix}}Tu travailles sur le projet « {{projectName}} » dans le dossier {{cwd}}.\nTa tâche : {{ticketType}} puls-1 « {{ticketTitle}} »{{hierarchyContext}}.\n\n{{projectContextSection}}\n{{parentFeatureSection}}\n{{parentCycleSection}}\n{{taskSection}}\n{{childrenSection}}\n{{proximitySection}}\n{{linksSection}}\n{{documentationSection}}\n## Consignes\n- Tickets : `{{ticketsCsv}}` | Lis en priorité P1/P2 (`.pulsesdeck/code-graph.json`).\n- Évite les chaînes bash multi-commandes (`;`, `&&`) qui se font rejeter ; lance des commandes simples.\n- Mettre à jour le graphe si la structure change (`npm run code:graph`) et noter toute décision clé dans `## Réflexion & Décisions` (ou `brain/adr-<slug>.md` si ADR).\n- {{modeNote}}",
     "La validation humaine finale (HITL) se fait dans PulseDeck après la session : termine par ton rapport HITL, sans attendre de réponse."
   ],
   "consignes_pulse_nowf": [
-    "{{wfPrefix}}Tu travailles sur le projet « {{projectName}} » dans le dossier {{cwd}}.\nTa tâche : {{ticketType}} puls-1 « {{ticketTitle}} »{{hierarchyContext}}.\n\n{{projectContextSection}}\n{{parentFeatureSection}}\n{{parentCycleSection}}\n{{taskSection}}\n{{childrenSection}}\n{{proximitySection}}\n{{linksSection}}\n{{documentationSection}}\n## Consignes\n- Tickets : `{{ticketsCsv}}` | Lis en priorité P1/P2 (`.pulsesdeck/code-graph.json`).\n- Évite les chaînes bash multi-commandes (`;`, `&&`) qui se font rejeter ; lance des commandes simples.\n- Mettre à jour le graphe si la structure change (`npm run code:graph`) et noter toute décision clé dans `## Réflexion & Décisions` (ou `brain/adr-<slug>.md` si ADR).\n- {{modeNote}}",
     "Réalise uniquement cette tâche, sans déborder sur les suivantes du plan.",
     "Appuie-toi sur le code existant du dépôt et ses conventions.",
     "Termine par un résumé court : ce qui a été fait, fichiers modifiés, points à vérifier, ce qui reste."
   ],
   "consignes_bug_debug": [
-    "{{wfPrefix}}Tu travailles sur le projet « {{projectName}} » dans le dossier {{cwd}}.\nTa tâche : {{ticketType}} bug-1 « {{ticketTitle}} »{{hierarchyContext}}.\n\n{{projectContextSection}}\n{{parentFeatureSection}}\n{{parentCycleSection}}\n{{taskSection}}\n{{childrenSection}}\n{{proximitySection}}\n{{linksSection}}\n{{documentationSection}}\n## Consignes\n- Tickets : `{{ticketsCsv}}` | Graphe : `.pulsesdeck/code-graph.json`.\n{{debugNote}}\n- {{modeNote}}",
     "Cause inconnue : diagnostique sans rien modifier, et termine par la cause racine et le correctif proposé.",
     "La validation humaine finale (HITL) se fait dans PulseDeck après la session : termine par ton rapport HITL, sans attendre de réponse."
   ],
@@ -381,5 +375,24 @@ describe("Prompts de référence (non-régression)", () => {
     const agentPrompt = faMod.buildFeatureAgentPrompt(faMod.FEATURE_AGENTS[0], projectAuto, feature, [cycleEmpty], undefined, flow, customSettings);
     assert.ok(agentPrompt.startsWith("GROUNDING_AGENT_CUSTOM"));
     assert.ok(agentPrompt.endsWith("OUTPUT_FORMAT_CUSTOM"));
+  });
+
+  it("puls-12 : repli décidé sur le modèle brut et consignes() sans {{…}} non résolus", async () => {
+    const projectWithLiteralName = {
+      ...projectAuto,
+      prompts: { session_pulse: "Focus DemoApp sans marqueur {{inconnu}}" },
+    };
+    const prompt = await promptMod.generateSessionPrompt(projectWithLiteralName, all, pulseAuto, settings, [skillVerified]);
+    assert.ok(prompt.includes("## puls-1 — Capturer les références (ta tâche)"));
+    assert.ok(prompt.includes("## Consignes PulseDeck"));
+    assert.ok(prompt.includes("Focus DemoApp sans marqueur"));
+    assert.ok(!prompt.includes("{{inconnu}}"));
+
+    const flowProject = {
+      ...projectAuto,
+      prompts: { session_flow: "Flow custom {{ticketId}} {{inconnu}}" },
+    };
+    const flowLines = consignesMod.consignes(flow, "wf-feat", [feature], 2, flowProject, settings);
+    assert.equal(flowLines[0], "Flow custom flow-1");
   });
 });

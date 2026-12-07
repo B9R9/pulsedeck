@@ -2,7 +2,7 @@ import type { Project, ProjectSkill, PromptTrigger, Settings, Ticket } from "./t
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS } from "./types";
 import { linkedBrainNotes, projectCwd } from "./vault";
 import { consignes } from "./consignes";
-import { resolvePrompt } from "./promptsConfig";
+import { rawPromptFor, resolvePrompt } from "./promptsConfig";
 import { resolvePromptProximity } from "./proximity";
 import { MAX_PARALLEL_PULSES, workflowFor } from "./workflow";
 
@@ -245,8 +245,9 @@ export async function generateSessionPrompt(
     modeNote,
   });
 
-  // Modèle complet (éditable dans Réglages → Prompts) : on normalise simplement les lignes vides des sections absentes.
-  if (resolved.includes(taskSection) || resolved.includes(project.name)) {
+  // Modèle complet (éditable dans Réglages → Prompts) : la décision se fait sur le modèle brut avant interpolation.
+  const rawTemplate = rawPromptFor(trigger, project, settings);
+  if (rawTemplate.includes("{{taskSection}}") || rawTemplate.includes("{{projectName}}")) {
     return resolved.replace(/\n{3,}/g, "\n\n").trim() + "\n";
   }
 

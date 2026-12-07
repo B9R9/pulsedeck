@@ -1,8 +1,16 @@
-import type { Project, Settings, Ticket } from "./types";
+import type { Project, PromptTrigger, Settings, Ticket } from "./types";
 import { MAX_PARALLEL_PULSES } from "./workflow";
-import { resolvePrompt } from "./promptsConfig";
+import { overridePromptFor, resolvePrompt } from "./promptsConfig";
 
-/** Lignes du bloc de consignes injecté selon le type du ticket et son workflow. children = enfants directs triés. */
+function consignesTriggerFor(ticket: Ticket, childrenCount: number): PromptTrigger {
+  if (ticket.type === "flow") return "session_flow";
+  if (ticket.type === "feature") return "session_feature";
+  if (ticket.type === "cycle") return childrenCount ? "session_cycle_run" : "session_cycle_plan";
+  if (ticket.type === "bug") return "session_bug";
+  return "session_pulse";
+}
+
+/** Lignes du bloc de consignes injecté en mode repli selon le type du ticket et son workflow. */
 export function consignes(
   ticket: Ticket,
   wf: string | null,
@@ -12,19 +20,18 @@ export function consignes(
   settings?: Settings | null,
 ): string[] {
   const out: string[] = [];
-  if (ticket.type === "feature") {
-    out.push(resolvePrompt("session_feature", project, settings, { ticketId: ticket.id }));
-  } else if (ticket.type === "cycle") {
-    if (!children.length) {
-      out.push(resolvePrompt("session_cycle_plan", project, settings, { ticketId: ticket.id }));
-    } else {
-      out.push(resolvePrompt("session_cycle_run", project, settings, { ticketId: ticket.id, maxParallel: wf === "wf-pulse" ? 1 : max }));
-    }
-  } else {
-    out.push(resolvePrompt(ticket.type === "bug" ? "session_bug" : "session_pulse", project, settings, { ticketId: ticket.id }));
-    if (!wf) {
-      out.push("Réalise uniquement cette tâche, sans déborder sur les suivantes du plan.", "Appuie-toi sur le code existant du dépôt et ses conventions.");
-    }
+  const trigger = consignesTriggerFor(ticket, children.length);
+  const hasOverride = !!overridePromptFor(trigger, project, settings);
+  if (hasOverride) {
+    const text = resolvePrompt(trigger, project, settings, {
+      ticketId: ticket.id,
+      maxParallel: wf === "wf-pulse" ? 1 : max,
+    });
+    const cleaned = text.replace(/\{\{\w+\}\}/g, "").trim();
+    if (cleaned) out.push(cleaned);
+  }
+  if (ticket.type !== "flow" && ticket.type !== "feature" && ticket.type !== "cycle" && !wf) {
+    out.push("Réalise uniquement cette tâche, sans déborder sur les suivantes du plan.", "Appuie-toi sur le code existant du dépôt et ses conventions.");
   }
   if (wf) {
     if (wf === "wf-debug") out.push("Cause inconnue : diagnostique sans rien modifier, et termine par la cause racine et le correctif proposé.");
