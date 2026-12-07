@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T14:06:24.612Z",
-  "sha": "d46588b",
+  "generatedAt": "2026-12-07T14:09:37.039Z",
+  "sha": "9518fa3",
   "stats": {
     "totalFiles": 77,
-    "parsed": 6,
-    "reused": 71
+    "parsed": 2,
+    "reused": 75
   },
   "analysis": {
-    "totalFunctions": 523,
-    "totalLinks": 717,
+    "totalFunctions": 524,
+    "totalLinks": 718,
     "keyFunctions": [
       {
         "file": "src/components/Hud.tsx",
@@ -261,6 +261,26 @@
         "score": 48
       },
       {
+        "file": "src/components/PulseAnalyticsPanel.tsx",
+        "name": "PulseAnalyticsPanel",
+        "line": 24,
+        "exported": true,
+        "callers": 1,
+        "calls": 11,
+        "complexity": 54,
+        "lines": 471,
+        "sensitiveTags": [
+          "secrets",
+          "concurrence"
+        ],
+        "reasons": [
+          "connexions (12)",
+          "complexe (C:54, L:471)",
+          "sensible (secrets, concurrence)"
+        ],
+        "score": 48
+      },
+      {
         "file": "src/components/GithubView.tsx",
         "name": "GithubView",
         "line": 152,
@@ -292,26 +312,6 @@
         "reasons": [
           "connexions (15)",
           "complexe (C:37, L:88)"
-        ],
-        "score": 46
-      },
-      {
-        "file": "src/components/PulseAnalyticsPanel.tsx",
-        "name": "PulseAnalyticsPanel",
-        "line": 22,
-        "exported": true,
-        "callers": 1,
-        "calls": 10,
-        "complexity": 40,
-        "lines": 364,
-        "sensitiveTags": [
-          "secrets",
-          "concurrence"
-        ],
-        "reasons": [
-          "connexions (11)",
-          "complexe (C:40, L:364)",
-          "sensible (secrets, concurrence)"
         ],
         "score": 46
       },
@@ -451,20 +451,20 @@
         "score": 33
       },
       {
+        "file": "src/lib/aiTelemetry.ts",
+        "imports": 3,
+        "importedBy": 5,
+        "exports": 17,
+        "functions": 15,
+        "score": 30
+      },
+      {
         "file": "src/lib/multiscreen.ts",
         "imports": 3,
         "importedBy": 5,
         "exports": 17,
         "functions": 8,
         "score": 30
-      },
-      {
-        "file": "src/lib/aiTelemetry.ts",
-        "imports": 3,
-        "importedBy": 5,
-        "exports": 15,
-        "functions": 14,
-        "score": 28
       },
       {
         "file": "src/components/Modals.tsx",
@@ -4971,7 +4971,7 @@
       ]
     },
     "src/components/PulseAnalyticsPanel.tsx": {
-      "hash": "93cc6f7cecac",
+      "hash": "4d211b61ae9c",
       "lang": "ts",
       "exports": [
         "PulseAnalyticsPanel"
@@ -4989,7 +4989,7 @@
       ],
       "functions": {
         "PulseAnalyticsPanel": {
-          "line": 22,
+          "line": 24,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/components/Sessions.tsx#useSessions",
@@ -4998,12 +4998,13 @@
             "src/lib/pulseEngine.ts#computeWeightAndFrictionStats",
             "src/lib/pulseEngine.ts#computeWorkflowAndEngineStats",
             "src/lib/workflow.ts#workflowState",
+            "src/lib/aiTelemetry.ts#aggregateTokensByScope",
             "src/lib/pulseEngine.ts#suggestWeightCalibration",
             "src/lib/aiTelemetry.ts#clearAiEvents",
             "src/lib/aiTelemetry.ts#clearTokenLedger"
           ],
-          "lines": 364,
-          "complexity": 40,
+          "lines": 471,
+          "complexity": 54,
           "sensitiveTags": [
             "secrets",
             "concurrence"
@@ -5038,6 +5039,10 @@
         {
           "from": "PulseAnalyticsPanel",
           "to": "src/lib/workflow.ts#workflowState"
+        },
+        {
+          "from": "PulseAnalyticsPanel",
+          "to": "src/lib/aiTelemetry.ts#aggregateTokensByScope"
         },
         {
           "from": "PulseAnalyticsPanel",
@@ -6392,13 +6397,15 @@
       ]
     },
     "src/lib/aiTelemetry.ts": {
-      "hash": "ffd7d2901ec0",
+      "hash": "d575b6aacecd",
       "lang": "ts",
       "exports": [
         "AiCallEvent",
         "AiErrorType",
+        "TokenBucketRow",
         "TokenLedgerEntry",
         "TokenUsage",
+        "aggregateTokensByScope",
         "appendTraceLog",
         "classifyAiError",
         "clearAiEvents",
@@ -6571,6 +6578,13 @@
           "sensitiveTags": [
             "fs-write"
           ]
+        },
+        "aggregateTokensByScope": {
+          "line": 337,
+          "calls": [],
+          "lines": 70,
+          "complexity": 13,
+          "sensitiveTags": []
         }
       },
       "links": [

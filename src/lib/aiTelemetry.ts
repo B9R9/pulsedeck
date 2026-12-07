@@ -320,3 +320,87 @@ export async function clearTokenLedger(project: Project): Promise<void> {
     /* ignore */
   }
 }
+
+export interface TokenBucketRow {
+  key: string;
+  label: string;
+  sub?: string;
+  input: number;
+  output: number;
+  cache: number;
+  total: number;
+  costUsd: number;
+  calls: number;
+  exactCount: number;
+}
+
+export function aggregateTokensByScope(
+  ledger: TokenLedgerEntry[],
+  tickets: Array<{ id: string; type: string; title: string; parent: string | null }>,
+): {
+  byFlow: TokenBucketRow[];
+  byFeature: TokenBucketRow[];
+  byCycle: TokenBucketRow[];
+  byPulse: TokenBucketRow[];
+  byAgent: TokenBucketRow[];
+  bySession: TokenLedgerEntry[];
+} {
+  const byId = new Map(tickets.map((t) => [t.id, t]));
+  const addTo = (map: Map<string, TokenBucketRow>, key: string, label: string, e: TokenLedgerEntry, sub?: string) => {
+    const cur = map.get(key) ?? {
+      key,
+      label,
+      sub,
+      input: 0,
+      output: 0,
+      cache: 0,
+      total: 0,
+      costUsd: 0,
+      calls: 0,
+      exactCount: 0,
+    };
+    cur.input += e.inputTokens;
+    cur.output += e.outputTokens;
+    cur.cache += e.cacheReadTokens + e.cacheCreationTokens;
+    cur.total += e.totalTokens;
+    cur.costUsd += e.costUsd ?? 0;
+    cur.calls += 1;
+    if (e.exact) cur.exactCount += 1;
+    map.set(key, cur);
+  };
+
+  const flows = new Map<string, TokenBucketRow>();
+  const features = new Map<string, TokenBucketRow>();
+  const cycles = new Map<string, TokenBucketRow>();
+  const pulses = new Map<string, TokenBucketRow>();
+  const agents = new Map<string, TokenBucketRow>();
+
+  for (const e of ledger) {
+    addTo(agents, `${e.engine}:${e.action}`, e.action, e, e.engine.toUpperCase());
+
+    if (!e.ticketId) continue;
+    let cur = byId.get(e.ticketId);
+    const seen = new Set<string>();
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      if (cur.type === "flow") addTo(flows, cur.id, `${cur.id} — ${cur.title}`, e);
+      else if (cur.type === "feature") addTo(features, cur.id, `${cur.id} — ${cur.title}`, e);
+      else if (cur.type === "cycle") addTo(cycles, cur.id, `${cur.id} — ${cur.title}`, e);
+      else addTo(pulses, cur.id, `${cur.id} — ${cur.title}`, e, cur.type);
+      cur = cur.parent ? byId.get(cur.parent) : undefined;
+    }
+    if (!byId.has(e.ticketId)) {
+      addTo(pulses, e.ticketId, e.ticketId, e);
+    }
+  }
+
+  const sortDesc = (m: Map<string, TokenBucketRow>) => [...m.values()].sort((a, b) => b.total - a.total);
+  return {
+    byFlow: sortDesc(flows),
+    byFeature: sortDesc(features),
+    byCycle: sortDesc(cycles),
+    byPulse: sortDesc(pulses),
+    byAgent: sortDesc(agents),
+    bySession: ledger.slice(0, 50),
+  };
+}

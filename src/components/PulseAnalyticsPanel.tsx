@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  aggregateTokensByScope,
   clearAiEvents,
   clearTokenLedger,
   loadAiEvents,
   loadTokenLedger,
   type AiCallEvent,
+  type TokenBucketRow,
   type TokenLedgerEntry,
 } from "../lib/aiTelemetry";
 import {
@@ -24,6 +26,7 @@ export function PulseAnalyticsPanel() {
   const sessions = useSessions();
   const [aiEvents, setAiEvents] = useState<AiCallEvent[]>([]);
   const [ledger, setLedger] = useState<TokenLedgerEntry[]>([]);
+  const [tokenView, setTokenView] = useState<"flow" | "feature" | "cycle" | "pulse" | "agent" | "session">("flow");
 
   useEffect(() => {
     if (!project) return;
@@ -92,6 +95,8 @@ export function PulseAnalyticsPanel() {
       topTickets: [...byTicket.values()].sort((a, b) => b.total - a.total).slice(0, 8),
     };
   }, [ledger]);
+
+  const tokenScopes = useMemo(() => aggregateTokensByScope(ledger, tickets), [ledger, tickets]);
 
   const updateWeight = (w: PulseWeight, val: number) => {
     const clean = Math.max(1, Math.min(240, Math.round(val)));
@@ -175,15 +180,119 @@ export function PulseAnalyticsPanel() {
             <b style={{ color: "#fbbf24" }}>{tokenSummary.costUsd.toFixed(2)} $</b>
           </div>
         </div>
-        {tokenSummary.topTickets.length > 0 && (
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 11, marginBottom: 6 }}>
-            {tokenSummary.topTickets.map((t) => (
-              <span key={t.ticketId} className="tv-chip">
-                <b>{t.ticketId}</b> · {t.total.toLocaleString()} tok
-                {t.cost > 0 ? ` · ${t.cost.toFixed(2)} $` : ""} ({t.calls}×{t.exact ? "" : " est."})
-              </span>
-            ))}
-          </div>
+        {ledger.length > 0 && (
+          <>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+              {(
+                [
+                  ["flow", `Flows (${tokenScopes.byFlow.length})`],
+                  ["feature", `Features (${tokenScopes.byFeature.length})`],
+                  ["cycle", `Cycles (${tokenScopes.byCycle.length})`],
+                  ["pulse", `Pulses/Fix (${tokenScopes.byPulse.length})`],
+                  ["agent", `Agents/Actions (${tokenScopes.byAgent.length})`],
+                  ["session", `Sessions (${tokenScopes.bySession.length})`],
+                ] as const
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`btn ${tokenView === k ? "btn-primary" : ""}`}
+                  style={{ fontSize: 11, padding: "3px 8px" }}
+                  onClick={() => setTokenView(k)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+
+            {tokenView !== "session" ? (
+              (() => {
+                const rows: TokenBucketRow[] =
+                  tokenView === "flow"
+                    ? tokenScopes.byFlow
+                    : tokenView === "feature"
+                      ? tokenScopes.byFeature
+                      : tokenView === "cycle"
+                        ? tokenScopes.byCycle
+                        : tokenView === "pulse"
+                          ? tokenScopes.byPulse
+                          : tokenScopes.byAgent;
+                if (!rows.length) return <div style={{ fontSize: 11, opacity: 0.7, marginBottom: 6 }}>Aucune donnée pour cette vue.</div>;
+                return (
+                  <div style={{ overflowX: "auto", marginBottom: 8 }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+                      <thead>
+                        <tr style={{ textAlign: "left", opacity: 0.7, borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
+                          <th style={{ padding: "4px 6px" }}>{tokenView === "agent" ? "Action / Moteur" : "Ticket"}</th>
+                          <th style={{ padding: "4px 6px" }}>Entrée</th>
+                          <th style={{ padding: "4px 6px" }}>Sortie</th>
+                          <th style={{ padding: "4px 6px" }}>Cache</th>
+                          <th style={{ padding: "4px 6px" }}>Total</th>
+                          <th style={{ padding: "4px 6px" }}>Coût</th>
+                          <th style={{ padding: "4px 6px" }}>Appels</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((r) => (
+                          <tr key={r.key} style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+                            <td style={{ padding: "4px 6px" }}>
+                              <b>{r.label}</b>
+                              {r.sub && <span style={{ opacity: 0.7, marginLeft: 6 }}>({r.sub})</span>}
+                            </td>
+                            <td style={{ padding: "4px 6px" }}>{r.input.toLocaleString()}</td>
+                            <td style={{ padding: "4px 6px" }}>{r.output.toLocaleString()}</td>
+                            <td style={{ padding: "4px 6px" }}>{r.cache.toLocaleString()}</td>
+                            <td style={{ padding: "4px 6px", fontWeight: 600 }}>{r.total.toLocaleString()}</td>
+                            <td style={{ padding: "4px 6px" }}>{r.costUsd > 0 ? `${r.costUsd.toFixed(2)} $` : "—"}</td>
+                            <td style={{ padding: "4px 6px" }}>
+                              {r.calls}× {r.exactCount === r.calls ? "" : "(mix est.)"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()
+            ) : (
+              <div style={{ overflowX: "auto", marginBottom: 8 }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+                  <thead>
+                    <tr style={{ textAlign: "left", opacity: 0.7, borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
+                      <th style={{ padding: "4px 6px" }}>Heure</th>
+                      <th style={{ padding: "4px 6px" }}>Ticket</th>
+                      <th style={{ padding: "4px 6px" }}>Action / Moteur</th>
+                      <th style={{ padding: "4px 6px" }}>Entrée / Sortie / Cache</th>
+                      <th style={{ padding: "4px 6px" }}>Total</th>
+                      <th style={{ padding: "4px 6px" }}>Coût</th>
+                      <th style={{ padding: "4px 6px" }}>Statut</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tokenScopes.bySession.map((e) => (
+                      <tr key={e.id} style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+                        <td style={{ padding: "4px 6px", opacity: 0.75 }}>{e.ts.slice(11, 19)}</td>
+                        <td style={{ padding: "4px 6px", fontFamily: "var(--mono)" }}>{e.ticketId ?? "—"}</td>
+                        <td style={{ padding: "4px 6px" }}>
+                          {e.action} <span style={{ opacity: 0.7 }}>({e.engine})</span>
+                        </td>
+                        <td style={{ padding: "4px 6px" }}>
+                          {e.inputTokens.toLocaleString()} / {e.outputTokens.toLocaleString()} /{" "}
+                          {(e.cacheReadTokens + e.cacheCreationTokens).toLocaleString()}
+                        </td>
+                        <td style={{ padding: "4px 6px", fontWeight: 600 }}>
+                          {e.totalTokens.toLocaleString()}
+                          {e.exact ? "" : " est."}
+                        </td>
+                        <td style={{ padding: "4px 6px" }}>{e.costUsd ? `${e.costUsd.toFixed(2)} $` : "—"}</td>
+                        <td style={{ padding: "4px 6px", color: e.ok ? "#34d399" : "#f87171" }}>{e.ok ? "OK" : "Échec"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         )}
         <div style={{ fontSize: 11, opacity: 0.7 }}>
           Logs bruts persistés : <code>.pulsesdeck/logs/trace.jsonl</code> &amp; <code>.pulsesdeck/logs/sessions/*.jsonl</code> ·{" "}
