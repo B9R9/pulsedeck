@@ -455,6 +455,7 @@ fn start_session(
     env: Option<std::collections::HashMap<String, String>>,
     local_ai_url: Option<String>,
     local_ai_model: Option<String>,
+    resume_session_id: Option<String>,
 ) -> Result<(), String> {
     if engine.as_deref() == Some("local") {
         let cwd_path = PathBuf::from(expand_home(&cwd));
@@ -525,6 +526,9 @@ fn start_session(
             args.push(' ');
             args.push_str(mode_args);
         }
+        if let Some(rid) = resume_session_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            args.push_str(&format!(" --resume {}", shell_quote(rid)));
+        }
         args.push_str(&format!(" -p=\"$(cat {})\"", shell_quote(&prompt_file.to_string_lossy())));
         let mut c = cli_command(&claude_path, "agy", &args, &cwd)?;
         if let Some(ref e) = env {
@@ -535,6 +539,9 @@ fn start_session(
     } else {
         let mode = check_permission_mode(&permission_mode)?;
         let mut args = format!("-p --output-format stream-json --verbose --permission-mode {mode}");
+        if let Some(rid) = resume_session_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            args.push_str(&format!(" --resume {}", shell_quote(rid)));
+        }
         if let Some(f) = hook_settings(&app, &session_id) {
             args.push_str(&format!(" --settings {}", shell_quote(&f.to_string_lossy())));
         }

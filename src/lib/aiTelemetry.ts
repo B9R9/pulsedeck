@@ -240,6 +240,27 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
   return null;
 }
 
+/** Détecte l'ID de conversation/session natif (AGY conversation_id ou Claude session_id) pour --resume. */
+export function extractSessionResumeId(lines: string[]): string | null {
+  for (const l of lines) {
+    if (!l || (!l.includes("conversation_id") && !l.includes("session_id"))) continue;
+    try {
+      const j = JSON.parse(l);
+      if (typeof j?.conversation_id === "string" && j.conversation_id.trim()) return j.conversation_id.trim();
+      if (typeof j?.result?.conversation_id === "string" && j.result.conversation_id.trim()) {
+        return j.result.conversation_id.trim();
+      }
+      if (typeof j?.step_update?.conversation_id === "string" && j.step_update.conversation_id.trim()) {
+        return j.step_update.conversation_id.trim();
+      }
+      if (typeof j?.session_id === "string" && j.session_id.trim()) return j.session_id.trim();
+    } catch {
+      /* ignore */
+    }
+  }
+  return null;
+}
+
 /** Détecte le moteur IA depuis les lignes d'une session (agy, claude ou local). */
 export function detectSessionEngine(lines: string[]): string {
   for (const l of lines) {

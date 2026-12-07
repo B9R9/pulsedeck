@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T16:06:09.696Z",
-  "sha": "802c819",
+  "generatedAt": "2026-12-07T16:14:16.750Z",
+  "sha": "2734f15",
   "stats": {
     "totalFiles": 77,
-    "parsed": 5,
-    "reused": 72
+    "parsed": 6,
+    "reused": 71
   },
   "analysis": {
-    "totalFunctions": 528,
-    "totalLinks": 732,
+    "totalFunctions": 529,
+    "totalLinks": 736,
     "keyFunctions": [
       {
         "file": "src/components/Hud.tsx",
@@ -18,14 +18,14 @@
         "exported": true,
         "callers": 1,
         "calls": 49,
-        "complexity": 301,
-        "lines": 959,
+        "complexity": 302,
+        "lines": 990,
         "sensitiveTags": [
           "exec"
         ],
         "reasons": [
           "connexions (50)",
-          "complexe (C:301, L:959)",
+          "complexe (C:302, L:990)",
           "sensible (exec)"
         ],
         "score": 101
@@ -33,12 +33,12 @@
       {
         "file": "src/lib/store.tsx",
         "name": "StoreProvider",
-        "line": 300,
+        "line": 303,
         "exported": true,
         "callers": 1,
-        "calls": 35,
-        "complexity": 225,
-        "lines": 666,
+        "calls": 36,
+        "complexity": 249,
+        "lines": 744,
         "sensitiveTags": [
           "exec",
           "fs-write",
@@ -46,11 +46,11 @@
           "network/ipc"
         ],
         "reasons": [
-          "connexions (36)",
-          "complexe (C:225, L:666)",
+          "connexions (37)",
+          "complexe (C:249, L:744)",
           "sensible (exec, fs-write, auth/perm, network/ipc)"
         ],
-        "score": 92
+        "score": 93
       },
       {
         "file": "src/lib/vault.ts",
@@ -73,9 +73,29 @@
         "score": 70
       },
       {
+        "file": "src/components/TicketsView.tsx",
+        "name": "TicketsView",
+        "line": 304,
+        "exported": true,
+        "callers": 1,
+        "calls": 25,
+        "complexity": 141,
+        "lines": 489,
+        "sensitiveTags": [
+          "exec",
+          "fs-write"
+        ],
+        "reasons": [
+          "connexions (26)",
+          "complexe (C:141, L:489)",
+          "sensible (exec, fs-write)"
+        ],
+        "score": 69
+      },
+      {
         "file": "src/lib/store.tsx",
         "name": "useStore",
-        "line": 121,
+        "line": 124,
         "exported": true,
         "callers": 21,
         "calls": 0,
@@ -86,26 +106,6 @@
           "connexions (21)"
         ],
         "score": 67
-      },
-      {
-        "file": "src/components/TicketsView.tsx",
-        "name": "TicketsView",
-        "line": 304,
-        "exported": true,
-        "callers": 1,
-        "calls": 22,
-        "complexity": 114,
-        "lines": 377,
-        "sensitiveTags": [
-          "exec",
-          "fs-write"
-        ],
-        "reasons": [
-          "connexions (23)",
-          "complexe (C:114, L:377)",
-          "sensible (exec, fs-write)"
-        ],
-        "score": 64
       },
       {
         "file": "src/lib/vault.ts",
@@ -338,7 +338,7 @@
       {
         "file": "src/lib/store.tsx",
         "name": "planInto",
-        "line": 153,
+        "line": 156,
         "exported": false,
         "callers": 1,
         "calls": 13,
@@ -447,9 +447,9 @@
         "file": "src/lib/aiTelemetry.ts",
         "imports": 3,
         "importedBy": 6,
-        "exports": 20,
-        "functions": 18,
-        "score": 35
+        "exports": 21,
+        "functions": 19,
+        "score": 36
       },
       {
         "file": "src/components/Hud.tsx",
@@ -1527,7 +1527,7 @@
       "links": []
     },
     "src-tauri/src/lib.rs": {
-      "hash": "79ea3d24c958",
+      "hash": "65a944f7e4ad",
       "lang": "rust",
       "exports": [
         "expand_home",
@@ -1714,8 +1714,8 @@
         "start_session": {
           "line": 443,
           "calls": [],
-          "lines": 165,
-          "complexity": 30,
+          "lines": 172,
+          "complexity": 32,
           "sensitiveTags": [
             "exec",
             "auth/perm",
@@ -1723,7 +1723,7 @@
           ]
         },
         "push_line": {
-          "line": 608,
+          "line": 615,
           "calls": [],
           "lines": 18,
           "complexity": 2,
@@ -1733,7 +1733,7 @@
           ]
         },
         "mcp_pending": {
-          "line": 626,
+          "line": 633,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -1742,21 +1742,21 @@
           ]
         },
         "mcp_runtime_path": {
-          "line": 631,
+          "line": 638,
           "calls": [],
           "lines": 4,
           "complexity": 1,
           "sensitiveTags": []
         },
         "write_runtime_file": {
-          "line": 635,
+          "line": 642,
           "calls": [],
           "lines": 13,
           "complexity": 3,
           "sensitiveTags": []
         },
         "write_http_json": {
-          "line": 648,
+          "line": 655,
           "calls": [],
           "lines": 8,
           "complexity": 1,
@@ -1765,7 +1765,7 @@
           ]
         },
         "handle_mcp_rpc": {
-          "line": 656,
+          "line": 663,
           "calls": [],
           "lines": 30,
           "complexity": 5,
@@ -1774,7 +1774,7 @@
           ]
         },
         "list_local_models": {
-          "line": 686,
+          "line": 693,
           "calls": [],
           "lines": 61,
           "complexity": 21,
@@ -1785,7 +1785,7 @@
           ]
         },
         "local_ai_ask": {
-          "line": 747,
+          "line": 754,
           "calls": [],
           "lines": 46,
           "complexity": 8,
@@ -1794,7 +1794,7 @@
           ]
         },
         "run_local_shell": {
-          "line": 793,
+          "line": 800,
           "calls": [],
           "lines": 30,
           "complexity": 6,
@@ -1804,7 +1804,7 @@
           ]
         },
         "mcp_reply": {
-          "line": 823,
+          "line": 830,
           "calls": [],
           "lines": 6,
           "complexity": 2,
@@ -1813,7 +1813,7 @@
           ]
         },
         "start_hook_server": {
-          "line": 829,
+          "line": 836,
           "calls": [],
           "lines": 65,
           "complexity": 13,
@@ -1823,7 +1823,7 @@
           ]
         },
         "agy_wf": {
-          "line": 894,
+          "line": 901,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -1832,7 +1832,7 @@
           ]
         },
         "agy_to_claude": {
-          "line": 899,
+          "line": 906,
           "calls": [],
           "lines": 69,
           "complexity": 13,
@@ -1841,7 +1841,7 @@
           ]
         },
         "handle_hook": {
-          "line": 968,
+          "line": 975,
           "calls": [],
           "lines": 53,
           "complexity": 14,
@@ -1850,7 +1850,7 @@
           ]
         },
         "hook_settings": {
-          "line": 1021,
+          "line": 1028,
           "calls": [],
           "lines": 23,
           "complexity": 5,
@@ -1859,7 +1859,7 @@
           ]
         },
         "ensure_agy_hooks": {
-          "line": 1044,
+          "line": 1051,
           "calls": [],
           "lines": 21,
           "complexity": 5,
@@ -1868,7 +1868,7 @@
           ]
         },
         "stop_session": {
-          "line": 1065,
+          "line": 1072,
           "calls": [],
           "lines": 11,
           "complexity": 3,
@@ -1877,7 +1877,7 @@
           ]
         },
         "list_sessions": {
-          "line": 1076,
+          "line": 1083,
           "calls": [],
           "lines": 8,
           "complexity": 1,
@@ -1886,7 +1886,7 @@
           ]
         },
         "ai_ask": {
-          "line": 1084,
+          "line": 1091,
           "calls": [],
           "lines": 47,
           "complexity": 20,
@@ -1897,7 +1897,7 @@
           ]
         },
         "open_in_terminal": {
-          "line": 1131,
+          "line": 1138,
           "calls": [],
           "lines": 102,
           "complexity": 22,
@@ -1907,7 +1907,7 @@
           ]
         },
         "term_windows": {
-          "line": 1233,
+          "line": 1240,
           "calls": [],
           "lines": 6,
           "complexity": 1,
@@ -1916,7 +1916,7 @@
           ]
         },
         "term_tabs": {
-          "line": 1239,
+          "line": 1246,
           "calls": [],
           "lines": 5,
           "complexity": 1,
@@ -1925,7 +1925,7 @@
           ]
         },
         "osascript": {
-          "line": 1244,
+          "line": 1251,
           "calls": [],
           "lines": 10,
           "complexity": 3,
@@ -1934,7 +1934,7 @@
           ]
         },
         "run_in_terminal": {
-          "line": 1254,
+          "line": 1261,
           "calls": [],
           "lines": 29,
           "complexity": 11,
@@ -1943,7 +1943,7 @@
           ]
         },
         "terminal_tab_action": {
-          "line": 1283,
+          "line": 1290,
           "calls": [],
           "lines": 30,
           "complexity": 14,
@@ -1952,14 +1952,14 @@
           ]
         },
         "focus_terminal": {
-          "line": 1313,
+          "line": 1320,
           "calls": [],
           "lines": 6,
           "complexity": 1,
           "sensitiveTags": []
         },
         "close_terminal": {
-          "line": 1319,
+          "line": 1326,
           "calls": [],
           "lines": 9,
           "complexity": 2,
@@ -1969,21 +1969,21 @@
           ]
         },
         "open_sessions_window": {
-          "line": 1328,
+          "line": 1335,
           "calls": [],
           "lines": 17,
           "complexity": 2,
           "sensitiveTags": []
         },
         "build_menu": {
-          "line": 1345,
+          "line": 1352,
           "calls": [],
           "lines": 82,
           "complexity": 39,
           "sensitiveTags": []
         },
         "run_code_graph": {
-          "line": 1427,
+          "line": 1434,
           "calls": [],
           "lines": 49,
           "complexity": 11,
@@ -1993,42 +1993,42 @@
           ]
         },
         "llama_port_open": {
-          "line": 1476,
+          "line": 1483,
           "calls": [],
           "lines": 5,
           "complexity": 1,
           "sensitiveTags": []
         },
         "find_llama_server_bin": {
-          "line": 1481,
+          "line": 1488,
           "calls": [],
           "lines": 9,
           "complexity": 3,
           "sensitiveTags": []
         },
         "scan_gguf_dir": {
-          "line": 1490,
+          "line": 1497,
           "calls": [],
           "lines": 15,
           "complexity": 6,
           "sensitiveTags": []
         },
         "discover_llama_models": {
-          "line": 1505,
+          "line": 1512,
           "calls": [],
           "lines": 18,
           "complexity": 2,
           "sensitiveTags": []
         },
         "list_llama_gguf_models": {
-          "line": 1523,
+          "line": 1530,
           "calls": [],
           "lines": 5,
           "complexity": 1,
           "sensitiveTags": []
         },
         "llama_server_status": {
-          "line": 1528,
+          "line": 1535,
           "calls": [],
           "lines": 27,
           "complexity": 5,
@@ -2037,7 +2037,7 @@
           ]
         },
         "start_llama_server": {
-          "line": 1555,
+          "line": 1562,
           "calls": [],
           "lines": 66,
           "complexity": 21,
@@ -2047,7 +2047,7 @@
           ]
         },
         "stop_llama_server": {
-          "line": 1621,
+          "line": 1628,
           "calls": [],
           "lines": 11,
           "complexity": 3,
@@ -2056,7 +2056,7 @@
           ]
         },
         "run": {
-          "line": 1632,
+          "line": 1639,
           "calls": [],
           "lines": 100,
           "complexity": 8,
@@ -3776,7 +3776,7 @@
       ]
     },
     "src/components/Hud.tsx": {
-      "hash": "2f783db0af17",
+      "hash": "94ba5ca546cc",
       "lang": "ts",
       "exports": [
         "Hud"
@@ -3884,21 +3884,21 @@
             "src/components/MultiscreenModal.tsx#MultiscreenModal",
             "src/components/PageTutorialModal.tsx#PageTutorialModal"
           ],
-          "lines": 959,
-          "complexity": 301,
+          "lines": 990,
+          "complexity": 302,
           "sensitiveTags": [
             "exec"
           ]
         },
         "CliWarningBanner": {
-          "line": 1028,
+          "line": 1059,
           "calls": [],
           "lines": 42,
           "complexity": 6,
           "sensitiveTags": []
         },
         "Onboarding": {
-          "line": 1072,
+          "line": 1103,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#cliWarningFor",
@@ -5586,7 +5586,7 @@
       ]
     },
     "src/components/TicketsView.tsx": {
-      "hash": "44afb6ccda87",
+      "hash": "24ed1e690767",
       "lang": "ts",
       "exports": [
         "TicketsView"
@@ -5653,6 +5653,8 @@
             "src/lib/ghTicket.ts#useGhOverview",
             "src/lib/vault.ts#pulsesUnder",
             "src/lib/notebook.ts#useNotebook",
+            "src/lib/aiTelemetry.ts#extractSessionResumeId",
+            "src/lib/aiTelemetry.ts#detectSessionEngine",
             "src/lib/vault.ts#childrenOf",
             "src/lib/ghTicket.ts#matchTicketGit",
             "src/lib/store.tsx#needsPlanning",
@@ -5665,6 +5667,7 @@
             "src/lib/api.ts#api",
             "src/lib/workflow.ts#workflowNotice",
             "src/lib/workflow.ts#workflowFor",
+            "src/lib/aiTelemetry.ts#engineDisplayName",
             "src/components/TicketsView.tsx#TicketDoneSummary",
             "src/components/CarnetView.tsx#CarnetView",
             "src/components/SessionLog.tsx#SessionLog",
@@ -5672,8 +5675,8 @@
             "src/components/FeatureAgentsPanel.tsx#FeatureAgentsPanel",
             "src/components/TicketsView.tsx#PromptEditor"
           ],
-          "lines": 377,
-          "complexity": 114,
+          "lines": 489,
+          "complexity": 141,
           "sensitiveTags": [
             "exec",
             "fs-write"
@@ -5759,6 +5762,14 @@
         },
         {
           "from": "TicketsView",
+          "to": "src/lib/aiTelemetry.ts#extractSessionResumeId"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/aiTelemetry.ts#detectSessionEngine"
+        },
+        {
+          "from": "TicketsView",
           "to": "src/lib/vault.ts#childrenOf"
         },
         {
@@ -5804,6 +5815,10 @@
         {
           "from": "TicketsView",
           "to": "src/lib/workflow.ts#workflowFor"
+        },
+        {
+          "from": "TicketsView",
+          "to": "src/lib/aiTelemetry.ts#engineDisplayName"
         },
         {
           "from": "TicketsView",
@@ -6435,7 +6450,7 @@
       ]
     },
     "src/lib/aiTelemetry.ts": {
-      "hash": "d034d8ea814c",
+      "hash": "272676b0d4ca",
       "lang": "ts",
       "exports": [
         "AiCallEvent",
@@ -6451,6 +6466,7 @@
         "detectSessionEngine",
         "detectSessionModel",
         "engineDisplayName",
+        "extractSessionResumeId",
         "extractSessionTokens",
         "loadAiEvents",
         "loadTokenLedger",
@@ -6559,22 +6575,29 @@
           "complexity": 48,
           "sensitiveTags": []
         },
-        "detectSessionEngine": {
+        "extractSessionResumeId": {
           "line": 244,
+          "calls": [],
+          "lines": 19,
+          "complexity": 20,
+          "sensitiveTags": []
+        },
+        "detectSessionEngine": {
+          "line": 265,
           "calls": [],
           "lines": 7,
           "complexity": 6,
           "sensitiveTags": []
         },
         "detectSessionModel": {
-          "line": 253,
+          "line": 274,
           "calls": [],
           "lines": 16,
           "complexity": 23,
           "sensitiveTags": []
         },
         "appendTraceLog": {
-          "line": 271,
+          "line": 292,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api"
@@ -6586,7 +6609,7 @@
           ]
         },
         "saveSessionRawLog": {
-          "line": 286,
+          "line": 307,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api"
@@ -6598,7 +6621,7 @@
           ]
         },
         "loadTokenLedger": {
-          "line": 306,
+          "line": 327,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -6609,7 +6632,7 @@
           "sensitiveTags": []
         },
         "recordTokenUsage": {
-          "line": 328,
+          "line": 349,
           "calls": [
             "src/lib/aiTelemetry.ts#loadTokenLedger",
             "src/lib/vault.ts#projectCwd",
@@ -6623,7 +6646,7 @@
           ]
         },
         "clearTokenLedger": {
-          "line": 354,
+          "line": 375,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -6636,14 +6659,14 @@
           ]
         },
         "engineDisplayName": {
-          "line": 379,
+          "line": 400,
           "calls": [],
           "lines": 7,
           "complexity": 5,
           "sensitiveTags": []
         },
         "aggregateTokensByScope": {
-          "line": 387,
+          "line": 408,
           "calls": [
             "src/lib/aiTelemetry.ts#engineDisplayName"
           ],
@@ -6772,7 +6795,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "hash": "a3851571a1ed",
+      "hash": "c066a642c28a",
       "lang": "ts",
       "exports": [
         "CliCheck",
@@ -8756,7 +8779,7 @@
       ]
     },
     "src/lib/store.tsx": {
-      "hash": "438b9a58d361",
+      "hash": "a14b1e1effad",
       "lang": "ts",
       "exports": [
         "PlanOptions",
@@ -8800,28 +8823,28 @@
       ],
       "functions": {
         "appendFailureNote": {
-          "line": 48,
+          "line": 49,
           "calls": [],
           "lines": 6,
           "complexity": 3,
           "sensitiveTags": []
         },
         "useStore": {
-          "line": 121,
+          "line": 124,
           "calls": [],
           "lines": 5,
           "complexity": 2,
           "sensitiveTags": []
         },
         "rootOf": {
-          "line": 128,
+          "line": 131,
           "calls": [],
           "lines": 6,
           "complexity": 3,
           "sensitiveTags": []
         },
         "needsPlanning": {
-          "line": 139,
+          "line": 142,
           "calls": [
             "src/lib/vault.ts#childrenOf"
           ],
@@ -8830,7 +8853,7 @@
           "sensitiveTags": []
         },
         "planInto": {
-          "line": 153,
+          "line": 156,
           "calls": [
             "src/lib/vault.ts#projectCwd",
             "src/lib/api.ts#api",
@@ -8853,14 +8876,14 @@
           ]
         },
         "errMsg": {
-          "line": 298,
+          "line": 301,
           "calls": [],
           "lines": 1,
           "complexity": 2,
           "sensitiveTags": []
         },
         "StoreProvider": {
-          "line": 300,
+          "line": 303,
           "calls": [
             "src/lib/vault.ts#loadProjects",
             "src/lib/vault.ts#loadTickets",
@@ -8886,10 +8909,11 @@
             "src/lib/voice.ts#say",
             "src/lib/store.tsx#planInto",
             "src/lib/vault.ts#pulsesUnder",
+            "src/lib/aiTelemetry.ts#extractSessionResumeId",
+            "src/lib/aiTelemetry.ts#detectSessionEngine",
             "src/lib/aiTelemetry.ts#saveSessionRawLog",
             "src/lib/aiTelemetry.ts#extractSessionTokens",
             "src/lib/aiTelemetry.ts#appendTraceLog",
-            "src/lib/aiTelemetry.ts#detectSessionEngine",
             "src/lib/aiTelemetry.ts#detectSessionModel",
             "src/lib/aiTelemetry.ts#modelForSettings",
             "src/lib/aiTelemetry.ts#recordTokenUsage",
@@ -8898,8 +8922,8 @@
             "src/lib/vault.ts#childrenOf",
             "src/lib/vault.ts#newTicket"
           ],
-          "lines": 666,
-          "complexity": 225,
+          "lines": 744,
+          "complexity": 249,
           "sensitiveTags": [
             "exec",
             "fs-write",
@@ -9071,6 +9095,14 @@
         },
         {
           "from": "StoreProvider",
+          "to": "src/lib/aiTelemetry.ts#extractSessionResumeId"
+        },
+        {
+          "from": "StoreProvider",
+          "to": "src/lib/aiTelemetry.ts#detectSessionEngine"
+        },
+        {
+          "from": "StoreProvider",
           "to": "src/lib/aiTelemetry.ts#saveSessionRawLog"
         },
         {
@@ -9080,10 +9112,6 @@
         {
           "from": "StoreProvider",
           "to": "src/lib/aiTelemetry.ts#appendTraceLog"
-        },
-        {
-          "from": "StoreProvider",
-          "to": "src/lib/aiTelemetry.ts#detectSessionEngine"
         },
         {
           "from": "StoreProvider",

@@ -9,6 +9,7 @@ import {
   appendTraceLog,
   detectSessionEngine,
   detectSessionModel,
+  extractSessionResumeId,
   extractSessionTokens,
   modelForSettings,
   recordTokenUsage,
@@ -16,7 +17,7 @@ import {
 } from "./aiTelemetry";
 import { attachMcpBridge } from "./mcpBridge";
 import { say } from "./voice";
-import type { Project, ProjectSkill, PulseRitual, RunMode, Settings, Ticket } from "./types";
+import type { Project, ProjectSkill, PulseRitual, RunMode, SessionRecord, Settings, Ticket } from "./types";
 import { isLeaf } from "./types";
 import {
   computeProximityFromGraph,
@@ -89,6 +90,8 @@ interface Store {
   saveRitual: (ritual: PulseRitual) => Promise<void>;
   run: RunState;
   launch: (ticket: Ticket, mode: RunMode) => Promise<void>;
+  /** Envoie une réponse humaine à la dernière session d'un ticket (reprise native --resume si disponible). */
+  replyToSession: (ticket: Ticket, replyText: string, parentSession?: SessionRecord | null) => Promise<void>;
   command: (c: RunnerCommand) => Promise<void>;
   openInTerminal: (ticket: Ticket) => Promise<void>;
   /** Terminal sans prompt : shell nu ou moteur (claude / agy) vide. */
@@ -537,6 +540,83 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [next],
   );
 
+  const replyToSession = useCallback(
+    async (ticket: Ticket, replyText: string, parentSession?: SessionRecord | null) => {
+      const cleanReply = replyText.trim();
+      if (!cleanReply) return;
+      if (runRef.current.current) {
+        return setError("Une exécution est déjà en cours. Attends la fin ou arrête-la avant de répondre.");
+      }
+      const p = projectsRef.current.find((x) => x.slug === ticket.project);
+      if (!p) return setError("Projet introuvable.");
+      let parent = parentSession ?? null;
+      if (!parent) {
+        const allSessions = await api.listSessions();
+        const matching = allSessions
+          .filter((x) => x.meta.ticketId === ticket.id && x.meta.project === p.slug)
+          .sort((a, b) => b.meta.startedAt - a.meta.startedAt);
+        parent = matching[0] ?? null;
+      }
+      const resumeId = parent ? extractSessionResumeId(parent.lines) : null;
+      const parentEng = parent ? detectSessionEngine(parent.lines) : "—";
+      const targetEngine: Settings["engine"] =
+        parentEng === "agy" || parentEng === "claude" ? parentEng : settingsRef.current.engine;
+      const useNativeResume = Boolean(resumeId && (targetEngine === "agy" || targetEngine === "claude"));
+      const prompt = useNativeResume
+        ? cleanReply
+        : [
+            `Réponse utilisateur sur le ticket ${ticket.id} (${ticket.title}) :`,
+            "",
+            cleanReply,
+            "",
+            "Applique cette réponse dans le dépôt et mets à jour le bilan du ticket.",
+          ].join("\n");
+
+      const all = await loadTickets(p.slug);
+      const pulse = all.find((t) => t.id === ticket.id);
+      if (pulse) {
+        pulse.status = "running";
+        await saveTicket(pulse);
+        for (const t of rollupStatuses(all)) await saveTicket(t);
+        if (slugRef.current === p.slug) setTickets(all);
+      }
+      const sessionId = crypto.randomUUID();
+      const prev = runRef.current;
+      const nextBase: RunState = {
+        project: p.slug,
+        mode: prev.project === p.slug ? prev.mode : p.mode,
+        queue: prev.project === p.slug ? prev.queue : [],
+        current: { ticketId: ticket.id, sessionId },
+        awaiting: null,
+        error: null,
+        failedTicketId: null,
+      };
+      setRun(nextBase);
+      if (pulse) setFocus(rootOf(all, pulse));
+      setInfo(
+        useNativeResume
+          ? `Réponse envoyée à ${targetEngine === "agy" ? "Antigravity" : "Claude"} (reprise directe de la conversation).`
+          : "Réponse envoyée à l'agent (suivi contextualisé).",
+      );
+      await api.startSession({
+        sessionId,
+        ticketId: ticket.id,
+        project: p.slug,
+        title: `${ticket.title} (Réponse)`,
+        cwd: projectCwd(p),
+        prompt,
+        permissionMode: p.permissionMode,
+        claudePath: engineBin({ ...settingsRef.current, engine: targetEngine }),
+        engine: targetEngine,
+        env: forgejoEnv(p, settingsRef.current),
+        localAiUrl: settingsRef.current.localAiUrl,
+        localAiModel: settingsRef.current.localAiModel,
+        resumeSessionId: useNativeResume ? resumeId! : undefined,
+      });
+    },
+    [setRun],
+  );
+
   const finishPulse = useCallback(
     async (sessionId: string, code: number | null) => {
       const r = runRef.current;
@@ -937,6 +1017,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveRitual,
     run,
     launch: (t, m) => launch(t, m).catch((e) => setError(errMsg(e))),
+    replyToSession: (t, txt, parent) => replyToSession(t, txt, parent).catch((e) => setError(errMsg(e))),
     command,
     openInTerminal: (t) => openInTerminal(t).catch((e) => setError(errMsg(e))),
     openBlankTerminal: (l) => openBlankTerminal(l).catch((e) => setError(errMsg(e))),

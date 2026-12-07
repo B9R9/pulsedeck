@@ -85,6 +85,7 @@ export function Hud() {
   const clock = useClock();
   const line = useAssistantLine();
   const [input, setInput] = useState("");
+  const [hitlReply, setHitlReply] = useState("");
   const [editing, setEditing] = useState<Ticket | null>(null);
   const [creating, setCreating] = useState<{ parent: string | null; type: TicketType } | null>(null);
   const [modal, setModal] = useState<"project" | "check" | "new-project" | "settings" | "settings-engine" | "settings-forge" | "map" | "multiscreen" | "tutorial" | "skills" | "prompts" | null>(null);
@@ -470,6 +471,36 @@ export function Hud() {
                   ? `À vérifier : ${awaitingTicket.promptContract.doneCriteria}`
                   : "Vérifie les fichiers modifiés et le bilan de l'agent, puis valide pour passer à la suite."}
               </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const msg = hitlReply.trim();
+                  if (!msg) return;
+                  setHitlReply("");
+                  void s.replyToSession(awaitingTicket, msg);
+                }}
+                style={{ display: "flex", gap: 6, marginTop: 8, alignItems: "center" }}
+              >
+                <input
+                  type="text"
+                  value={hitlReply}
+                  onChange={(e) => setHitlReply(e.target.value)}
+                  placeholder="💬 Répondre directement aux questions de l'agent…"
+                  style={{
+                    flex: 1,
+                    minWidth: 220,
+                    padding: "6px 10px",
+                    borderRadius: 6,
+                    border: "1px solid rgba(34,211,238,0.35)",
+                    background: "rgba(2, 6, 23, 0.65)",
+                    color: "var(--ink)",
+                    fontSize: 12.5,
+                  }}
+                />
+                <button type="submit" className="hud-btn primary" disabled={!hitlReply.trim()}>
+                  Répondre →
+                </button>
+              </form>
             </div>
             <div className="hitl-banner-actions">
               <button

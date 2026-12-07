@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { detectSessionEngine, engineDisplayName, extractSessionTokens } from "../lib/aiTelemetry";
+import { detectSessionEngine, engineDisplayName, extractSessionResumeId, extractSessionTokens } from "../lib/aiTelemetry";
 import { api } from "../lib/api";
 import { calibrateFeatureFriction } from "../lib/ai";
 import { BRANCH_GROUP_LABEL, PR_GROUP_LABEL, matchTicketGit, useGhOverview } from "../lib/ghTicket";
@@ -324,8 +324,10 @@ export function TicketsView({
   onOpenGit?: () => void;
   onOpenConfig?: (sub: "prompts" | "skills") => void;
 }) {
-  const { run, planning, settings, skills, launch, plan, openInTerminal, reloadTickets, setError, setInfo } = useStore();
+  const { run, planning, settings, skills, launch, replyToSession, plan, openInTerminal, reloadTickets, setError, setInfo } = useStore();
   const [calibrating, setCalibrating] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [sendingReply, setSendingReply] = useState(false);
   const gh = useGhOverview(project?.repo);
   // Sessions du ticket (et, pour un cycle ou une feature, de ses pulses), la plus récente d'abord.
   const mine = useMemo(() => {
@@ -338,6 +340,22 @@ export function TicketsView({
   const [tab, setTab] = useState<"overview" | "exec" | "details">("overview");
   const cur = mine.find((x) => x.meta.sessionId === pick) ?? mine[0];
   const notebook = useNotebook(project, cur, null);
+  const replyTarget = cur ?? mine[0] ?? null;
+  const replyResumeId = replyTarget ? extractSessionResumeId(replyTarget.lines) : null;
+  const replyEng = replyTarget ? detectSessionEngine(replyTarget.lines) : "—";
+
+  const sendReply = async () => {
+    if (!ticket || !replyText.trim() || sendingReply || !!run.current) return;
+    setSendingReply(true);
+    try {
+      const msg = replyText.trim();
+      setReplyText("");
+      setTab("exec");
+      await replyToSession(ticket, msg, replyTarget);
+    } finally {
+      setSendingReply(false);
+    }
+  };
 
   if (!ticket) return <div className="faint tv-empty">Choisis un ticket dans la colonne de gauche.</div>;
 
@@ -606,16 +624,64 @@ export function TicketsView({
           </div>
           {kids.length > 0 && section("Enfants", kids.map((t) => chip(t)), "Aucun enfant")}
           {mine.length > 0 && (
-            <div className="tv-sec" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <div style={{ fontSize: 13 }}>
-                <b>{mine.length} session{mine.length > 1 ? "s" : ""}</b> enregistrée{mine.length > 1 ? "s" : ""} sur ce ticket
-                {ticket.actualDurationSeconds ? ` · ⏱ ${Math.round(ticket.actualDurationSeconds / 60)}m (${ticket.actualDurationSeconds}s)` : ""}
-                {(ticket.retryCount ?? 0) > 0 ? ` · 🔄 ${ticket.retryCount} retry(s)` : ""}
+            <>
+              <div className="tv-sec" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <div style={{ fontSize: 13 }}>
+                  <b>{mine.length} session{mine.length > 1 ? "s" : ""}</b> enregistrée{mine.length > 1 ? "s" : ""} sur ce ticket
+                  {ticket.actualDurationSeconds ? ` · ⏱ ${Math.round(ticket.actualDurationSeconds / 60)}m (${ticket.actualDurationSeconds}s)` : ""}
+                  {(ticket.retryCount ?? 0) > 0 ? ` · 🔄 ${ticket.retryCount} retry(s)` : ""}
+                </div>
+                <button type="button" className="hud-btn" onClick={() => setTab("exec")}>
+                  Voir stats, carnet &amp; logs →
+                </button>
               </div>
-              <button type="button" className="hud-btn" onClick={() => setTab("exec")}>
-                Voir stats, carnet &amp; logs →
-              </button>
-            </div>
+              {!busy && (
+                <div className="tv-sec" style={{ borderColor: "rgba(34,211,238,0.35)", background: "rgba(34,211,238,0.04)" }}>
+                  <div className="tv-h">
+                    <span>💬 Répondre à l'agent</span>
+                    <span className="faint" style={{ fontSize: 11 }}>
+                      {replyResumeId
+                        ? `Reprise directe (${replyEng !== "—" ? engineDisplayName(replyEng) : engineLabel})`
+                        : "Suivi contextualisé"}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, alignItems: "flex-end", marginTop: 6 }}>
+                    <textarea
+                      rows={2}
+                      value={replyText}
+                      onChange={(e) => setReplyText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                          e.preventDefault();
+                          void sendReply();
+                        }
+                      }}
+                      placeholder="Réponds aux questions de l'agent (ex. « 1. Oui passe en done, 2. Non laisse hors commit »)…  Cmd+Entrée pour envoyer"
+                      style={{
+                        flex: 1,
+                        resize: "vertical",
+                        minHeight: 48,
+                        padding: "8px 10px",
+                        borderRadius: 6,
+                        border: "1px solid var(--border)",
+                        background: "rgba(2, 6, 23, 0.55)",
+                        color: "var(--ink)",
+                        font: "inherit",
+                        fontSize: 12.5,
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="hud-btn primary"
+                      disabled={!replyText.trim() || sendingReply || busy}
+                      onClick={() => void sendReply()}
+                    >
+                      {sendingReply ? "Envoi…" : "Envoyer →"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </>
       )}
@@ -623,6 +689,52 @@ export function TicketsView({
       {tab === "exec" && (
         <>
           <TicketDoneSummary ticket={ticket} tickets={tickets} sessions={mine} repo={project?.repo} onSelect={onSelect} />
+          {mine.length > 0 && !busy && (
+            <div className="tv-sec" style={{ borderColor: "rgba(34,211,238,0.35)", background: "rgba(34,211,238,0.04)" }}>
+              <div className="tv-h">
+                <span>💬 Répondre à l'agent</span>
+                <span className="faint" style={{ fontSize: 11 }}>
+                  {replyResumeId
+                    ? `Reprise directe (${replyEng !== "—" ? engineDisplayName(replyEng) : engineLabel}) · ${replyResumeId.slice(0, 8)}`
+                    : "Suivi contextualisé"}
+                </span>
+              </div>
+              <div style={{ display: "flex", gap: 8, alignItems: "flex-end", marginTop: 6 }}>
+                <textarea
+                  rows={2}
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                      e.preventDefault();
+                      void sendReply();
+                    }
+                  }}
+                  placeholder="Réponds aux questions de l'agent (ex. « 1. Oui passe en done, 2. Non laisse hors commit »)…  Cmd+Entrée pour envoyer"
+                  style={{
+                    flex: 1,
+                    resize: "vertical",
+                    minHeight: 48,
+                    padding: "8px 10px",
+                    borderRadius: 6,
+                    border: "1px solid var(--border)",
+                    background: "rgba(2, 6, 23, 0.55)",
+                    color: "var(--ink)",
+                    font: "inherit",
+                    fontSize: 12.5,
+                  }}
+                />
+                <button
+                  type="button"
+                  className="hud-btn primary"
+                  disabled={!replyText.trim() || sendingReply || busy}
+                  onClick={() => void sendReply()}
+                >
+                  {sendingReply ? "Envoi…" : "Envoyer →"}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="tv-sec">
             <div className="tv-h"><span>Sessions</span><span>{mine.length || ""}</span></div>
             {mine.length ? mine.map((x) => (
