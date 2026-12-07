@@ -133,6 +133,17 @@ test("wf-runner: planParallelWaves groups disjoint P1 pulses and serializes coll
     [["p1"], ["p2"], ["p3"]],
   );
 
+  // Pulse de recette / vérification finale sans dependsOn -> placée en dernière vague
+  const withRecette = [
+    { id: "p1", title: "Ajouter module", order: 1, dependsOn: [], p1Files: ["src/a.ts"] },
+    { id: "p2", title: "Brancher UI", order: 2, dependsOn: [], p1Files: ["src/b.ts"] },
+    { id: "p3", title: "Recette avec un moteur réel", order: 3, dependsOn: [], p1Files: [".pulsesdeck/skills/s.md"] },
+  ];
+  assert.deepEqual(
+    planParallelWaves(withRecette, 2).map((w) => w.map((p) => p.id)),
+    [["p1", "p2"], ["p3"]],
+  );
+
   // Pulse sans P1 identifié -> isolée seule
   const unknownP1 = [
     { id: "p1", order: 1, dependsOn: [], p1Files: [] },

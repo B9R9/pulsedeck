@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Ticket } from "../lib/types";
-import { workflowBranches, type NodeStatus, type WorkflowState, type WNode } from "../lib/workflow";
+import { STATUS_LABELS } from "../lib/types";
+import { computeCycleWaves, workflowBranches, type NodeStatus, type WorkflowState, type WNode } from "../lib/workflow";
 
 const STATUS_LABEL: Record<NodeStatus, string> = {
   pending: "À venir",
@@ -79,12 +80,18 @@ export function WorkflowMap({
   awaiting,
   validated,
   current,
+  tickets = [],
+  maxParallel = 2,
+  onOpenTicket,
 }: {
   wf: WorkflowState | null;
   notes: Map<string, string>;
   awaiting: boolean;
   validated: boolean;
   current: Ticket | null;
+  tickets?: Ticket[];
+  maxParallel?: number;
+  onOpenTicket?: (t: Ticket) => void;
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [retryArcs, setRetryArcs] = useState<RetryArc[]>([]);
@@ -216,6 +223,17 @@ export function WorkflowMap({
   };
 
   const hasSteps = !!activeWf && activeWf.steps.length + activeWf.extras.length > 0;
+  const activeCycle = useMemo(() => {
+    if (!current) return null;
+    if (current.type === "cycle") return current;
+    if (current.parent) return tickets.find((t) => t.id === current.parent && t.type === "cycle") ?? null;
+    return null;
+  }, [current, tickets]);
+  const cycleWaves = useMemo(() => {
+    if (!activeCycle) return [];
+    const kids = tickets.filter((t) => t.parent === activeCycle.id);
+    return computeCycleWaves(activeCycle, kids, maxParallel);
+  }, [activeCycle, tickets, maxParallel]);
 
   return (
     <div className={`wf-map ${runningCount > 0 ? "has-running" : ""}`}>
@@ -250,6 +268,61 @@ export function WorkflowMap({
 
       {hasSteps ? (
         <div className="wf-map-flow" ref={flowRef}>
+          {cycleWaves.length > 0 && (
+            <div className="wf-waves-board" aria-label="Vagues parallèles du cycle">
+              <div className="wf-waves-head">
+                <span>⚡ VAGUES DU CYCLE {activeCycle?.id}</span>
+                <span className="faint">
+                  {cycleWaves.length} vague(s) · plafond {maxParallel} en parallèle
+                </span>
+              </div>
+              <div className="wf-waves-list">
+                {cycleWaves.map((w) => {
+                  const isWaveRunning = w.pulses.some((p) => p.ticket.status === "running");
+                  const isWaveDone = w.pulses.every((p) => p.ticket.status === "done");
+                  const isWaveFail = w.pulses.some((p) => p.ticket.status === "failed");
+                  const waveCls = isWaveRunning ? "running" : isWaveFail ? "failed" : isWaveDone ? "done" : "pending";
+                  return (
+                    <div key={w.index} className={`wf-wave-row ${waveCls} ${w.pulses.length > 1 ? "is-parallel" : ""}`}>
+                      <div className="wf-wave-meta">
+                        <b>Vague {w.index}</b>
+                        <span className={`wf-wave-badge ${w.pulses.length > 1 ? "parallel" : "serial"}`}>
+                          {w.pulses.length > 1 ? `∥ ×${w.pulses.length}` : "Série"}
+                        </span>
+                        <span className="wf-wave-reason">{w.reason}</span>
+                      </div>
+                      <div className="wf-wave-lanes">
+                        {w.pulses.map((p) => (
+                          <button
+                            key={p.ticket.id}
+                            type="button"
+                            className={`wf-wave-card st-${p.ticket.status}`}
+                            onClick={() => onOpenTicket?.(p.ticket)}
+                            title={`${p.ticket.id} · ${p.ticket.title} — ${STATUS_LABELS[p.ticket.status]}`}
+                          >
+                            <div className="wf-wave-card-top">
+                              <span className={`dot ${p.ticket.status}`} />
+                              <b>{p.ticket.id}</b>
+                              <span className="wf-wave-card-st">{STATUS_LABELS[p.ticket.status]}</span>
+                            </div>
+                            <div className="wf-wave-card-title">{p.ticket.title}</div>
+                            {p.p1Files.length > 0 && (
+                              <div className="wf-wave-files">
+                                {p.p1Files.slice(0, 3).map((f) => (
+                                  <code key={f}>{f.split("/").pop()}</code>
+                                ))}
+                                {p.p1Files.length > 3 && <code>+{p.p1Files.length - 3}</code>}
+                              </div>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="wf-map-canvas" ref={canvasRef}>
             {retryArcs.length > 0 && svgSize.h > 0 && (
               <svg className="wf-retry-overlay" width={svgSize.w} height={svgSize.h} aria-hidden="true">

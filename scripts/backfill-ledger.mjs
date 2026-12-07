@@ -36,7 +36,9 @@ function parse(lines) {
         if (name === "run_command" || name === "Bash") out.bashCount++;
         if (name === "read_file" || name === "view_file" || name === "Read") {
           const p = String(u.tool_info?.parameters?.Path ?? u.tool_info?.parameters?.file_path ?? "").trim();
-          if (p) { if (readPaths.has(p)) out.duplicateReads++; else readPaths.add(p); }
+          const s = u.tool_info?.parameters?.StartLine ?? "";
+          const e = u.tool_info?.parameters?.EndLine ?? "";
+          if (p) { const k = `${p}:${s}-${e}`; if (readPaths.has(k)) out.duplicateReads++; else readPaths.add(k); }
         }
       }
     } else if (j.type === "assistant") {
@@ -48,7 +50,9 @@ function parse(lines) {
         if (c.name === "Bash" || c.name === "run_command") out.bashCount++;
         if (c.name === "Read" || c.name === "read_file") {
           const p = String(c.input?.file_path ?? c.input?.Path ?? "").trim();
-          if (p) { if (readPaths.has(p)) out.duplicateReads++; else readPaths.add(p); }
+          const s = c.input?.StartLine ?? c.input?.offset ?? "";
+          const e = c.input?.EndLine ?? c.input?.limit ?? "";
+          if (p) { const k = `${p}:${s}-${e}`; if (readPaths.has(k)) out.duplicateReads++; else readPaths.add(k); }
         }
       }
     }

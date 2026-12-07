@@ -1,4 +1,4 @@
-import type { SessionRecord } from "./types";
+import type { SessionRecord, Ticket } from "./types";
 
 // Suivi des workflows Claude Code /wf-* à partir du flux stream-json d'une session.
 //
@@ -142,6 +142,98 @@ export const workflowAllowed = (type: string, wf: string): boolean => !WORKFLOWS
 
 /** Nombre max de pulses lancées en parallèle par wf-cycle (injecté dans le prompt). */
 export const MAX_PARALLEL_PULSES = 2;
+
+export interface CycleWavePulse {
+  ticket: Ticket;
+  p1Files: string[];
+  dependsOn: string[];
+}
+
+export interface CycleWave {
+  index: number;
+  pulses: CycleWavePulse[];
+  reason: string;
+}
+
+const FINAL_PHASE_RE = /\b(recette|v[ée]rif(?:ier|ication)\s+(?:finale?|compl[èe]te|globale)|audit\s+final|doc(?:umentation)?\s+finale?)\b/i;
+
+function extractP1ForWave(t: Ticket): string[] {
+  const out = new Set<string>();
+  const add = (s: string) => {
+    const clean = s.trim().replace(/^\.\/+/, "").replace(/^\/+/, "").split("#")[0].split(":")[0];
+    if (!clean || clean.includes(" ") || (!clean.includes(".") && !clean.includes("/")) || /\*\(/.test(clean)) return;
+    out.add(clean);
+  };
+  for (const f of t.promptContract?.contextFiles ?? []) add(f);
+  const p1 = t.body.match(/\*\*P1[^*\n]*\*\*\s*:\s*([^\n]+|\n(?:\s*-\s*[^\n]+\n?)+)/i);
+  if (p1) for (const m of p1[0].matchAll(/`([^`\n]+)`/g)) add(m[1]);
+  if (!out.size) {
+    for (const m of t.body.matchAll(/`((?:src|scripts|src-tauri|docs|app|lib|packages|tests?)\/[a-zA-Z0-9_./-]+)`/g)) add(m[1]);
+  }
+  return [...out].sort();
+}
+
+function p1Collide(a: string, b: string): boolean {
+  if (a === b) return true;
+  const ba = a.split("/").pop();
+  const bb = b.split("/").pop();
+  return (!a.includes("/") || !b.includes("/")) && !!ba && ba === bb;
+}
+
+/** Calcule les vagues parallèles d'un cycle (miroir exact de `planParallelWaves` dans wf-runner.mjs). */
+export function computeCycleWaves(cycle: Ticket, children: Ticket[], maxParallel = MAX_PARALLEL_PULSES): CycleWave[] {
+  const forceSerial = /ex[ée]cution\s+en\s+s[ée]rie/i.test(cycle.body);
+  const cap = forceSerial ? 1 : Math.max(1, Math.floor(maxParallel) || 1);
+  const items = children
+    .filter((t) => t.type === "pulse" || t.type === "bug")
+    .map((t) => ({
+      ticket: t,
+      p1Files: extractP1ForWave(t),
+      dependsOn: [...(t.links.depends_on ?? [])],
+      isFinal: FINAL_PHASE_RE.test(t.title),
+    }))
+    .sort((a, b) => a.ticket.order - b.ticket.order);
+  const implIds = items.filter((i) => !i.isFinal).map((i) => i.ticket.id);
+  for (const it of items) if (it.isFinal && !it.dependsOn.length && implIds.length) it.dependsOn = implIds;
+
+  const ids = new Set(items.map((i) => i.ticket.id));
+  const placed = new Set<string>();
+  const waves: CycleWave[] = [];
+  while (placed.size < items.length) {
+    const ready = items.filter((i) => !placed.has(i.ticket.id) && i.dependsOn.every((d) => !ids.has(d) || placed.has(d)));
+    if (!ready.length) {
+      const next = items.find((i) => !placed.has(i.ticket.id));
+      if (!next) break;
+      placed.add(next.ticket.id);
+      waves.push({ index: waves.length + 1, pulses: [next], reason: "dépendance circulaire" });
+      continue;
+    }
+    const wave: CycleWavePulse[] = [];
+    const reserved: string[] = [];
+    let reason = "";
+    for (const cand of ready) {
+      if (wave.length >= cap) break;
+      if (!cand.p1Files.length) {
+        if (!wave.length) { wave.push(cand); reason = "P1 non précisé"; break; }
+        continue;
+      }
+      if (cand.p1Files.some((f) => reserved.some((rf) => p1Collide(f, rf)))) {
+        reason ||= "collision P1 évitée";
+        continue;
+      }
+      wave.push(cand);
+      reserved.push(...cand.p1Files);
+    }
+    if (!wave.length) wave.push(ready[0]);
+    for (const p of wave) placed.add(p.ticket.id);
+    waves.push({
+      index: waves.length + 1,
+      pulses: wave,
+      reason: wave.length > 1 ? `∥ ${wave.length} en parallèle (P1 disjoints)` : forceSerial ? "série imposée" : reason || "série",
+    });
+  }
+  return waves;
+}
 
 /** Message affiché sous le sélecteur : block = lancement impossible, warn = recommandation. children = pulses du ticket. */
 export function workflowNotice(ticket: { type: string }, wf: string | null, children: number, max = MAX_PARALLEL_PULSES):{ level: "block" | "warn"; text: string } | null {

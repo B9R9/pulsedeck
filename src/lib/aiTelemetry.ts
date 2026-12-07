@@ -291,9 +291,12 @@ export function extractSessionToolStats(lines: string[]): SessionToolStats {
         if (name === "run_command" || name === "Bash") bashCount++;
         if (name === "read_file" || name === "view_file" || name === "Read") {
           const p = String(u.tool_info?.parameters?.Path ?? u.tool_info?.parameters?.file_path ?? "").trim();
+          const sLine = u.tool_info?.parameters?.StartLine ?? "";
+          const eLine = u.tool_info?.parameters?.EndLine ?? "";
           if (p) {
-            if (readPaths.has(p)) duplicateReads++;
-            else readPaths.add(p);
+            const key = `${p}:${sLine}-${eLine}`;
+            if (readPaths.has(key)) duplicateReads++;
+            else readPaths.add(key);
           }
         }
       }
@@ -306,9 +309,12 @@ export function extractSessionToolStats(lines: string[]): SessionToolStats {
         if (c.name === "Bash" || c.name === "run_command") bashCount++;
         if (c.name === "Read" || c.name === "read_file") {
           const p = String(c.input?.file_path ?? c.input?.Path ?? "").trim();
+          const sLine = c.input?.StartLine ?? c.input?.offset ?? "";
+          const eLine = c.input?.EndLine ?? c.input?.limit ?? "";
           if (p) {
-            if (readPaths.has(p)) duplicateReads++;
-            else readPaths.add(p);
+            const key = `${p}:${sLine}-${eLine}`;
+            if (readPaths.has(key)) duplicateReads++;
+            else readPaths.add(key);
           }
         }
       }

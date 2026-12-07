@@ -874,7 +874,13 @@ export function Hud() {
               notes={lastNote}
               awaiting={!!run.awaiting}
               validated={current?.status === "done"}
-              current={current ?? null}
+              current={current ?? cycle ?? null}
+              tickets={tickets}
+              maxParallel={project?.maxParallel ?? 2}
+              onOpenTicket={(t) => {
+                setTicketSel(t.id);
+                setStageView("ticket");
+              }}
             />
           )}
         </div>

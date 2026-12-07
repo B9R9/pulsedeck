@@ -157,10 +157,13 @@ function pathsCollide(a, b) {
   return false;
 }
 
+const FINAL_PHASE_RE = /\b(recette|v[ée]rif(?:ier|ication)\s+(?:finale?|compl[èe]te|globale)|audit\s+final|doc(?:umentation)?\s+finale?)\b/i;
+
 /**
  * Ordonnance les pulses d'un cycle en vagues parallèles garanties sans collision :
  * - respecte `dependsOn` ;
  * - force la série (`max=1`) si la description du cycle impose « exécution en série » ;
+ * - place automatiquement les pulses de recette / vérification finale en fin de cycle si `dependsOn` manque ;
  * - n'associe dans une même vague que des pulses dont les fichiers P1 sont connus et strictement disjoints ;
  * - plafonne chaque vague à `maxParallel`.
  */
@@ -168,14 +171,20 @@ export function planParallelWaves(pulses, maxParallel = 2, cycleDescription = ""
   const forceSerial = /ex[ée]cution\s+en\s+s[ée]rie/i.test(String(cycleDescription ?? ""));
   const cap = forceSerial ? 1 : Math.max(1, Math.floor(maxParallel) || 1);
 
-  const pending = pulses
-    .map((p, idx) => ({
-      ...p,
-      order: Number(p.order) || idx + 1,
-      dependsOn: Array.isArray(p.dependsOn) ? p.dependsOn : [],
-      p1Files: Array.isArray(p.p1Files) ? p.p1Files : [],
-    }))
-    .sort((a, b) => a.order - b.order);
+  const rawPending = pulses.map((p, idx) => ({
+    ...p,
+    order: Number(p.order) || idx + 1,
+    dependsOn: Array.isArray(p.dependsOn) ? [...p.dependsOn] : [],
+    p1Files: Array.isArray(p.p1Files) ? p.p1Files : [],
+    isFinalPhase: FINAL_PHASE_RE.test(String(p.title ?? "")),
+  }));
+  const implIds = rawPending.filter((p) => !p.isFinalPhase).map((p) => p.id);
+  for (const p of rawPending) {
+    if (p.isFinalPhase && p.dependsOn.length === 0 && implIds.length > 0) {
+      p.dependsOn = implIds;
+    }
+  }
+  const pending = rawPending.sort((a, b) => a.order - b.order);
 
   const pendingIds = new Set(pending.map((p) => p.id));
   const completed = new Set();
@@ -235,9 +244,9 @@ export function buildCoderPrompt(rawPrompt, retryFeedback = "") {
     [
       "## Mode Runner Scripté (OBLIGATOIRE)",
       "L'orchestration du workflow (`docs/runs/`, `wf-log.sh`, `wf-decision.sh`, `ticket-status.sh`, `verify-fast.sh`, `format-fix.sh`, `guard.sh`, `verify-tests.sh`, `run-metrics.sh`, `ship.sh`, commit et PR) est exécutée automatiquement par le runner déterministe APRÈS ton intervention.",
-      "- NE LANCE AUCUN script `~/.claude/wf/scripts/*`, ni `git commit`, ni `git push`, ni modification de `.pulsesdeck/tickets/tickets.csv`.",
-      "- Ne lis pas `.pulsesdeck/tickets/tickets.csv` en entier : tout le contexte du ticket est déjà ci-dessus.",
-      "- Lis uniquement les plages utiles des fichiers P1/P2 (en un seul tour si possible), applique les modifications demandées, puis résume tes changements en 3 à 5 lignes.",
+      "- NE LANCE AUCUN script `~/.claude/wf/scripts/*`, ni `git commit`, ni `git push`, ni `npx tsc` / `npm run build` (le runner exécute `verify-fast.sh` à 0 token juste après ton passage).",
+      "- Utilise `grep -rn` (pas `rg`) si tu dois chercher un symbole ; ne lis pas `.pulsesdeck/tickets/tickets.csv` en entier.",
+      "- Lis uniquement les plages utiles des fichiers P1/P2 en parallèle (en un seul tour), applique les modifications demandées, puis résume en 3 à 5 lignes.",
     ].join("\n"),
   ];
   if (retryFeedback.trim()) {
@@ -272,7 +281,8 @@ export function buildCyclePulsePrompt(rawCyclePrompt, pulse, peerPulses = []) {
     strippedCycle.slice(0, 3200),
     [
       "## Mode Runner Scripté Parallèle (OBLIGATOIRE)",
-      "- NE LANCE AUCUN script `~/.claude/wf/scripts/*`, ni `npm run build`, ni `git add/commit/push`, ni édition de `.pulsesdeck/tickets/tickets.csv` (le runner centralise la vérification et le commit atomique dès que la vague parallèle se termine).",
+      "- NE LANCE AUCUN script `~/.claude/wf/scripts/*`, ni `npx tsc` / `npm run build`, ni `git add/commit/push`, ni édition de `.pulsesdeck/tickets/tickets.csv` (le runner centralise la vérification et le commit atomique dès que la vague parallèle se termine).",
+      "- Utilise `grep -rn` (pas `rg`) et lis les plages utiles en un seul tour.",
       "- Modifie uniquement les fichiers de ta pulse, puis résume tes changements en 3 lignes.",
     ].join("\n"),
   ].filter(Boolean);
@@ -283,8 +293,9 @@ export function buildCyclePulsePrompt(rawCyclePrompt, pulse, peerPulses = []) {
 export function buildReviewerPrompt(rawPrompt, diffText) {
   const stripped = String(rawPrompt ?? "").replace(/^\s*\/wf-[a-z0-9_-]+\s+/i, "").trim();
   return [
-    "Tu es `wf-neon-reviewer` en mode lecture seule (ne modifie aucun fichier, ne lance aucun script wf-*).",
-    "Vérifie uniquement les bugs réels, régressions de typage/logique ou violations des contraintes du ticket sur ce diff.",
+    "Tu es `wf-neon-reviewer` en mode lecture seule stricte.",
+    "INTERDICTION de modifier un fichier, de lancer `npm run build`, `npm test`, `tsc` ou tout script `wf-*` (la compilation et les tests viennent déjà d'être validés par le runner).",
+    "Vérifie uniquement les bugs réels, régressions de typage/logique ou violations des contraintes du ticket à partir du diff ci-dessous (sans relire tout le dépôt).",
     "",
     "### Contexte du ticket",
     stripped.slice(0, 2500),
@@ -499,7 +510,7 @@ function createRunnerHarness(opts) {
   };
 
   /** Invocation IA isolée et sûre en parallèle (`Promise.all`) : chaque appel possède son accumulateur local. */
-  const invokeAi = async (promptText, roleLabel) => {
+  const invokeAi = async (promptText, roleLabel, overridePermMode) => {
     if (opts.dryRun) {
       acc.inputTokens += 1200;
       acc.outputTokens += 350;
@@ -527,13 +538,14 @@ function createRunnerHarness(opts) {
     let cmdArgs;
     let useStdin = false;
 
+    const effPerm = overridePermMode ?? opts.permissionMode;
     if (opts.engine === "agy") {
       cmdBin = opts.bin?.trim() || "agy";
       cmdArgs = [
         "--output-format",
         "stream-json",
         "--disable-slash-commands",
-        ...agyModeArgs(opts.permissionMode),
+        ...agyModeArgs(effPerm),
         `-p=${promptText}`,
       ];
     } else {
@@ -544,7 +556,7 @@ function createRunnerHarness(opts) {
         "stream-json",
         "--verbose",
         "--permission-mode",
-        claudePermissionMode(opts.permissionMode),
+        claudePermissionMode(effPerm),
       ];
       useStdin = true;
     }
@@ -790,7 +802,7 @@ export async function runWfPulse(opts) {
       const diff = runShellCmd(opts.cwd, "git diff HEAD").stdout;
       wfLog(runLog, "neon_reviewer", "START", "Revue ciblée requise par guard (>60 lignes ou API).");
       emitStepNote("🔍 [Runner] Revue de code ciblée (exigée par guard)…");
-      const rev = await invokeAi(buildReviewerPrompt(rawPrompt, diff), "neon_reviewer");
+      const rev = await invokeAi(buildReviewerPrompt(rawPrompt, diff), "neon_reviewer", "plan");
       if (rev.ok && /VERDICT:\s*FAIL/i.test(rev.response)) {
         wfLog(runLog, "neon_reviewer", "FAIL", "Défaut signalé par la revue.");
         if (attempt <= opts.maxRetries) {
@@ -1084,7 +1096,7 @@ export async function runWfCycle(opts) {
     if (cycleDiff.trim()) {
       wfLog(runLog, "neon_reviewer", "START", "Revue globale du diff du cycle.");
       emitStepNote("🔍 [Runner Cycle] Revue finale sur le diff consolidé du cycle…");
-      const rev = await invokeAi(buildReviewerPrompt(rawPrompt, cycleDiff), "cycle_reviewer");
+      const rev = await invokeAi(buildReviewerPrompt(rawPrompt, cycleDiff), "cycle_reviewer", "plan");
       if (rev.ok && /VERDICT:\s*FAIL/i.test(rev.response)) {
         wfLog(runLog, "neon_reviewer", "FAIL", "Points signalés par la revue globale.");
         emitStepNote("🔧 [Runner Cycle] Application des correctifs demandés par la revue…");
