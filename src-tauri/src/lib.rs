@@ -380,6 +380,16 @@ fn write_prompt_file(prompt: &str) -> Result<PathBuf, String> {
     Ok(file)
 }
 
+const WF_RUNNER_MJS: &str = include_str!("../../scripts/wf-runner.mjs");
+
+fn write_wf_runner_file() -> Result<PathBuf, String> {
+    let dir = vault_root().join(".pulsedeck/bin");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join("wf-runner.mjs");
+    fs::write(&file, WF_RUNNER_MJS).map_err(|e| e.to_string())?;
+    Ok(file)
+}
+
 fn check_permission_mode(mode: &str) -> Result<&str, String> {
     match mode {
         "default" | "acceptEdits" | "plan" | "bypassPermissions" => Ok(mode),
@@ -456,6 +466,8 @@ fn start_session(
     local_ai_url: Option<String>,
     local_ai_model: Option<String>,
     resume_session_id: Option<String>,
+    scripted_runner: Option<bool>,
+    run_mode: Option<String>,
 ) -> Result<(), String> {
     if engine.as_deref() == Some("local") {
         let cwd_path = PathBuf::from(expand_home(&cwd));
@@ -518,7 +530,30 @@ fn start_session(
         return Ok(());
     }
     let is_agy = engine.as_deref() == Some("agy");
-    let mut child = if is_agy {
+    let use_scripted = scripted_runner == Some(true)
+        && resume_session_id.as_deref().map(str::trim).unwrap_or("").is_empty();
+    let mut child = if use_scripted {
+        let runner_file = write_wf_runner_file()?;
+        let prompt_file = write_prompt_file(&prompt)?;
+        let eng_name = if is_agy { "agy" } else { "claude" };
+        let rmode = run_mode.as_deref().unwrap_or("human");
+        let args = format!(
+            "{} --workflow wf-pulse --ticket {} --engine {} --bin {} --permission-mode {} --run-mode {} --prompt-file {}",
+            shell_quote(&runner_file.to_string_lossy()),
+            shell_quote(&ticket_id),
+            shell_quote(eng_name),
+            shell_quote(&claude_path),
+            shell_quote(&permission_mode),
+            shell_quote(rmode),
+            shell_quote(&prompt_file.to_string_lossy()),
+        );
+        let mut c = cli_command("", "node", &args, &cwd)?;
+        if let Some(ref e) = env {
+            c.envs(e);
+        }
+        c.spawn()
+            .map_err(|e| format!("impossible de lancer wf-runner (node) : {e}"))?
+    } else if is_agy {
         let mode_args = agy_mode_args(&permission_mode)?;
         let prompt_file = write_prompt_file(&prompt)?;
         let mut args = String::from("--output-format stream-json");

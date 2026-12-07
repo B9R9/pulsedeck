@@ -515,12 +515,16 @@ export function TicketsView({
             title={
               ticket.type === "cycle"
                 ? `Lancer /wf-cycle directement sur ce cycle (${engineLabel})`
-                : `Lancer le moteur IA (${engineLabel}) sur ce ticket`
+                : project?.scriptedWorkflow && workflowFor(project, ticket) === "wf-pulse"
+                  ? `Lancer via le Runner scripté déterministe 0-token (${engineLabel})`
+                  : `Lancer le moteur IA (${engineLabel}) sur ce ticket`
             }
           >
             {ticket.type === "cycle"
               ? `⚡ LANCER WF-CYCLE (${engineLabel.toUpperCase()})`
-              : `⚡ LANCER (${engineLabel.toUpperCase()})`}
+              : project?.scriptedWorkflow && workflowFor(project, ticket) === "wf-pulse"
+                ? `⚡ LANCER RUNNER (${engineLabel.toUpperCase()})`
+                : `⚡ LANCER (${engineLabel.toUpperCase()})`}
           </button>
           {ticket.type === "flow" && (
             <>

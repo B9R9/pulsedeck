@@ -482,6 +482,21 @@ export function ProjectModal({
               ))}
             </select>
           </label>
+          <label style={{ display: "flex", flexDirection: "row", alignItems: "flex-start", gap: 8, cursor: "pointer", marginTop: 4 }}>
+            <input
+              type="checkbox"
+              checked={Boolean(p.scriptedWorkflow)}
+              onChange={(e) => set({ scriptedWorkflow: e.target.checked })}
+              style={{ width: "auto", marginTop: 3 }}
+            />
+            <span style={{ fontSize: 12, lineHeight: 1.35 }}>
+              <b>⚡ Runner scripté déterministe (wf-pulse)</b>
+              <br />
+              <span className="muted">
+                Exécute toute la plomberie en code à <b>0 token</b> (pre-scout, vérifs, guard, tests, métriques, livraison) et n'invoque l'IA que pour le code.
+              </span>
+            </span>
+          </label>
           <h4 className="muted">Enchaînement</h4>
           <label>
             Mode d'exécution

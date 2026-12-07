@@ -179,7 +179,15 @@ export const api = {
     localAiUrl?: string;
     localAiModel?: string;
     resumeSessionId?: string;
-  }) => invoke<void>("start_session", { ...a, resumeSessionId: a.resumeSessionId ?? null }),
+    scriptedRunner?: boolean;
+    runMode?: string;
+  }) =>
+    invoke<void>("start_session", {
+      ...a,
+      resumeSessionId: a.resumeSessionId ?? null,
+      scriptedRunner: a.scriptedRunner ?? null,
+      runMode: a.runMode ?? null,
+    }),
   stopSession: (sessionId: string) => invoke<void>("stop_session", { sessionId }),
   listSessions: () => invoke<SessionRecord[]>("list_sessions"),
   aiAsk: (cwd: string, prompt: string, claudePath: string, engine: string) =>

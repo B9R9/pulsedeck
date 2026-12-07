@@ -3,6 +3,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import { checkAllClis, type CliStatus } from "./configCheck";
 import { buildSessionPrompt } from "./prompt";
+import { workflowFor } from "./workflow";
 import { resolvePrompt } from "./promptsConfig";
 import type { HudActionPayload, HudSyncPayload } from "./multiscreen";
 import { proposeCycles, proposeFeatures, proposePulses } from "./ai";
@@ -486,11 +487,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setRun({ ...base, current: { ticketId: pulseId, sessionId }, awaiting: null, error: null });
       setFocus(rootOf(all, pulse));
       if (slugRef.current === p.slug) setTickets(all);
+      const effWf = workflowFor(p, pulse);
+      const scriptedRunner = Boolean(p.scriptedWorkflow && effWf === "wf-pulse" && settingsRef.current.engine !== "local");
       await api.startSession({
         sessionId,
         ticketId: pulse.id,
         project: p.slug,
-        title: pulse.title,
+        title: scriptedRunner ? `${pulse.title} (Runner)` : pulse.title,
         cwd: projectCwd(p),
         prompt,
         permissionMode: p.permissionMode,
@@ -499,6 +502,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         env: forgejoEnv(p, settingsRef.current),
         localAiUrl: settingsRef.current.localAiUrl,
         localAiModel: settingsRef.current.localAiModel,
+        scriptedRunner,
+        runMode: base.mode,
       });
     },
     [setRun],
