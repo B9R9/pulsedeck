@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T15:47:10.365Z",
-  "sha": "37439fc",
+  "generatedAt": "2026-12-07T15:52:18.024Z",
+  "sha": "1bc0c13",
   "stats": {
     "totalFiles": 77,
-    "parsed": 2,
-    "reused": 75
+    "parsed": 1,
+    "reused": 76
   },
   "analysis": {
     "totalFunctions": 525,
@@ -18,14 +18,14 @@
         "exported": true,
         "callers": 1,
         "calls": 49,
-        "complexity": 280,
-        "lines": 892,
+        "complexity": 291,
+        "lines": 924,
         "sensitiveTags": [
           "exec"
         ],
         "reasons": [
           "connexions (50)",
-          "complexe (C:280, L:892)",
+          "complexe (C:291, L:924)",
           "sensible (exec)"
         ],
         "score": 101
@@ -3776,7 +3776,7 @@
       ]
     },
     "src/components/Hud.tsx": {
-      "hash": "f0310d95fb7f",
+      "hash": "64376f583dc4",
       "lang": "ts",
       "exports": [
         "Hud"
@@ -3884,21 +3884,21 @@
             "src/components/Modals.tsx#PromptsModal",
             "src/components/PageTutorialModal.tsx#PageTutorialModal"
           ],
-          "lines": 892,
-          "complexity": 280,
+          "lines": 924,
+          "complexity": 291,
           "sensitiveTags": [
             "exec"
           ]
         },
         "CliWarningBanner": {
-          "line": 961,
+          "line": 993,
           "calls": [],
           "lines": 42,
           "complexity": 6,
           "sensitiveTags": []
         },
         "Onboarding": {
-          "line": 1005,
+          "line": 1037,
           "calls": [
             "src/lib/store.tsx#useStore",
             "src/lib/configCheck.ts#cliWarningFor",

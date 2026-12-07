@@ -981,8 +981,8 @@ label.check input { width: auto; margin-top: 2px; }
 .carnet-entry.heading { border-left-color: var(--agent); color: #fff; font-weight: 600; margin-top: 6px; }
 
 /* ---------- arbre de gestion ---------- */
-.hud { grid-template-columns: 320px 1fr 380px; }
-.hud.drawer-closed { grid-template-columns: 320px 1fr 0; }
+.hud { grid-template-columns: 360px 1fr 380px; }
+.hud.drawer-closed { grid-template-columns: 360px 1fr 0; }
 .hud.drawer-closed .hud-right { display: none; }
 .hud.general-full { grid-template-columns: 1fr; grid-template-areas: "top" "center"; }
 .hud.general-full .hud-center { padding: 0; }
@@ -996,7 +996,7 @@ label.check input { width: auto; margin-top: 2px; }
 .hud-center { position: relative; }
 .drawer-open { position: absolute; top: 6px; right: 8px; z-index: 5; font-size: 10px; }
 .tree-term { font-family: var(--mono); font-size: 10px; color: var(--agent); border: 1px solid rgb(var(--agent-rgb) / 0.5); padding: 0 4px; background: none; cursor: pointer; flex-shrink: 0; }
-.hud-left { padding: 16px 10px; }
+.hud-left { padding: 18px 16px; }
 .tree { display: flex; flex-direction: column; gap: 1px; }
 .tree > *, .hud-left > * { flex-shrink: 0; }
 .tree-add { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; padding: 4px 8px; }

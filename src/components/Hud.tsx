@@ -91,7 +91,7 @@ export function Hud() {
   const [dismissedCliWarnKey, setDismissedCliWarnKey] = useState<string | null>(null);
   const cliWarn = cliWarningFor(s.cliStatus, s.settings);
   const [voice, setVoice] = useState(voiceEnabled());
-  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "ticket" | "board" | "github" | "forgejo" | "map" | "pulse">("files");
+  const [stageView, setStageView] = useState<"files" | "workflow" | "terminals" | "ticket" | "board" | "github" | "forgejo" | "map" | "pulse">("ticket");
   const [ticketsDemo, setTicketsDemo] = useState(false);
   const [openFile, setOpenFile] = useState<string | null>(null);
   const [folderDraft, setFolderDraft] = useState<{ project: Project; summary: string[] } | null>(null);
@@ -303,6 +303,14 @@ export function Hud() {
   if (!project) return <Onboarding />;
 
   const cycleIndex = cycle ? cycles.findIndex((c) => c.id === cycle.id) : -1;
+  const space: "tickets" | "exec" | "git" | "pulse" =
+    stageView === "ticket" || stageView === "board"
+      ? "tickets"
+      : stageView === "workflow" || stageView === "files" || stageView === "terminals"
+        ? "exec"
+        : stageView === "forgejo" || stageView === "github" || stageView === "map"
+          ? "git"
+          : "pulse";
   const isGeneralTab = stageView === "board" || stageView === "github" || stageView === "forgejo" || stageView === "map" || stageView === "pulse";
 
   return (
@@ -312,9 +320,9 @@ export function Hud() {
       <header className="hud-top">
         <div
           className="logo"
-          style={{ cursor: isGeneralTab ? "pointer" : undefined }}
-          title={isGeneralTab ? "Revenir à la vue principale" : undefined}
-          onClick={() => isGeneralTab && setStageView("files")}
+          style={{ cursor: "pointer" }}
+          title="Revenir aux Tickets"
+          onClick={() => setStageView("ticket")}
         >
           PULSE<span>DECK</span>
         </div>
@@ -327,55 +335,42 @@ export function Hud() {
           <option value="#">📁 Ouvrir un dossier (Finder)…</option>
           <option value="+">+ Nouveau projet…</option>
         </select>
-        <nav data-tuto="nav-views" className="top-general-nav" aria-label="Vues générales du projet">
+        <nav data-tuto="nav-views" className="top-general-nav" aria-label="Espaces principaux">
           <button
-            className={stageView === "board" ? "on" : ""}
-            onClick={() => setStageView(stageView === "board" ? "files" : "board")}
-            title="Vue globale des tickets et de leurs statuts (recliquer pour fermer)"
+            className={space === "tickets" ? "on" : ""}
+            onClick={() => setStageView("ticket")}
+            title="Gestion des tickets (Arbre élargi, Fiche et Board)"
           >
             Tickets
           </button>
           <button
-            className={stageView === "pulse" ? "on" : ""}
-            onClick={() => setStageView(stageView === "pulse" ? "files" : "pulse")}
-            title={pulseAlertsTitle || "Séquenceur Dual-Track PULSE, Pulse Digest, Human Radar et Gate Reviews"}
+            className={space === "exec" ? "on" : ""}
+            onClick={() => setStageView("workflow")}
+            title="Exécution en direct : Workflow, Fichiers/Graphe et Terminaux"
+          >
+            {(run.current || run.awaiting) && <span className={`dot ${run.awaiting ? "testing" : "running"}`} style={{ marginRight: 6 }} />}
+            Exécution
+          </button>
+          <button
+            className={space === "git" ? "on" : ""}
+            onClick={() => setStageView(space === "git" ? stageView : "forgejo")}
+            title="Git & Code : Forgejo, GitHub et Carte du code"
+          >
+            Git &amp; Code
+          </button>
+          <button
+            className={space === "pulse" ? "on" : ""}
+            onClick={() => setStageView("pulse")}
+            title={pulseAlertsTitle || "Pilotage PULSE : Digest, Meetings, Tokens, Plantages et Calibration"}
           >
             PULSE{pulseAlertsCount > 0 ? ` (${pulseAlertsCount})` : ""}
           </button>
           <button
-            className={stageView === "github" ? "on" : ""}
-            onClick={() => setStageView(stageView === "github" ? "files" : "github")}
-            title="Veille GitHub : PRs et branches du dépôt (recliquer pour fermer)"
+            className={modal === "prompts" || modal === "skills" ? "on" : ""}
+            onClick={() => setModal(modal === "prompts" ? "skills" : "prompts")}
+            title="Prompts IA & Skills PULSE (cliquer pour ouvrir)"
           >
-            GitHub
-          </button>
-          <button
-            className={stageView === "forgejo" ? "on" : ""}
-            onClick={() => setStageView(stageView === "forgejo" ? "files" : "forgejo")}
-            title="Forgejo (Docker local / serveur) : PRs, branches, commits, CI/CD et agents IA"
-          >
-            Forgejo
-          </button>
-          <button
-            className={stageView === "map" ? "on" : ""}
-            onClick={() => setStageView(stageView === "map" ? "files" : "map")}
-            title="Carte 3D du code, exploration et fonctions clefs (recliquer pour fermer)"
-          >
-            Carte
-          </button>
-          <button
-            className={modal === "skills" ? "on" : ""}
-            onClick={() => setModal(modal === "skills" ? null : "skills")}
-            title="Bibliothèque Cognitive PULSE (Skills réutilisables du projet)"
-          >
-            Skills
-          </button>
-          <button
-            className={modal === "prompts" ? "on" : ""}
-            onClick={() => setModal(modal === "prompts" ? null : "prompts")}
-            title="Prompts envoyés à l'IA (global ou projet)"
-          >
-            Prompts
+            Prompts &amp; Skills
           </button>
         </nav>
         <span className="spacer" />
@@ -548,12 +543,12 @@ export function Hud() {
             </div>
           </div>
         )}
-        {!isGeneralTab && !drawerOpen && (
+        {space === "exec" && !drawerOpen && (
           <button className="hud-btn drawer-open" onClick={toggleDrawer} title="Afficher le flux et le carnet">
             ◂ FLUX / CARNET
           </button>
         )}
-        {!isGeneralTab && (
+        {space === "exec" && (
         <div className="focus">
           {current ? (
             <>
@@ -579,45 +574,90 @@ export function Hud() {
         )}
 
         <div className="stage-area">
-          {!isGeneralTab ? (
-          <div className="stage-switch" role="tablist" aria-label="Vues spécifiques au ticket">
-            <button
-              role="tab"
-              aria-selected={stageView === "files"}
-              className={stageView === "files" ? "on" : ""}
-              onClick={() => setStageView("files")}
-              title="Arbre du ticket au centre, fichiers touchés, diff et fichier complet"
-            >
-              Fichiers
-            </button>
-            <button
-              role="tab"
-              aria-selected={stageView === "workflow"}
-              className={stageView === "workflow" ? "on" : ""}
-              onClick={() => setStageView("workflow")}
-              title="Carte du workflow et des agents"
-            >
-              Workflow
-            </button>
-            <button
-              role="tab"
-              aria-selected={stageView === "terminals"}
-              className={stageView === "terminals" ? "on" : ""}
-              onClick={() => setStageView("terminals")}
-              title="Terminaux ouverts et leur activité"
-            >
-              Terminaux
-            </button>
-            <button
-              role="tab"
-              aria-selected={stageView === "ticket"}
-              className={stageView === "ticket" ? "on" : ""}
-              onClick={() => setStageView("ticket")}
-              title="Fiche du ticket sélectionné, parents, liens et session"
-            >
-              Ticket
-            </button>
-            {(stageView === "workflow" || stageView === "terminals") && (
+          {space === "tickets" ? (
+            <div className="stage-switch" role="tablist" aria-label="Vue Tickets">
+              <button
+                role="tab"
+                aria-selected={stageView === "ticket"}
+                className={stageView === "ticket" ? "on" : ""}
+                onClick={() => setStageView("ticket")}
+              >
+                Arbre &amp; Fiche
+              </button>
+              <button
+                role="tab"
+                aria-selected={stageView === "board"}
+                className={stageView === "board" ? "on" : ""}
+                onClick={() => setStageView("board")}
+              >
+                Board
+              </button>
+            </div>
+          ) : space === "exec" ? (
+            <div className="stage-switch" role="tablist" aria-label="Vue Exécution">
+              <button
+                role="tab"
+                aria-selected={stageView === "workflow"}
+                className={stageView === "workflow" ? "on" : ""}
+                onClick={() => setStageView("workflow")}
+              >
+                Workflow
+              </button>
+              <button
+                role="tab"
+                aria-selected={stageView === "files"}
+                className={stageView === "files" ? "on" : ""}
+                onClick={() => setStageView("files")}
+              >
+                Fichiers &amp; Graphe
+              </button>
+              <button
+                role="tab"
+                aria-selected={stageView === "terminals"}
+                className={stageView === "terminals" ? "on" : ""}
+                onClick={() => setStageView("terminals")}
+              >
+                Terminaux
+              </button>
+              {(stageView === "workflow" || stageView === "terminals") && (
+                <button
+                  className="stage-detach-btn"
+                  title="Détacher cette vue dans une fenêtre séparée (multi-écran)"
+                  onClick={() => {
+                    const id = stageView as PanelId;
+                    detachPanel(id).catch((e) => s.setError(String(e)));
+                  }}
+                >
+                  ↗
+                </button>
+              )}
+            </div>
+          ) : space === "git" ? (
+            <div className="stage-switch general-detach" role="tablist" aria-label="Git et Code">
+              <button
+                role="tab"
+                aria-selected={stageView === "forgejo"}
+                className={stageView === "forgejo" ? "on" : ""}
+                onClick={() => setStageView("forgejo")}
+              >
+                Forgejo
+              </button>
+              <button
+                role="tab"
+                aria-selected={stageView === "github"}
+                className={stageView === "github" ? "on" : ""}
+                onClick={() => setStageView("github")}
+              >
+                GitHub
+              </button>
+              <button
+                role="tab"
+                aria-selected={stageView === "map"}
+                className={stageView === "map" ? "on" : ""}
+                onClick={() => setStageView("map")}
+              >
+                Carte du code
+              </button>
               <button
                 className="stage-detach-btn"
                 title="Détacher cette vue dans une fenêtre séparée (multi-écran)"
@@ -628,8 +668,7 @@ export function Hud() {
               >
                 ↗
               </button>
-            )}
-          </div>
+            </div>
           ) : (
             <div className="stage-switch general-detach">
               <button
@@ -641,13 +680,6 @@ export function Hud() {
                 }}
               >
                 ↗
-              </button>
-              <button
-                className="stage-close-btn"
-                title="Fermer cette vue et revenir à la page principale"
-                onClick={() => setStageView("files")}
-              >
-                ✕ Fermer
               </button>
             </div>
           )}
@@ -780,7 +812,7 @@ export function Hud() {
           )}
         </div>
 
-        {!isGeneralTab && (
+        {space === "exec" && (
         <div data-tuto="command-bar" className="command-zone">
           {stageView !== "terminals" && wf && wf.steps.length + wf.extras.length > 0 && (
             <WorkflowTrack wf={wf} notes={lastNote} awaiting={!!run.awaiting} validated={current?.status === "done"} />
