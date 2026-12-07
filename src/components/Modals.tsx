@@ -15,17 +15,19 @@ import type {
   PermissionMode,
   Project,
   PromptContract,
+  PromptLimits,
   PromptTemplates,
   PromptTrigger,
   PulseExecutionMode,
   PulseWeight,
   RunMode,
+  Settings,
   Status,
   Ticket,
   TicketType,
 } from "../lib/types";
 import { LINK_LABELS, LINK_TYPES, STATUS_LABELS, TYPE_LABELS } from "../lib/types";
-import { PROMPT_TRIGGERS, cleanPromptTemplates } from "../lib/promptsConfig";
+import { PROMPT_TRIGGERS, cleanPromptLimits, cleanPromptTemplates, estimateTokens } from "../lib/promptsConfig";
 import { WORKFLOW_LABELS, workflowAllowed } from "../lib/workflow";
 import { addLink, deleteTicket, newTicket, draftFromDetection, saveProject, saveSettings, saveTicket, slugify } from "../lib/vault";
 
@@ -33,26 +35,50 @@ import { addLink, deleteTicket, newTicket, draftFromDetection, saveProject, save
 function PromptsEditor({
   value,
   fallback,
+  limits,
   resetLabel,
   onChange,
+  onLimitsChange,
   note,
 }: {
   value: PromptTemplates | undefined;
   fallback?: PromptTemplates | undefined;
+  limits?: PromptLimits;
   resetLabel: string;
   onChange: (next: PromptTemplates | undefined) => void;
+  onLimitsChange?: (next: PromptLimits | undefined) => void;
   note?: (key: PromptTrigger) => string | null;
 }) {
   const [selected, setSelected] = useState<PromptTrigger>(PROMPT_TRIGGERS[0].key);
   const active = PROMPT_TRIGGERS.find((t) => t.key === selected) ?? PROMPT_TRIGGERS[0];
   const cur = value?.[active.key] ?? "";
   const ph = fallback?.[active.key]?.trim() || active.defaultValue;
+  const effectiveText = cur.trim() ? cur : ph;
+  const tokenCount = estimateTokens(effectiveText);
+  const activeLimit = limits?.[active.key];
+  const isOverLimit = activeLimit !== undefined && tokenCount > activeLimit;
 
   const setOne = (key: PromptTrigger, v: string) => {
     const next: PromptTemplates = { ...(value ?? {}) };
     if (v) next[key] = v;
     else delete next[key];
     onChange(Object.keys(next).length ? next : undefined);
+  };
+
+  const setLimit = (key: PromptTrigger, raw: string) => {
+    if (!onLimitsChange) return;
+    const next: PromptLimits = { ...(limits ?? {}) };
+    if (raw.trim() === "") {
+      delete next[key];
+    } else {
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        next[key] = parsed;
+      } else {
+        delete next[key];
+      }
+    }
+    onLimitsChange(Object.keys(next).length ? next : undefined);
   };
 
   const groups: { title: string; items: typeof PROMPT_TRIGGERS }[] = [
@@ -72,6 +98,10 @@ function PromptsEditor({
             {g.items.map((t) => {
               const isOn = t.key === active.key;
               const isCustom = !!value?.[t.key]?.trim();
+              const itemRaw = value?.[t.key];
+              const itemEffective = itemRaw?.trim() ? itemRaw : fallback?.[t.key]?.trim() || t.defaultValue;
+              const itemLimit = limits?.[t.key];
+              const isOver = itemLimit !== undefined && estimateTokens(itemEffective) > itemLimit;
               return (
                 <button
                   key={t.key}
@@ -81,6 +111,7 @@ function PromptsEditor({
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
+                    gap: 6,
                     textAlign: "left",
                     padding: "7px 9px",
                     borderRadius: 6,
@@ -92,7 +123,18 @@ function PromptsEditor({
                   }}
                 >
                   <span>{t.label}</span>
-                  {isCustom && <span style={{ color: "var(--accent)", fontSize: 10 }}>●</span>}
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+                    {isOver && (
+                      <span
+                        title={`Dépassement (${estimateTokens(itemEffective)} / ${itemLimit} tokens)`}
+                        aria-label="En dépassement"
+                        style={{ color: "var(--fail)", fontSize: 11, fontWeight: 700 }}
+                      >
+                        ⚠
+                      </span>
+                    )}
+                    {isCustom && <span style={{ color: "var(--accent)", fontSize: 10 }} title="Personnalisé">●</span>}
+                  </span>
                 </button>
               );
             })}
@@ -122,6 +164,41 @@ function PromptsEditor({
             </button>
           )}
         </div>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <span className="muted" style={{ fontSize: 12, fontFamily: "var(--mono, monospace)" }}>
+            ≈ {tokenCount} tokens{activeLimit !== undefined ? ` / ${activeLimit} max` : ""}
+          </span>
+          {onLimitsChange && (
+            <label htmlFor="prompt-max-tokens" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+              <span className="muted">Maximum</span>
+              <input
+                id="prompt-max-tokens"
+                type="number"
+                min={1}
+                step={1}
+                placeholder="Aucune"
+                value={activeLimit ?? ""}
+                onChange={(e) => setLimit(active.key, e.target.value)}
+                style={{ width: 96, padding: "3px 6px", fontSize: 12 }}
+              />
+            </label>
+          )}
+        </div>
+        {isOverLimit && (
+          <div
+            role="alert"
+            style={{
+              fontSize: 12,
+              color: "var(--fail)",
+              border: "1px solid var(--fail)",
+              borderRadius: 6,
+              padding: "6px 10px",
+              background: "rgb(var(--fail-rgb) / 0.08)",
+            }}
+          >
+            ⚠ Dépassement de la limite : ≈ {tokenCount} tokens pour un maximum de {activeLimit} (+{tokenCount - activeLimit}). Le texte n'est pas tronqué et reste enregistrable.
+          </div>
+        )}
         <textarea
           rows={active.key.startsWith("session_") ? 18 : 12}
           style={{
@@ -154,13 +231,18 @@ export function PromptsModal({
   const { settings, setSettings, reloadProjects, setError } = useStore();
   const [scope, setScope] = useState<"global" | "project">("global");
   const [globalDraft, setGlobalDraft] = useState(settings.prompts);
+  const [limitsDraft, setLimitsDraft] = useState(settings.promptLimits);
   const [projectDraft, setProjectDraft] = useState(project.prompts);
   const isGlobal = scope === "global";
   const [confirmClose, setConfirmClose] = useState(false);
 
   // Comparaison sur la forme nettoyée : revenir au texte d'origine n'est pas un changement.
   const norm = (p: PromptTemplates | undefined) => JSON.stringify(cleanPromptTemplates(p));
-  const dirty = norm(globalDraft) !== norm(settings.prompts) || norm(projectDraft) !== norm(project.prompts);
+  const normLimits = (l: PromptLimits | undefined) => JSON.stringify(cleanPromptLimits(l));
+  const dirty =
+    norm(globalDraft) !== norm(settings.prompts) ||
+    normLimits(limitsDraft) !== normLimits(settings.promptLimits) ||
+    norm(projectDraft) !== norm(project.prompts);
   // ✕ et clic extérieur ne font qu'armer l'avertissement : seul « Fermer sans enregistrer » abandonne.
   const requestClose = () => (dirty ? setConfirmClose(true) : onClose());
   const confirming = confirmClose && dirty;
@@ -186,8 +268,14 @@ export function PromptsModal({
 
   const save = async () => {
     try {
-      if (globalDraft !== settings.prompts) {
-        const next = { ...settings, prompts: globalDraft };
+      const promptsChanged = norm(globalDraft) !== norm(settings.prompts);
+      const limitsChanged = normLimits(limitsDraft) !== normLimits(settings.promptLimits);
+      if (promptsChanged || limitsChanged) {
+        const next: Settings = {
+          ...settings,
+          prompts: globalDraft,
+          promptLimits: cleanPromptLimits(limitsDraft),
+        };
         await saveSettings(next);
         setSettings(next);
       }
@@ -222,11 +310,20 @@ export function PromptsModal({
       <PromptsEditor
         value={isGlobal ? globalDraft : projectDraft}
         fallback={isGlobal ? undefined : globalDraft}
+        limits={limitsDraft}
         resetLabel={isGlobal ? "Réinitialiser" : "Hériter du global"}
         onChange={(next) => {
           setConfirmClose(false);
           (isGlobal ? setGlobalDraft : setProjectDraft)(next);
         }}
+        onLimitsChange={
+          isGlobal
+            ? (next) => {
+                setConfirmClose(false);
+                setLimitsDraft(next);
+              }
+            : undefined
+        }
         note={sourceNote}
       />
       <div className="actions">
