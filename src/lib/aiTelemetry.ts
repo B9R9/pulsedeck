@@ -2,7 +2,7 @@ import { api } from "./api";
 import type { AiEngine, Project, Settings } from "./types";
 import { projectCwd } from "./vault";
 
-export type AiErrorType = "json_parse" | "cli_error" | "timeout" | "empty" | "unknown";
+export type AiErrorType = "json_parse" | "cli_error" | "timeout" | "empty" | "quota" | "interrupted" | "unknown";
 
 export interface AiCallEvent {
   id: string;
@@ -28,6 +28,12 @@ const lsKey = (slug: string) => `pulsedeck.aiEvents.${slug}`;
 export function classifyAiError(err: unknown): { errorType: AiErrorType; errorMessage: string } {
   const msg = err instanceof Error ? err.message : String(err);
   const low = msg.toLowerCase();
+  if (low.includes("quota") || low.includes("resource_exhausted") || low.includes("429") || low.includes("rate limit")) {
+    return { errorType: "quota", errorMessage: msg.slice(0, 400) };
+  }
+  if (low.includes("interrompue") || low.includes("stop manuel")) {
+    return { errorType: "interrupted", errorMessage: msg.slice(0, 400) };
+  }
   if (low.includes("pas de json") || low.includes("json") || low.includes("unexpected token")) {
     return { errorType: "json_parse", errorMessage: msg.slice(0, 400) };
   }
@@ -243,13 +249,33 @@ export function extractSessionTokens(lines: string[]): TokenUsage | null {
 
 /** Détecte si une session a échoué (code != 0, jetski auto-denied, status != SUCCESS, is_error) et retourne la raison. */
 export function detectSessionFailure(lines: string[], exitCode: number | null): string | null {
+  // 1) Vraie erreur du moteur d'abord (AGY_ERROR en stderr, ex. quota 429), avant le texte de réponse tronqué.
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i];
+    if (!l || !l.includes("AGY_ERROR")) continue;
+    try {
+      const j = JSON.parse(l);
+      const m = String(j?.text ?? "").match(/AGY_ERROR:\s*(\{.*\})/s);
+      if (m) {
+        const e = JSON.parse(m[1]);
+        if (typeof e?.short_error === "string" && e.short_error.trim()) return e.short_error.trim().slice(0, 300);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
   for (let i = lines.length - 1; i >= 0; i--) {
     const l = lines[i];
     if (!l) continue;
     try {
       const j = JSON.parse(l);
       if (j?.event === "result" && j?.result && j.result.status && j.result.status !== "SUCCESS") {
-        const msg = typeof j.result.response === "string" && j.result.response.trim() ? j.result.response.trim() : String(j.result.status);
+        const msg =
+          typeof j.result.error === "string" && j.result.error.trim()
+            ? j.result.error.trim()
+            : typeof j.result.response === "string" && j.result.response.trim()
+              ? j.result.response.trim()
+              : String(j.result.status);
         return msg.slice(0, 300);
       }
       if (j?.type === "result" && j?.is_error) {
@@ -276,6 +302,7 @@ export function detectSessionFailure(lines: string[], exitCode: number | null): 
     }
     return `Code de sortie ${exitCode}`;
   }
+  if (exitCode === null) return "Session interrompue (STOP manuel ou signal), sans résultat final.";
   return null;
 }
 
