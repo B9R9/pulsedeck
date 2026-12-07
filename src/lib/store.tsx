@@ -16,6 +16,7 @@ import {
   modelForSettings,
   recordAiEvent,
   recordTokenUsage,
+  saveSessionPromptLog,
   saveSessionRawLog,
 } from "./aiTelemetry";
 import { attachMcpBridge } from "./mcpBridge";
@@ -476,6 +477,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!pulse) throw new Error(`pulse ${pulseId} introuvable`);
       const prompt = await buildSessionPrompt(p, all, pulse, settingsRef.current, skillsRef.current);
       const sessionId = crypto.randomUUID();
+      void saveSessionPromptLog(p, pulse.id, sessionId, prompt);
       pulse.status = "running";
       await saveTicket(pulse);
       for (const t of rollupStatuses(all, pulse.id)) await saveTicket(t);

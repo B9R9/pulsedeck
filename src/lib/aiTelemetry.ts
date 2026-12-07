@@ -342,6 +342,27 @@ export async function appendTraceLog(project: Project, entry: Record<string, unk
   }
 }
 
+/** Sauvegarde le prompt exact envoyé au démarrage d'une session dans `.pulsesdeck/logs/sessions/`. */
+export async function saveSessionPromptLog(
+  project: Project,
+  ticketId: string,
+  sessionId: string,
+  prompt: string,
+): Promise<string | null> {
+  const cwd = projectCwd(project);
+  if (!cwd || !prompt.trim()) return null;
+  const day = new Date().toISOString().slice(0, 10);
+  const safeTicket = ticketId.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const safeSid = sessionId.slice(0, 8).replace(/[^a-zA-Z0-9_-]/g, "_");
+  const path = `${cwd}/.pulsesdeck/logs/sessions/${day}-${safeTicket}-${safeSid}.prompt.md`;
+  try {
+    await api.writeAbs(path, prompt);
+    return path;
+  } catch {
+    return null;
+  }
+}
+
 /** Sauvegarde les lignes brutes complètes d'une session dans `.pulsesdeck/logs/sessions/`. */
 export async function saveSessionRawLog(
   project: Project,
