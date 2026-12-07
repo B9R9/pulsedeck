@@ -283,3 +283,25 @@ export interface SessionRecord {
   running: boolean;
   exitCode: number | null;
 }
+
+// ---------- Registre unifié des agents ----------
+
+/** Nature d'un agent : requête IA ou script shell local. */
+export type AgentKind = "ai" | "script";
+
+/** Répertoire de travail résolu pour l'exécution d'un agent. */
+export type AgentCwdMode = "project" | "repo" | "workspace";
+
+/** Définition unifiée d'un agent configurable (IA ou script). */
+export interface AgentDefinition {
+  id: string;
+  label: string;
+  icon: string;
+  description: string;
+  kind: AgentKind;
+  ticketTypes: TicketType[];
+  promptTemplate?: string;
+  scriptCommand?: string;
+  args?: string[];
+  cwdMode?: AgentCwdMode;
+}
