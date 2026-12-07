@@ -187,136 +187,134 @@ export function Graph({
         ? childrenOf(tickets, feature.id).filter(isLeaf)
         : [];
 
+    // Répartition angulaire proportionnelle par sous-arbre : chaque branche dispose de son propre secteur exclusif
+    // [start, end] proportionnel à son nombre de feuilles → zéro croisement et zéro chevauchement entre branches.
+    const allocWedges = <T,>(items: { item: T; weight: number }[], start: number, end: number, padDeg: number) => {
+      const totalW = items.reduce((s, x) => s + Math.max(1, x.weight), 0) || 1;
+      const span = end - start;
+      let cursor = start;
+      return items.map((x) => {
+        const w = (span * Math.max(1, x.weight)) / totalW;
+        const s = cursor + Math.min(padDeg / 2, w * 0.12);
+        const e = cursor + w - Math.min(padDeg / 2, w * 0.12);
+        cursor += w;
+        return { item: x.item, start: s, end: e, mid: (s + e) / 2 };
+      });
+    };
+
+    const placeLeavesInWedge = (
+      leaves: Ticket[],
+      fromId: string,
+      fromPos: { x: number; y: number },
+      start: number,
+      end: number,
+      rBase: number,
+    ) => {
+      if (!leaves.length) return;
+      const step = (end - start) / leaves.length;
+      const dense = leaves.length > 1 && step < 14;
+      leaves.forEach((pl, k) => {
+        const a = start + step * (k + 0.5);
+        const r = dense ? rBase + (k % 2) * 48 : rBase;
+        addLeaf(pl, a, fromId, fromPos, r);
+      });
+    };
+
+    const placeCycleInWedge = (
+      c: Ticket,
+      ci: number,
+      fromId: string,
+      fromPos: { x: number; y: number },
+      start: number,
+      end: number,
+      rCycle: number,
+      rPulse: number,
+    ) => {
+      const cAngle = (start + end) / 2;
+      const cp = polar(rCycle, cAngle);
+      pos.set(c.id, { ...cp, angle: cAngle });
+      const cPulses = childrenOf(tickets, c.id).filter(isLeaf);
+      const cLive = c.id === currentId || cPulses.some((x) => x.id === currentId || x.status === "running");
+      nodes.push({
+        id: c.id,
+        kind: "cycle",
+        ...cp,
+        label: `${String(ci + 1).padStart(2, "0")} ${trunc(c.title, 22)}`,
+        title: `${c.id} · ${c.title}`,
+        status: c.status,
+        ticket: c,
+      });
+      edges.push({ id: `t-${c.id}`, fromId, toId: c.id, a: fromPos, b: cp, kind: "tree", tier: "cycle", active: cLive, status: c.status });
+      maxR = Math.max(maxR, rCycle);
+      placeLeavesInWedge(cPulses, c.id, cp, start, end, rPulse);
+    };
+
+    const cycleWeight = (c: Ticket) => Math.max(1, childrenOf(tickets, c.id).filter(isLeaf).length);
+    const featureWeight = (f: Ticket) => {
+      const fCycles = childrenOf(tickets, f.id).filter((t) => t.type === "cycle");
+      const fLeaves = childrenOf(tickets, f.id).filter(isLeaf);
+      return Math.max(1, fCycles.reduce((s, c) => s + cycleWeight(c), 0) + fLeaves.length);
+    };
+
     if (feature.type === "cycle") {
       const leaves = childrenOf(tickets, feature.id).filter(isLeaf);
       const rBase = leaves.length > 8 ? R_CYCLE + 75 : R_CYCLE + 45;
-      leaves.forEach((pl, k) => {
-        const ring = leaves.length > 10 && k % 2 === 1 ? rBase + 50 : rBase;
-        addLeaf(pl, -90 + (360 * k) / Math.max(leaves.length, 1), feature.id, center, ring);
-      });
+      placeLeavesInWedge(leaves, feature.id, center, -90, 270, rBase);
     } else if (isLeaf(feature)) {
       addLeaf(feature, -90, feature.id, center, R_CYCLE + 40);
-    } else if (feature.type === "flow" && flowFeatures.length > 0) {
-      // Hiérarchie complète 3 anneaux : Flow (centre) → Features → Cycles → Pulses.
-      const topItems = flowFeatures.length + directCycles.length + (directLeaves.length ? 1 : 0);
-      const sector = 360 / Math.max(topItems, 1);
-      flowFeatures.forEach((f, fi) => {
-        const fAngle = -90 + fi * sector;
-        const fp = polar(R_FEAT, fAngle);
-        pos.set(f.id, { ...fp, angle: fAngle });
-        const fCycles = childrenOf(tickets, f.id).filter((t) => t.type === "cycle");
-        const fDirectLeaves = childrenOf(tickets, f.id).filter(isLeaf);
-        const fPulsesAll = [
-          ...fDirectLeaves,
-          ...fCycles.flatMap((c) => childrenOf(tickets, c.id).filter(isLeaf)),
-        ];
-        const fLive = f.id === currentId || fCycles.some((c) => c.id === currentId) || fPulsesAll.some((x) => x.id === currentId);
-        nodes.push({
-          id: f.id,
-          kind: "feature",
-          ...fp,
-          label: `${f.id} ${trunc(f.title, 22)}`,
-          title: `${f.id} · ${f.title}`,
-          status: f.status,
-          ticket: f,
-        });
-        edges.push({ id: `t-${f.id}`, fromId: feature.id, toId: f.id, a: center, b: fp, kind: "tree", tier: "feature", active: fLive, status: f.status });
-        maxR = Math.max(maxR, R_FEAT);
-
-        const cSpan = Math.min(sector * 0.84, 34 * Math.max(fCycles.length - 1, 1));
-        fCycles.forEach((c, ci) => {
-          const cAngle = fCycles.length === 1 ? fAngle : fAngle - cSpan / 2 + (cSpan * ci) / (fCycles.length - 1);
-          const cp = polar(R_CYCLE_FLOW, cAngle);
-          pos.set(c.id, { ...cp, angle: cAngle });
-          const cPulses = childrenOf(tickets, c.id).filter(isLeaf);
-          const cLive = c.id === currentId || cPulses.some((x) => x.id === currentId);
-          nodes.push({
-            id: c.id,
-            kind: "cycle",
-            ...cp,
-            label: `${String(ci + 1).padStart(2, "0")} ${trunc(c.title, 22)}`,
-            title: `${c.id} · ${c.title}`,
-            status: c.status,
-            ticket: c,
-          });
-          edges.push({ id: `t-${c.id}`, fromId: f.id, toId: c.id, a: fp, b: cp, kind: "tree", tier: "cycle", active: cLive, status: c.status });
-          maxR = Math.max(maxR, R_CYCLE_FLOW);
-
-          const pSector = fCycles.length ? Math.max(16, (sector * 0.88) / fCycles.length) : sector * 0.84;
-          const pSpan = Math.min(pSector, 16 * Math.max(cPulses.length - 1, 1));
-          const dense = cPulses.length > 4 || (cPulses.length > 1 && pSpan / (cPulses.length - 1) < 12);
-          cPulses.forEach((pl, k) => {
-            const pa = cPulses.length === 1 ? cAngle : cAngle - pSpan / 2 + (pSpan * k) / (cPulses.length - 1);
-            const pr = dense ? R_PULSE_FLOW + (k % 2) * 44 : R_PULSE_FLOW;
-            addLeaf(pl, pa, c.id, cp, pr);
-          });
-        });
-
-        if (fDirectLeaves.length) {
-          const lSpan = Math.min(sector * 0.72, 20 * Math.max(fDirectLeaves.length - 1, 1));
-          fDirectLeaves.forEach((pl, k) => {
-            const pa = fDirectLeaves.length === 1 ? fAngle : fAngle - lSpan / 2 + (lSpan * k) / (fDirectLeaves.length - 1);
-            addLeaf(pl, pa, f.id, fp, R_CYCLE_FLOW + (k % 2) * 38);
-          });
-        }
-      });
-
-      directCycles.forEach((c, i) => {
-        const angle = -90 + (flowFeatures.length + i) * sector;
-        const p = polar(R_CYCLE, angle);
-        pos.set(c.id, { ...p, angle });
-        nodes.push({ id: c.id, kind: "cycle", ...p, label: `${String(i + 1).padStart(2, "0")} ${trunc(c.title, 24)}`, title: `${c.id} · ${c.title}`, status: c.status, ticket: c });
-        const pulses = childrenOf(tickets, c.id).filter(isLeaf);
-        const live = c.id === currentId || pulses.some((x) => x.id === currentId);
-        edges.push({ id: `t-${c.id}`, fromId: feature.id, toId: c.id, a: center, b: p, kind: "tree", tier: "cycle", active: live, status: c.status });
-        const span = Math.min(sector * 0.84, 24 * Math.max(pulses.length - 1, 1));
-        const dense = pulses.length > 5 || (pulses.length > 1 && span / (pulses.length - 1) < 16);
-        pulses.forEach((pl, k) => {
-          const a = pulses.length === 1 ? angle : angle - span / 2 + (span * k) / (pulses.length - 1);
-          const r = dense ? R_PULSE + (k % 2) * 48 : R_PULSE;
-          addLeaf(pl, a, c.id, p, r);
-        });
-      });
-
-      if (directLeaves.length) {
-        const baseAngle = -90 + (flowFeatures.length + directCycles.length) * sector;
-        const span = Math.min(sector * 0.84, 24 * Math.max(directLeaves.length - 1, 1));
-        directLeaves.forEach((pl, k) => {
-          const a = directLeaves.length === 1 ? baseAngle : baseAngle - span / 2 + (span * k) / (directLeaves.length - 1);
-          const r = directLeaves.length > 6 && k % 2 === 1 ? R_CYCLE + 70 : R_CYCLE + 25;
-          addLeaf(pl, a, feature.id, center, r);
-        });
-      }
     } else {
-      const n = Math.max(directCycles.length + (directLeaves.length ? 1 : 0), 1);
-      const sector = 360 / n;
+      type TopEntry =
+        | { kind: "feature"; ticket: Ticket }
+        | { kind: "cycle"; ticket: Ticket; idx: number }
+        | { kind: "leaves"; tickets: Ticket[] };
+      const topEntries: { item: TopEntry; weight: number }[] = [];
+      for (const f of flowFeatures) topEntries.push({ item: { kind: "feature", ticket: f }, weight: featureWeight(f) });
+      directCycles.forEach((c, i) => topEntries.push({ item: { kind: "cycle", ticket: c, idx: i }, weight: cycleWeight(c) }));
+      if (directLeaves.length) topEntries.push({ item: { kind: "leaves", tickets: directLeaves }, weight: directLeaves.length });
 
-      directCycles.forEach((c, i) => {
-      const angle = -90 + i * sector;
-      const p = polar(R_CYCLE, angle);
-      pos.set(c.id, { ...p, angle });
-      nodes.push({ id: c.id, kind: "cycle", ...p, label: `${String(i + 1).padStart(2, "0")} ${trunc(c.title, 24)}`, title: `${c.id} · ${c.title}`, status: c.status, ticket: c });
-      const pulses = childrenOf(tickets, c.id).filter(isLeaf);
-      const live = pulses.some((x) => x.id === currentId);
-      edges.push({ id: `t-${c.id}`, fromId: feature.id, toId: c.id, a: center, b: p, kind: "tree", tier: "cycle", active: live, status: c.status });
-      const span = Math.min(sector * 0.84, 24 * Math.max(pulses.length - 1, 1));
-      const dense = pulses.length > 5 || (pulses.length > 1 && span / (pulses.length - 1) < 16);
-      pulses.forEach((pl, k) => {
-        const a = pulses.length === 1 ? angle : angle - span / 2 + (span * k) / (pulses.length - 1);
-        const r = dense ? R_PULSE + (k % 2) * 48 : R_PULSE;
-        addLeaf(pl, a, c.id, p, r);
-      });
-    });
+      const topWedges = allocWedges(topEntries, -90, 270, topEntries.length > 1 ? 8 : 0);
+      for (const w of topWedges) {
+        if (w.item.kind === "feature") {
+          const f = w.item.ticket;
+          const fAngle = w.mid;
+          const fp = polar(R_FEAT, fAngle);
+          pos.set(f.id, { ...fp, angle: fAngle });
+          const fCycles = childrenOf(tickets, f.id).filter((t) => t.type === "cycle");
+          const fDirectLeaves = childrenOf(tickets, f.id).filter(isLeaf);
+          const fPulsesAll = [...fDirectLeaves, ...fCycles.flatMap((c) => childrenOf(tickets, c.id).filter(isLeaf))];
+          const fLive =
+            f.id === currentId ||
+            fCycles.some((c) => c.id === currentId || c.status === "running") ||
+            fPulsesAll.some((x) => x.id === currentId || x.status === "running");
+          nodes.push({
+            id: f.id,
+            kind: "feature",
+            ...fp,
+            label: `${f.id} ${trunc(f.title, 22)}`,
+            title: `${f.id} · ${f.title}`,
+            status: f.status,
+            ticket: f,
+          });
+          edges.push({ id: `t-${f.id}`, fromId: feature.id, toId: f.id, a: center, b: fp, kind: "tree", tier: "feature", active: fLive, status: f.status });
+          maxR = Math.max(maxR, R_FEAT);
 
-      // Pulses ou bugs directement rattachés à la feature (sans cycle).
-      if (directLeaves.length) {
-        const baseAngle = directCycles.length ? -90 + directCycles.length * sector : -90;
-        const span = directCycles.length ? Math.min(sector * 0.84, 24 * Math.max(directLeaves.length - 1, 1)) : 360 * (1 - 1 / Math.max(directLeaves.length, 1));
-        directLeaves.forEach((pl, k) => {
-          const a = directLeaves.length === 1 ? baseAngle : baseAngle - span / 2 + (span * k) / Math.max(directLeaves.length - 1, 1);
-          const r = directLeaves.length > 6 && k % 2 === 1 ? R_CYCLE + 70 : R_CYCLE + 25;
-          addLeaf(pl, a, feature.id, center, r);
-        });
+          const subEntries: { item: { kind: "cycle"; ticket: Ticket; idx: number } | { kind: "leaves"; tickets: Ticket[] }; weight: number }[] = [];
+          fCycles.forEach((c, ci) => subEntries.push({ item: { kind: "cycle", ticket: c, idx: ci }, weight: cycleWeight(c) }));
+          if (fDirectLeaves.length) subEntries.push({ item: { kind: "leaves", tickets: fDirectLeaves }, weight: fDirectLeaves.length });
+
+          const subWedges = allocWedges(subEntries, w.start, w.end, subEntries.length > 1 ? 5 : 0);
+          for (const sw of subWedges) {
+            if (sw.item.kind === "cycle") {
+              placeCycleInWedge(sw.item.ticket, sw.item.idx, f.id, fp, sw.start, sw.end, R_CYCLE_FLOW, R_PULSE_FLOW);
+            } else {
+              placeLeavesInWedge(sw.item.tickets, f.id, fp, sw.start, sw.end, R_CYCLE_FLOW);
+            }
+          }
+        } else if (w.item.kind === "cycle") {
+          placeCycleInWedge(w.item.ticket, w.item.idx, feature.id, center, w.start, w.end, R_CYCLE, R_PULSE);
+        } else {
+          placeLeavesInWedge(w.item.tickets, feature.id, center, w.start, w.end, R_CYCLE + 35);
+        }
       }
     }
 
