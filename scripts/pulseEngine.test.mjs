@@ -172,3 +172,23 @@ test("canLaunchParallelCycle enforces WIP limits, depends_on and duplicate cycle
   // Ticket non-cycle -> bloqué
   assert.equal(canLaunchParallelCycle(p1, all, [{ ticketId: "cycl-1" }], "auto", { autopilot: 2 }).ok, false);
 });
+
+test("computeTicketEstimate cascades flow -> features -> cycles -> pulses", () => {
+  const flow = makeTicket({ id: "flow-1", type: "flow" });
+  const emptyFlow = makeTicket({ id: "flow-empty", type: "flow" });
+  const feat1 = makeTicket({ id: "feat-1", type: "feature", parent: "flow-1", frictionScore: 1 });
+  const feat2 = makeTicket({ id: "feat-2", type: "feature", parent: "flow-1", frictionScore: 2 });
+  const cyc1 = makeTicket({ id: "cycl-1", type: "cycle", parent: "feat-1", humanReviewMinutes: 20 });
+  const cyc2 = makeTicket({ id: "cycl-2", type: "cycle", parent: "feat-2", humanReviewMinutes: 15 });
+  const p1 = makeTicket({ id: "puls-1", type: "pulse", parent: "cycl-1", weight: "STANDARD" }); // 15 * 1.0 = 15
+  const p2 = makeTicket({ id: "puls-2", type: "pulse", parent: "cycl-2", weight: "LIGHT" }); // 5 * 1.2 = 6
+
+  const all = [flow, emptyFlow, feat1, feat2, cyc1, cyc2, p1, p2];
+  const estEmpty = computeTicketEstimate(emptyFlow, all);
+  assert.equal(estEmpty.agentMinutes, 0);
+  assert.equal(estEmpty.humanMinutes, 0);
+
+  const estFlow = computeTicketEstimate(flow, all);
+  assert.equal(estFlow.agentMinutes, 21); // 15 + 6
+  assert.equal(estFlow.humanMinutes, 35); // 20 + 15
+});

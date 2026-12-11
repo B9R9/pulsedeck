@@ -365,18 +365,71 @@ export function computeTicketEstimate(
   allTickets: Ticket[],
   skills: ProjectSkill[] = [],
 ): TicketTimeEstimate {
+  if (ticket.type === "flow") {
+    const children = allTickets.filter((t) => t.parent === ticket.id);
+    if (!children.length) {
+      return {
+        ticketId: ticket.id,
+        agentMinutes: 0,
+        agentInitialMinutes: 0,
+        humanMinutes: 0,
+        driftMinutes: 0,
+        retriesUsed: 0,
+        retryBudget: null,
+      };
+    }
+    let agentMinutes = 0;
+    let agentInitialMinutes = 0;
+    let humanMinutes = 0;
+    let retriesUsed = 0;
+    let retryBudget = 0;
+    let hasBudget = false;
+    for (const ch of children) {
+      const e = computeTicketEstimate(ch, allTickets, skills);
+      agentMinutes += e.agentMinutes;
+      agentInitialMinutes += e.agentInitialMinutes;
+      humanMinutes += e.humanMinutes;
+      retriesUsed += e.retriesUsed;
+      if (e.retryBudget !== null) {
+        retryBudget += e.retryBudget;
+        hasBudget = true;
+      }
+    }
+    return {
+      ticketId: ticket.id,
+      agentMinutes: round2(agentMinutes),
+      agentInitialMinutes: round2(agentInitialMinutes),
+      humanMinutes: round2(humanMinutes),
+      driftMinutes: round2(agentMinutes - agentInitialMinutes),
+      retriesUsed,
+      retryBudget: hasBudget ? retryBudget : null,
+    };
+  }
+
   if (ticket.type === "feature") {
     const cycles = allTickets.filter((t) => t.type === "cycle" && t.parent === ticket.id);
     const cycleIds = new Set(cycles.map((c) => c.id));
     const pulses = allTickets.filter((t) => (t.type === "pulse" || t.type === "bug") && t.parent && cycleIds.has(t.parent));
+    const directLeaves = allTickets.filter((t) => (t.type === "pulse" || t.type === "bug") && t.parent === ticket.id);
     const span = computePulseSpan({ feature: ticket, cycles, pulses, skills });
+    let agentMinutes = span.agentMinutes;
+    let agentInitialMinutes = span.agentInitialMinutes;
+    let humanMinutes = span.humanMinutes;
+    let retriesUsed = span.retriesUsed;
+    for (const leaf of directLeaves) {
+      const e = computeTicketEstimate(leaf, allTickets, skills);
+      agentMinutes += e.agentMinutes;
+      agentInitialMinutes += e.agentInitialMinutes;
+      humanMinutes += e.humanMinutes;
+      retriesUsed += e.retriesUsed;
+    }
     return {
       ticketId: ticket.id,
-      agentMinutes: span.agentMinutes,
-      agentInitialMinutes: span.agentInitialMinutes,
-      humanMinutes: span.humanMinutes,
-      driftMinutes: span.driftMinutes,
-      retriesUsed: span.retriesUsed,
+      agentMinutes: round2(agentMinutes),
+      agentInitialMinutes: round2(agentInitialMinutes),
+      humanMinutes: round2(humanMinutes),
+      driftMinutes: round2(agentMinutes - agentInitialMinutes),
+      retriesUsed,
       retryBudget: span.retryBudget,
     };
   }
