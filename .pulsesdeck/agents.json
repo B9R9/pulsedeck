@@ -1,0 +1,80 @@
+[
+  {
+    "id": "architecture",
+    "label": "Architecture",
+    "icon": "🏛",
+    "description": "Structure technique, modules impactés, contrats partagés et intégration.",
+    "kind": "ai",
+    "ticketTypes": [
+      "feature",
+      "cycle",
+      "pulse"
+    ],
+    "promptTemplate": "Tu es un architecte logiciel senior.\nAnalyse cette feature par rapport au code existant :\n1. Modules / fichiers à créer ou modifier et responsabilités de chacun.\n2. Contrats partagés (types, API, schémas, événements) à poser avant de coder.\n3. Choix structurants et couplages à éviter.\n4. Découpage recommandé en étapes (cycles) sans écrire de code."
+  },
+  {
+    "id": "security",
+    "label": "Sécurité",
+    "icon": "🛡",
+    "description": "Surface d'attaque, permissions, validation des entrées et données sensibles.",
+    "kind": "ai",
+    "ticketTypes": [
+      "feature",
+      "cycle",
+      "pulse"
+    ],
+    "promptTemplate": "Tu es un auditeur sécurité applicative.\nAnalyse cette feature sous l'angle sécurité :\n1. Surface d'attaque introduite (entrées utilisateur, IPC, réseau, fichiers, prompts).\n2. Contrôles d'accès, permissions et validations indispensables.\n3. Risques d'injection, fuite de secrets ou contournement.\n4. Mesures concrètes à intégrer dans la spec avant implémentation."
+  },
+  {
+    "id": "limits",
+    "label": "Limites",
+    "icon": "🚧",
+    "description": "Cas limites, erreurs, concurrence, volumétrie et modes dégradés.",
+    "kind": "ai",
+    "ticketTypes": [
+      "feature",
+      "cycle",
+      "pulse"
+    ],
+    "promptTemplate": "Tu es un ingénieur QA / fiabilité.\nIdentifie toutes les limites et cas limites de cette feature :\n1. États vides, données invalides, timeouts et pannes partielles.\n2. Concurrence, race conditions, double-clic ou annulation en cours.\n3. Limites de volumétrie / performance et comportement dégradé attendu.\n4. Cas limites à transformer en critères d'acceptation explicites."
+  },
+  {
+    "id": "strengths_weaknesses",
+    "label": "Forces / Faiblesses",
+    "icon": "⚖",
+    "description": "Points forts, points faibles, risques cachés et alternatives plus simples.",
+    "kind": "ai",
+    "ticketTypes": [
+      "feature",
+      "cycle",
+      "pulse"
+    ],
+    "promptTemplate": "Tu es un staff engineer critique et pragmatique.\nÉvalue les points forts et les points faibles de cette feature telle que décrite :\n1. Points forts : ce qui est clair, bien aligné avec le produit et le code.\n2. Points faibles : zones floues, sur-ingénierie ou dettes potentielles.\n3. Angles morts et hypothèses implicites à valider.\n4. Alternatives plus simples ou gains rapides possibles."
+  },
+  {
+    "id": "audit",
+    "label": "Audit spec",
+    "icon": "🔎",
+    "description": "Complétude de la spec, ambiguïtés, prérequis et critères d'acceptation.",
+    "kind": "ai",
+    "ticketTypes": [
+      "feature",
+      "cycle",
+      "pulse"
+    ],
+    "promptTemplate": "Tu es un tech lead qui relit une spécification avant lancement.\nAudite la complétude de cette feature :\n1. Ambiguïtés ou décisions produit non tranchées.\n2. Prérequis techniques ou dépendances manquantes.\n3. Critères d'acceptation mesurables (Definition of Done) à ajouter.\n4. Verdict : prête à découper ou points bloquants à clarifier d'abord."
+  },
+  {
+    "id": "tests_impact",
+    "label": "Impact & Tests",
+    "icon": "🧪",
+    "description": "Effets de bord sur l'existant et stratégie de tests ciblée.",
+    "kind": "ai",
+    "ticketTypes": [
+      "feature",
+      "cycle",
+      "pulse"
+    ],
+    "promptTemplate": "Tu es un spécialiste qualité et tests.\nÉvalue l'impact de cette feature et sa stratégie de vérification :\n1. Fonctionnalités existantes risquant une régression.\n2. Tests unitaires, d'intégration ou E2E à prévoir (cas nominaux + erreurs).\n3. Données ou mocks nécessaires pour tester sereinement."
+  }
+]

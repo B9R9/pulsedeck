@@ -40,13 +40,14 @@ Critères d'acceptation
 - Un échec de vérification en production est visible et propose le retour arrière.
 - Les sessions release et hotfix sont lancées uniquement depuis l'onglet.",todo,1,,,,2026-11-29,2026-12-07T13:18:32.064Z,4,99,240,,,,,,,,,,
 flow-2,flow,,"Prompt personnlaiser, luser peut personnlaiser tous els poronts qui sont injecte","L user peut personnaliser nimporte quelle prompt depuis unonglet generala cote de ski.
-Il peut aussi depuis cette onglet fix a un maximun de token, et demande un review de l ia pour optimiser.",failed,2,,,,2026-11-29,2026-12-07T13:54:42.498Z,2,99,90,,,,,,,,,,
+Il peut aussi depuis cette onglet fix a un maximun de token, et demande un review de l ia pour optimiser.",done,2,,,,2026-11-29,2026-12-07T19:12:33.671Z,2,99,90,,,,,,,,,,
 flow-3,flow,,Agents manquants : split spécialisé et agents par type de ticket,"Créer les agents manquants pour compléter le système d'actions et d'analyse IA dans PulseDeck :
 1. Un agent spécialisé dans l'analyse du travail et la découpe (cycles, pulses, contrats partagés, dépendances) utilisé par ✨ Découper.
 2. Les panneaux d'agents spécialisés pour les types cycle, pulse et bug (dans la continuité de FeatureAgentsPanel).
 3. un onglet genral a cote de skill pour gerer ces agents(creer, modifie, supprime)
 4. on. aacces a une page pour voir le sstaistiques de cette agent
-",todo,3,,,,2026-11-29,2026-12-07T13:49:21.016Z,3,3,180,,,,,,,,,,
+5. des agents peuvent etre aussi des scripts.
+",running,3,,,,2026-11-29,2026-12-07T19:23:15.946Z,3,3,180,,,,,,,,,,
 flow-4,flow,,Stockage des tickets en Markdown (1 fichier .md par ticket),"Remplacer le CSV monolithique .pulsesdeck/tickets/tickets.csv par 1 fichier .md par ticket (frontmatter YAML + corps Markdown), avec migration automatique depuis tickets.csv et suppression de la double synchro CSV/Obsidian.",todo,4,,,,2026-12-07,2026-12-07T13:18:32.064Z,2,2,90,,,,,,,,,,
 flow-5,flow,,Niveau Flow au-dessus de Feature et trace de réflexion IA,"Ajouter un 4e niveau hiérarchique ""flow"" au-dessus de ""feature"" (Flow -> Feature -> Cycle -> Pulse / Bug) :
 1. L utilisateur décrit librement un parcours ou une idée produit dans un ticket Flow.
@@ -72,7 +73,7 @@ L'édition globale et par projet existe déjà (`PROMPT_TRIGGERS`, `resolvePromp
 
 Risque : fermer la vue sans enregistrer perd la saisie, il faut donc avertir.
 
-Hors-périmètre : les prompts modifiés à la main sur un ticket précis (`getPromptOverride`).",failed,1,,,,2026-12-07,2026-12-07T13:54:42.493Z,2,1,60,,,,,,,,,,
+Hors-périmètre : les prompts modifiés à la main sur un ticket précis (`getPromptOverride`).",done,1,,,,2026-12-07,2026-12-07T15:17:11.099Z,2,1,60,,,,,,,,,,
 feat-2,feature,flow-2,Rendre éditables tous les prompts injectés,"**Objectif** : aucune consigne envoyée à l'IA ne reste figée dans le code, hors contrats techniques.
 
 **Périmètre** :
@@ -96,7 +97,7 @@ Risques :
 - `generateSessionPrompt` traite comme ancienne surcharge un modèle dont le résultat ne contient ni la tâche ni le nom du projet. Un prompt personnalisé peut ainsi basculer sans prévenir sur le texte en dur.
 - `ai.ts`, `types.ts` et `featureAgents.ts` ont des changements non commités : les commiter avant de démarrer.
 
-L'inventaire n'est pas complet à ce stade : tous les appelants de `askAi` n'ont pas été lus. Le faire au premier Cycle et recalibrer si le volume dépasse 2 Cycles.",todo,2,,,,2026-12-07,2026-12-07T13:48:03.837Z,3,2,150,,,,,,,,,,
+L'inventaire n'est pas complet à ce stade : tous les appelants de `askAi` n'ont pas été lus. Le faire au premier Cycle et recalibrer si le volume dépasse 2 Cycles.",done,2,,,,2026-12-07,2026-12-07T18:50:13.398Z,3,2,150,,,,,,,,,,
 feat-3,feature,flow-2,Budget de tokens et revue IA des prompts,"**Objectif** : fixer un maximum de tokens par prompt et demander à l'IA de l'optimiser, depuis l'onglet Prompts.
 
 **Périmètre** :
@@ -124,7 +125,7 @@ Hypothèses à valider avant le Cycle 1 :
 
 ADR légère : estimation approximative plutôt qu'un tokenizer en dépendance, affichée avec « ≈ ».
 
-Hors-périmètre : plafond de sortie des modèles et comptage exact par moteur.",todo,3,depends_on:feat-1,,,2026-12-07,2026-12-07T13:48:03.844Z,3,2,120,,,,,,,,,,
+Hors-périmètre : plafond de sortie des modèles et comptage exact par moteur.",done,3,depends_on:feat-1,,,2026-12-07,2026-12-07T19:07:07.919Z,3,2,120,,,,,,,,,,
 cycl-1,cycle,feat-1,"Vue « Prompts » dans la barre principale, point d'édition unique","Objectif : éditer les prompts Global ou Projet depuis un bouton « Prompts » placé à côté de « Skills ».
 Fichiers : `src/components/Modals.tsx`, `src/components/Hud.tsx`.
 En lecture seule (aucune modification prévue) : `src/lib/promptsConfig.ts`, `src/lib/vault.ts`, `src/components/SkillsRegistryModal.tsx`.
@@ -133,7 +134,78 @@ Critère de fin : `npm run build` passe ; un prompt global survit au redémarrag
 ## Réflexion & Décisions
 Un seul Cycle, conforme à la décision de la feature (F2), plutôt que les 2 à 5 habituels. `PromptsEditor`, `resolvePrompt`, `saveSettings` et `saveProject` existent déjà.
 Ordre : créer la nouvelle vue, la sécuriser, puis seulement retirer les anciens éditeurs, pour ne jamais rester sans point d'édition.
-Risques : perte de saisie à la fermeture ; suppression accidentelle du « Contexte du projet », qui partage l'onglet Prompts de `ProjectModal`.",failed,1,,,,2026-12-07,2026-12-07T13:54:42.488Z,,,,20,4,,,,,,,,
+Risques : perte de saisie à la fermeture ; suppression accidentelle du « Contexte du projet », qui partage l'onglet Prompts de `ProjectModal`.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/components/Hud.tsx`
+  - `src/components/Modals.tsx`
+  - `src/components/SkillsRegistryModal.tsx`
+  - `src/lib/promptsConfig.ts`
+  - `src/lib/vault.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/vault.ts)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMapView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/DriftAuditModal.tsx` (importe src/components/Modals.tsx)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/vault.ts)
+  - `src/components/FilesView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/ForgejoView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/GateReviewModal.tsx` (importe src/components/Modals.tsx)
+  - `src/components/GithubView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Graph.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/MultiscreenModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/vault.ts)
+  - `src/components/PulseFlowView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Sessions.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TerminalsView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TicketsBoardView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TicketsMapCanvas.tsx` (importé par src/components/Modals.tsx)
+  - `src/components/TicketsView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Tree.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowMap.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/ai.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/vault.ts)
+  - `src/lib/api.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/configCheck.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/consignes.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/csv.ts` (importé par src/lib/vault.ts)
+  - `src/lib/featureAgents.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/ghTicket.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/mcpBridge.ts` (importe src/lib/vault.ts)
+  - `src/lib/multiscreen.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/notebook.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/prAi.ts` (importe src/lib/vault.ts)
+  - `src/lib/prompt.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/proximity.ts` (importe src/lib/vault.ts)
+  - `src/lib/pulseEngine.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/vault.ts)
+  - `src/lib/store.tsx` (importé par src/components/Modals.tsx)
+  - `src/lib/ticketMap.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/types.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/workflow.ts` (importé par src/components/Modals.tsx)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/store.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/pulseEngine.ts)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/main.tsx` (importe src/App.tsx)
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 14 fichiers ignorés",done,1,,,,2026-12-07,2026-12-07T15:17:11.093Z,,,,20,4,,,,,,,,
 puls-1,pulse,cycl-1,Créer PromptsModal (Global / Projet) et le bouton « Prompts »,"Dans `Modals.tsx`, exporter `PromptsModal` (`Modal wide`) qui réutilise `PromptsEditor`, avec un sélecteur de portée Global / Projet.
 - Garder un brouillon par portée, pour que changer de portée ne perde rien.
 - Global : `saveSettings` puis `setSettings`.
@@ -179,7 +251,31 @@ Le build ne prouve ni la persistance ni l'usage au lancement. Les chemins de lan
 
 ## Note d'échec (2026-12-07 13:54)
 
-You've hit your 5-hour limit · resets 6:50pm (Europe/Helsinki)",failed,4,,,,2026-12-07,2026-12-07T13:54:42.455Z,,,,,,,,LIGHT,COPILOT,skill-react-ui,,,"{""contextFiles"":[""src/components/Modals.tsx"",""src/lib/promptsConfig.ts"",""src/lib/vault.ts""],""objective"":""Produire les preuves de la Gate Review."",""constraints"":[""Utiliser des prompts de test puis les réinitialiser"",""Ne pas écraser un prompt personnalisé existant""],""doneCriteria"":""npm run build, puis les six vérifications manuelles validées""}"
+You've hit your 5-hour limit · resets 6:50pm (Europe/Helsinki)
+
+## Note d'échec (2026-12-07 14:13)
+
+Code de sortie 0.
+
+## Note d'échec (2026-12-07 14:59)
+
+Code de sortie 0.
+
+## Note d'échec (2026-12-07 15:01)
+
+Code de sortie 0.
+
+## Note d'échec (2026-12-07 15:02)
+
+Code de sortie 0.
+
+## Note d'échec (2026-12-07 15:03)
+
+Code de sortie 0.
+
+## Note d'échec (2026-12-07 15:07)
+
+{""event"":""step_update"",""step_update"":{""conversation_id"":""4bda6a89-6901-44ea-b103-c1fb8e6011c0"",""step_index"":11,""state"":""DONE"",""step_type"":""tool"",""tool_name"":""run_command"",""duration_seconds"":2.7812010000000003,""tool_info"":{""name"":""run_command"",""parameters"":{""CommandLine"":""bash /Users/baptiste/.claude/wf/scripts/pre-scout.sh puls-4 pulse""},""output"":""Command exited with code 0.\n\nCommand output:\nti",done,4,,,,2026-12-07,2026-12-07T15:17:11.086Z,,,,,,,,LIGHT,COPILOT,skill-react-ui,6,317,"{""contextFiles"":[""src/components/Modals.tsx"",""src/lib/promptsConfig.ts"",""src/lib/vault.ts""],""objective"":""Produire les preuves de la Gate Review."",""constraints"":[""Utiliser des prompts de test puis les réinitialiser"",""Ne pas écraser un prompt personnalisé existant""],""doneCriteria"":""npm run build, puis les six vérifications manuelles validées""}"
 cycl-2,cycle,feat-2,C1 — Inventaire et filet de non-régression,"Objectif : savoir exactement ce qui est injecté et figer la sortie actuelle avant tout refactoring.
 
 Fichiers : `docs/prompts-inventaire.md` (à créer), `scripts/prompts.test.mjs` (à créer), `src/lib/ai.ts`, `src/lib/prompt.ts`, `src/lib/consignes.ts`, `src/lib/featureAgents.ts`, `src/lib/prAi.ts`, `src/lib/pulseMeetings.ts`.
@@ -195,23 +291,23 @@ Déjà constaté :
 
 Non vérifié : la recherche globale et `code-graph --query` ont été refusés faute d'autorisation. `ForgejoView.tsx`, `GithubView.tsx` et les autres appelants possibles restent à lire.
 
-Si l'inventaire ne tient pas dans un seul C2, choisir RECALIBRATE.",todo,1,,,,2026-12-07,2026-12-07T13:50:10.922Z,,,,20,4,,,,,,,,
+Si l'inventaire ne tient pas dans un seul C2, choisir RECALIBRATE.",done,1,,,,2026-12-07,2026-12-07T17:08:24.831Z,,,,20,4,,,,,,,,
 puls-5,pulse,cycl-2,Commiter les changements en cours,"Faire commiter par l'humain les modifications déjà présentes (`ai.ts`, `types.ts`, `featureAgents.ts`, `aiTelemetry.ts` et le reste). Acceptation : `git status` propre sur `src/`.
 
 ## Réflexion & Décisions
-`ai.ts` importe `aiTelemetry.ts`, non suivi par git : les deux doivent partir ensemble. Sans cela, le diff de la feature est illisible à la Gate.",todo,1,,,,2026-12-07,2026-12-07T13:50:10.927Z,,,,,,,,LIGHT,COPILOT,,,,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/types.ts"",""src/lib/featureAgents.ts"",""src/lib/aiTelemetry.ts""],""objective"":""Partir d'une base commitée"",""constraints"":[""Ne commiter qu'avec l'accord de l'utilisateur"",""Aucune modification de code""],""doneCriteria"":""npm run build && git status --short src""}"
+`ai.ts` importe `aiTelemetry.ts`, non suivi par git : les deux doivent partir ensemble. Sans cela, le diff de la feature est illisible à la Gate.",done,1,,,,2026-12-07,2026-12-07T16:09:13.583Z,,,,,,,,LIGHT,COPILOT,,,43,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/types.ts"",""src/lib/featureAgents.ts"",""src/lib/aiTelemetry.ts""],""objective"":""Partir d'une base commitée"",""constraints"":[""Ne commiter qu'avec l'accord de l'utilisateur"",""Aucune modification de code""],""doneCriteria"":""npm run build && git status --short src""}"
 puls-6,pulse,cycl-2,Inventorier les textes injectés,"Rechercher tous les `askAi`, `openInTerminal` et autres lancements de session. Écrire `docs/prompts-inventaire.md` : emplacement, texte, variables, décision (éditable ou verrouillé), raison, clé prévue. Acceptation : aucun appelant sans ligne.
 
 ## Réflexion & Décisions
-À verrouiller a priori : schémas JSON, « Réponds UNIQUEMENT… », noms de champs et valeurs attendues, colonnes CSV de `pulseDeckRefsSection`, mise en forme des données. À trancher : section Forgejo, `pulsePart`, suffixe « Réponds en français… », adaptations cycle/pulse des agents, `MEETING_META.purpose`.",todo,2,,,,2026-12-07,2026-12-07T13:50:10.930Z,,,,,,,,STANDARD,COPILOT,skill-ai-agents,,,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/featureAgents.ts"",""src/lib/prAi.ts"",""src/lib/pulseMeetings.ts"",""src/components/ForgejoView.tsx"",""src/components/GithubView.tsx""],""objective"":""Inventaire exhaustif et classé"",""constraints"":[""Ne modifier aucun code"",""Chaque entrée verrouillée a une raison""],""doneCriteria"":""docs/prompts-inventaire.md couvre tous les résultats de la recherche askAi|openInTerminal""}"
+À verrouiller a priori : schémas JSON, « Réponds UNIQUEMENT… », noms de champs et valeurs attendues, colonnes CSV de `pulseDeckRefsSection`, mise en forme des données. À trancher : section Forgejo, `pulsePart`, suffixe « Réponds en français… », adaptations cycle/pulse des agents, `MEETING_META.purpose`.",done,2,,,,2026-12-07,2026-12-07T16:49:01.577Z,,,,,,,,STANDARD,COPILOT,skill-ai-agents,,375,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/featureAgents.ts"",""src/lib/prAi.ts"",""src/lib/pulseMeetings.ts"",""src/components/ForgejoView.tsx"",""src/components/GithubView.tsx""],""objective"":""Inventaire exhaustif et classé"",""constraints"":[""Ne modifier aucun code"",""Chaque entrée verrouillée a une raison""],""doneCriteria"":""docs/prompts-inventaire.md couvre tous les résultats de la recherche askAi|openInTerminal""}"
 puls-7,pulse,cycl-2,Capturer les prompts de référence,"Créer `scripts/prompts.test.mjs` : charger les modules avec `ssrLoadModule` de Vite et comparer à des références les sorties sans surcharge. Couvrir : sessions par type (dont wf-debug, modes auto et manuel), contexte Executor, `consignes()`, découpes avec et sans pulses, agents sur feature/cycle/pulse, actions PR. Pour Calibrator, Chronicler et `suggestTicket`, le prompt est construit dans la fonction d'appel : extraire un `build…Prompt` pur, sans changer le texte.
 
 ## Réflexion & Décisions
-Les imports sans extension empêchent Node de charger ces `.ts` directement, contrairement à `pulseEngine.test.mjs`. Vite est déjà installé, aucune dépendance à ajouter. Prévoir des fixtures sans notes liées ni accès disque.",todo,3,,,,2026-12-07,2026-12-07T13:50:10.934Z,,,,,,,,HEAVY,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""scripts/pulseEngine.test.mjs"",""src/lib/ai.ts"",""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/featureAgents.ts"",""src/lib/prAi.ts"",""src/lib/pulseMeetings.ts""],""objective"":""Filet de non-régression sur tous les prompts"",""constraints"":[""Aucun changement de texte généré"",""Aucune nouvelle dépendance"",""Zéro any ajouté""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+Les imports sans extension empêchent Node de charger ces `.ts` directement, contrairement à `pulseEngine.test.mjs`. Vite est déjà installé, aucune dépendance à ajouter. Prévoir des fixtures sans notes liées ni accès disque.",done,3,,,,2026-12-07,2026-12-07T16:54:37.256Z,,,,,,,,HEAVY,AUTOPILOT,skill-ts-strict,,234,"{""contextFiles"":[""scripts/pulseEngine.test.mjs"",""src/lib/ai.ts"",""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/featureAgents.ts"",""src/lib/prAi.ts"",""src/lib/pulseMeetings.ts""],""objective"":""Filet de non-régression sur tous les prompts"",""constraints"":[""Aucun changement de texte généré"",""Aucune nouvelle dépendance"",""Zéro any ajouté""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
 puls-8,pulse,cycl-2,Supprimer FEATURE_AGENTS.defaultPrompt,"Vérifier par recherche qu'aucun code ne lit `defaultPrompt`, comparer les textes avec ceux de `PROMPT_TRIGGERS`, puis supprimer le champ et son type dans `featureAgents.ts`. Acceptation : références inchangées.
 
 ## Réflexion & Décisions
-Suppression pure. `buildFeatureAgentPrompt` passe déjà par `resolvePrompt`, et `FeatureAgentsPanel.tsx` n'utilise pas le champ.",todo,4,,,,2026-12-07,2026-12-07T13:50:10.937Z,,,,,,,,LIGHT,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/featureAgents.ts"",""src/lib/promptsConfig.ts""],""objective"":""Une seule source pour les consignes des agents"",""constraints"":[""Signaler tout écart de texte avant suppression""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+Suppression pure. `buildFeatureAgentPrompt` passe déjà par `resolvePrompt`, et `FeatureAgentsPanel.tsx` n'utilise pas le champ.",done,4,,,,2026-12-07,2026-12-07T17:08:24.826Z,,,,,,,,LIGHT,AUTOPILOT,skill-ts-strict,,168,"{""contextFiles"":[""src/lib/featureAgents.ts"",""src/lib/promptsConfig.ts""],""objective"":""Une seule source pour les consignes des agents"",""constraints"":[""Signaler tout écart de texte avant suppression""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
 cycl-3,cycle,feat-2,C2 — Migration vers le registre,"Objectif : toutes les entrées « éditables » de l'inventaire passent par `PROMPT_TRIGGERS` et `resolvePrompt`.
 
 Fichiers : `src/lib/promptsConfig.ts`, `src/lib/types.ts`, `src/lib/ai.ts`, `src/lib/featureAgents.ts`, `src/lib/prompt.ts`, `src/lib/consignes.ts`, `src/lib/prAi.ts`, `src/lib/pulseMeetings.ts`, `src/components/Modals.tsx`.
@@ -219,27 +315,35 @@ Fichiers : `src/lib/promptsConfig.ts`, `src/lib/types.ts`, `src/lib/ai.ts`, `src
 Critère de fin : sorties sans surcharge identiques aux références, surcharges prises en compte, schémas JSON non modifiables, tests et build verts.
 
 ## Réflexion & Décisions
-Migration par famille d'appelants, chaque pulse restant vérifiable contre les références. Exécution en série : toutes les pulses touchent `promptsConfig.ts` et `types.ts`. Les références ne doivent jamais être régénérées pour faire passer un test.",todo,2,,,,2026-12-07,2026-12-07T13:50:10.941Z,,,,30,6,,,,,,,,
+Migration par famille d'appelants, chaque pulse restant vérifiable contre les références. Exécution en série : toutes les pulses touchent `promptsConfig.ts` et `types.ts`. Les références ne doivent jamais être régénérées pour faire passer un test.
+
+## Note d'échec (2026-12-07 17:16)
+
+Code de sortie inconnu.
+
+## Note d'échec (2026-12-07 18:26)
+
+Session terminal terminée en échec (code 3).",done,2,,,,2026-12-07,2026-12-07T18:50:17.975Z,,,,30,6,,,,,,2,1163,
 puls-9,pulse,cycl-3,Consignes des appels IA de découpe et de calibration,"Ajouter au registre les deux `GROUNDING` (deux clés), Calibrator, Chronicler et les consignes de `ai.ts` retenues par l'inventaire (`pulsePart`, règles de `suggestTicket`). Les schémas restent concaténés après la consigne. Passer `settings` et `project` aux constructeurs.
 
 ## Réflexion & Décisions
-Deux clés pour `GROUNDING` : les fusionner changerait un des deux prompts et violerait la non-régression. Noms de champs et schémas restent dans le code.",todo,1,,,,2026-12-07,2026-12-07T13:50:10.944Z,,,,,,,,HEAVY,AUTOPILOT,skill-ts-strict;skill-ai-agents,,,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/featureAgents.ts"",""src/lib/pulseMeetings.ts"",""src/lib/promptsConfig.ts"",""src/lib/types.ts"",""docs/prompts-inventaire.md""],""objective"":""Rendre éditables les consignes des appels askAi"",""constraints"":[""Schémas JSON hors registre"",""Références inchangées"",""Zéro any ajouté""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+Deux clés pour `GROUNDING` : les fusionner changerait un des deux prompts et violerait la non-régression. Noms de champs et schémas restent dans le code.",done,1,,,,2026-12-07,2026-12-07T18:21:45.484Z,,,,,,,,HEAVY,AUTOPILOT,skill-ts-strict;skill-ai-agents,,,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/featureAgents.ts"",""src/lib/pulseMeetings.ts"",""src/lib/promptsConfig.ts"",""src/lib/types.ts"",""docs/prompts-inventaire.md""],""objective"":""Rendre éditables les consignes des appels askAi"",""constraints"":[""Schémas JSON hors registre"",""Références inchangées"",""Zéro any ajouté""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
 puls-10,pulse,cycl-3,Consignes de session,"Ajouter au registre le rôle Executor, les notes de mode (auto et manuel), la note de debug, les lignes de `consignes.ts` et la section Forgejo si retenue. La note de debug, présente dans `prompt.ts` et `consignes.ts`, n'a qu'une clé.
 
 ## Réflexion & Décisions
-`assemblePulseExecutionContext` ne reçoit ni projet ni réglages : les ajouter en paramètres optionnels et vérifier tous ses appelants.",todo,2,,,,2026-12-07,2026-12-07T13:50:10.948Z,,,,,,,,HEAVY,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/promptsConfig.ts"",""src/lib/types.ts""],""objective"":""Rendre éditables les textes injectés dans les sessions"",""constraints"":[""Références inchangées"",""Variables en {{clé}}"",""Colonnes CSV verrouillées""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+`assemblePulseExecutionContext` ne reçoit ni projet ni réglages : les ajouter en paramètres optionnels et vérifier tous ses appelants.",done,2,,,,2026-12-07,2026-12-07T18:23:01.923Z,,,,,,,,HEAVY,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/promptsConfig.ts"",""src/lib/types.ts""],""objective"":""Rendre éditables les textes injectés dans les sessions"",""constraints"":[""Références inchangées"",""Variables en {{clé}}"",""Colonnes CSV verrouillées""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
 puls-11,pulse,cycl-3,Actions IA sur les PR,"Déplacer les 5 `instruction` de `PR_AI_ACTIONS` dans le registre, résoudre avec projet et réglages dans `buildPrAiPrompt`, adapter les appelants. Garder le remplacement de `<PR_NUMBER>`, y compris dans une surcharge.
 
 ## Réflexion & Décisions
-`runPrAiAction` ne reçoit pas le projet : sans lui, seule la surcharge globale s'appliquerait. Le prompt part aussi en terminal, les deux chemins sont à couvrir.",todo,3,,,,2026-12-07,2026-12-07T13:50:10.951Z,,,,,,,,STANDARD,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/prAi.ts"",""src/lib/promptsConfig.ts"",""src/lib/types.ts"",""src/components/GithubView.tsx"",""src/components/ForgejoView.tsx""],""objective"":""Rendre éditables les actions PR"",""constraints"":[""Références inchangées"",""Surcharges projet et globale appliquées""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+`runPrAiAction` ne reçoit pas le projet : sans lui, seule la surcharge globale s'appliquerait. Le prompt part aussi en terminal, les deux chemins sont à couvrir.",done,3,,,,2026-12-07,2026-12-07T18:23:38.067Z,,,,,,,,STANDARD,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/prAi.ts"",""src/lib/promptsConfig.ts"",""src/lib/types.ts"",""src/components/GithubView.tsx"",""src/components/ForgejoView.tsx""],""objective"":""Rendre éditables les actions PR"",""constraints"":[""Références inchangées"",""Surcharges projet et globale appliquées""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
 puls-12,pulse,cycl-3,Corriger le repli des anciennes surcharges,"Trancher la règle, puis décider le repli sur le modèle brut (présence de `{{taskSection}}` ou `{{projectName}}`) et non sur le résultat interpolé, et le signaler dans l'aide de l'éditeur. Dans le repli, `consignes()` doit utiliser le texte de la surcharge sans `{{…}}` non résolus ni modèle par défaut complet, et traiter `flow` avec `session_flow`.
 
 ## Réflexion & Décisions
-À la lecture : `consignes()` ne passe que `ticketId` à des modèles complets, et un ticket `flow` tombe sur `session_pulse`. Ce repli ne sert qu'avec une surcharge, donc la non-régression sans surcharge reste valable. Les références de `consignes()` sans surcharge contiennent ce défaut : valider tout écart à la main.",todo,4,,,,2026-12-07,2026-12-07T13:50:10.955Z,,,,,,,,STANDARD,COPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/promptsConfig.ts"",""scripts/prompts.test.mjs""],""objective"":""Plus aucun basculement silencieux sur le texte en dur"",""constraints"":[""Les anciennes surcharges courtes restent prises en compte"",""Un test reproduit le cas avant correction""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+À la lecture : `consignes()` ne passe que `ticketId` à des modèles complets, et un ticket `flow` tombe sur `session_pulse`. Ce repli ne sert qu'avec une surcharge, donc la non-régression sans surcharge reste valable. Les références de `consignes()` sans surcharge contiennent ce défaut : valider tout écart à la main.",done,4,,,,2026-12-07,2026-12-07T18:22:27.319Z,,,,,,,,STANDARD,COPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/prompt.ts"",""src/lib/consignes.ts"",""src/lib/promptsConfig.ts"",""scripts/prompts.test.mjs""],""objective"":""Plus aucun basculement silencieux sur le texte en dur"",""constraints"":[""Les anciennes surcharges courtes restent prises en compte"",""Un test reproduit le cas avant correction""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
 puls-13,pulse,cycl-3,"Vérifier surcharges, éditeur et inventaire","Ajouter un test par nouvelle clé (la surcharge apparaît dans le prompt, le schéma JSON reste présent). Contrôler dans l'éditeur (`Modals.tsx`) que les nouvelles entrées s'affichent et restent lisibles. Mettre à jour l'inventaire et `.pulsesdeck/state.md`.
 
 ## Réflexion & Décisions
-L'éditeur lit `PROMPT_TRIGGERS`, mais le nombre d'entrées augmente nettement : un contrôle visuel est nécessaire. Un regroupement dans l'interface reste hors périmètre sauf demande à la Gate.",todo,5,,,,2026-12-07,2026-12-07T13:50:10.959Z,,,,,,,,STANDARD,COPILOT,skill-ts-strict;skill-react-ui,,,"{""contextFiles"":[""scripts/prompts.test.mjs"",""src/components/Modals.tsx"",""src/lib/promptsConfig.ts"",""docs/prompts-inventaire.md"","".pulsesdeck/state.md""],""objective"":""Prouver les critères de succès"",""constraints"":[""Pas de nouvelle UI"",""Chaque entrée de l'inventaire est éditable ou verrouillée avec raison""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
+L'éditeur lit `PROMPT_TRIGGERS`, mais le nombre d'entrées augmente nettement : un contrôle visuel est nécessaire. Un regroupement dans l'interface reste hors périmètre sauf demande à la Gate.",done,5,,,,2026-12-07,2026-12-07T18:24:39.522Z,,,,,,,,STANDARD,COPILOT,skill-ts-strict;skill-react-ui,,,"{""contextFiles"":[""scripts/prompts.test.mjs"",""src/components/Modals.tsx"",""src/lib/promptsConfig.ts"",""docs/prompts-inventaire.md"","".pulsesdeck/state.md""],""objective"":""Prouver les critères de succès"",""constraints"":[""Pas de nouvelle UI"",""Chaque entrée de l'inventaire est éditable ou verrouillée avec raison""],""doneCriteria"":""node --test scripts/*.test.mjs && npm run build""}"
 cycl-4,cycle,feat-3,"Cycle 1 : estimation, contrôle des variables et persistance","Poser les fonctions pures et conserver la limite par prompt. Fichiers : `src/lib/promptsConfig.ts`, `src/lib/types.ts`, `src/lib/vault.ts`, `scripts/promptBudget.test.mjs`.
 Fin : `node --test scripts/promptBudget.test.mjs` et `npm run build` passent.
 
@@ -251,32 +355,32 @@ L'interface et la revue IA dépendent de ces contrats.
 - Elle alerte sans bloquer ni tronquer.
 - Elle est globale (`Settings`), une par déclencheur, sans surcharge par projet.
 
-Prérequis : `src/lib/ai.ts`, `src/lib/types.ts` et `src/lib/aiTelemetry.ts` ont des changements non commités. `aiTelemetry.ts` existe déjà, bien que le graphe le dise « à créer ». Les commiter ou les isoler avant de démarrer.",todo,1,,,,2026-12-07,2026-12-07T13:51:03.153Z,,,,10,3,,,,,,,,
+Prérequis : `src/lib/ai.ts`, `src/lib/types.ts` et `src/lib/aiTelemetry.ts` ont des changements non commités. `aiTelemetry.ts` existe déjà, bien que le graphe le dise « à créer ». Les commiter ou les isoler avant de démarrer.",done,1,,,,2026-12-07,2026-12-07T18:00:35.543Z,,,,10,3,,,,,,,393,
 puls-14,pulse,cycl-4,"Estimation des tokens et comparaison des variables, avec tests","Dans `src/lib/promptsConfig.ts`, ajouter `estimateTokens(text)` (`Math.ceil(longueur / 4)`) et `diffVariables(avant, apres)`, qui retourne les variables `{{...}}` perdues et inventées. Créer `scripts/promptBudget.test.mjs`.
 Acceptation : les tests couvrent texte vide, arrondi, variable perdue, inventée, renommée, répétée et mal formée (`{{ x }}`).
 
 ## Réflexion & Décisions
-`promptsConfig.ts` n'a qu'un import de type, donc Node peut le tester directement. `ai.ts` a des imports de valeur sans extension, mal adaptés à ce test. Un tokenizer en dépendance est écarté.",todo,1,,,,2026-12-07,2026-12-07T13:51:03.160Z,,,,,,,,STANDARD,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/promptsConfig.ts"",""scripts/pulseEngine.test.mjs""],""objective"":""Fonctions pures d'estimation et de contrôle des variables, testées sous Node"",""constraints"":[""Aucune nouvelle dépendance"",""Zéro any"",""Aucun import de valeur ajouté dans promptsConfig.ts"",""Comparer des ensembles de noms, pas leur nombre d'occurrences""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build""}"
+`promptsConfig.ts` n'a qu'un import de type, donc Node peut le tester directement. `ai.ts` a des imports de valeur sans extension, mal adaptés à ce test. Un tokenizer en dépendance est écarté.",done,1,,,,2026-12-07,2026-12-07T17:58:20.079Z,,,,,,,,STANDARD,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/promptsConfig.ts"",""scripts/pulseEngine.test.mjs""],""objective"":""Fonctions pures d'estimation et de contrôle des variables, testées sous Node"",""constraints"":[""Aucune nouvelle dépendance"",""Zéro any"",""Aucun import de valeur ajouté dans promptsConfig.ts"",""Comparer des ensembles de noms, pas leur nombre d'occurrences""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build""}"
 puls-15,pulse,cycl-4,Persister la limite par prompt,"Ajouter `promptLimits?: Partial<Record<PromptTrigger, number>>` à `Settings`. Ajouter `cleanPromptLimits` (entiers positifs et clés connues seulement) et l'appliquer dans `loadSettings` et `saveSettings` de `src/lib/vault.ts`.
 Acceptation : un test vérifie l'aller-retour JSON et le rejet de 0, des négatifs, des chaînes et des clés inconnues.
 
 ## Réflexion & Décisions
-Même schéma que `cleanPromptTemplates`. Les réglages existants sans ce champ restent valides.",todo,2,,,,2026-12-07,2026-12-07T13:51:03.166Z,,,,,,,,LIGHT,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/types.ts"",""src/lib/vault.ts"",""src/lib/promptsConfig.ts"",""scripts/promptBudget.test.mjs""],""objective"":""Limite par déclencheur conservée après redémarrage"",""constraints"":[""Champ optionnel, sans migration"",""Ne pas changer le format des prompts existants""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build""}"
+Même schéma que `cleanPromptTemplates`. Les réglages existants sans ce champ restent valides.",done,2,,,,2026-12-07,2026-12-07T17:58:47.208Z,,,,,,,,LIGHT,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/types.ts"",""src/lib/vault.ts"",""src/lib/promptsConfig.ts"",""scripts/promptBudget.test.mjs""],""objective"":""Limite par déclencheur conservée après redémarrage"",""constraints"":[""Champ optionnel, sans migration"",""Ne pas changer le format des prompts existants""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build""}"
 cycl-5,cycle,feat-3,Cycle 2 : compteur et limite dans l'onglet Prompts,"Afficher « ≈ N tokens », régler le maximum et signaler le dépassement avant l'enregistrement. Fichier : `src/components/Modals.tsx` (`PromptsEditor`, `SettingsModal`, `ProjectModal`), ou la vue de la feature 1 si elle est livrée.
 Fin : la limite survit à un redémarrage, le dépassement est visible et `npm run build` passe.
 
 ## Réflexion & Décisions
-Livre une valeur utile sans IA et fixe l'objectif de la revue. Risque : la limite est perdue si `SettingsModal` ne la passe pas à `saveSettings` ou à `setSettings`.",todo,2,,,,2026-12-07,2026-12-07T13:51:03.171Z,,,,15,3,,,,,,,,
+Livre une valeur utile sans IA et fixe l'objectif de la revue. Risque : la limite est perdue si `SettingsModal` ne la passe pas à `saveSettings` ou à `setSettings`.",done,2,,,,2026-12-07,2026-12-07T19:03:07.150Z,,,,15,3,,,,,,,144,
 puls-16,pulse,cycl-5,"Compteur, champ de maximum et alerte","Dans `PromptsEditor`, compter le texte effectif (saisi, sinon hérité ou par défaut). Ajouter un champ numérique « Maximum » avec label, une alerte textuelle et un repère dans la liste pour les prompts en dépassement. Brancher `promptLimits` dans `SettingsModal`.
 Acceptation : l'alerte réagit à la frappe, « Enregistrer » reste actif et le texte n'est jamais tronqué. Un champ vide supprime la limite.
 
 ## Réflexion & Décisions
-Réutilise l'éditeur partagé. L'alerte ne repose pas sur la couleur seule.",todo,1,,,,2026-12-07,2026-12-07T13:51:03.176Z,,,,,,,,STANDARD,AUTOPILOT,skill-react-ui;skill-ts-strict,,,"{""contextFiles"":[""src/components/Modals.tsx"",""src/lib/promptsConfig.ts"",""src/lib/types.ts""],""objective"":""Compteur et maximum réglable par prompt, avec alerte non bloquante"",""constraints"":[""Afficher ≈"",""Pas de maxLength ni de troncature"",""Réutiliser les classes existantes""],""doneCriteria"":""npm run build""}"
+Réutilise l'éditeur partagé. L'alerte ne repose pas sur la couleur seule.",done,1,,,,2026-12-07,2026-12-07T19:01:53.576Z,,,,,,,,STANDARD,AUTOPILOT,skill-react-ui;skill-ts-strict,,,"{""contextFiles"":[""src/components/Modals.tsx"",""src/lib/promptsConfig.ts"",""src/lib/types.ts""],""objective"":""Compteur et maximum réglable par prompt, avec alerte non bloquante"",""constraints"":[""Afficher ≈"",""Pas de maxLength ni de troncature"",""Réutiliser les classes existantes""],""doneCriteria"":""npm run build""}"
 puls-17,pulse,cycl-5,Appliquer la limite globale dans l'éditeur projet et vérifier le redémarrage,"Dans `ProjectModal`, passer `settings.promptLimits` à `PromptsEditor` en lecture seule, pour que les surcharges projet soient aussi contrôlées. Vérifier à la main : régler, enregistrer, redémarrer l'application.
 Acceptation : l'alerte apparaît dans les deux éditeurs et la valeur est conservée.
 
 ## Réflexion & Décisions
-La limite reste à un seul endroit. Le redémarrage réel demande une vérification humaine.",todo,2,,,,2026-12-07,2026-12-07T13:51:03.182Z,,,,,,,,LIGHT,COPILOT,skill-react-ui,,,"{""contextFiles"":[""src/components/Modals.tsx""],""objective"":""Alerte cohérente entre réglages globaux et projet"",""constraints"":[""Pas de surcharge de limite par projet""],""doneCriteria"":""npm run build, puis vérification manuelle après redémarrage""}"
+La limite reste à un seul endroit. Le redémarrage réel demande une vérification humaine.",done,2,,,,2026-12-07,2026-12-07T19:02:39.401Z,,,,,,,,LIGHT,COPILOT,skill-react-ui,,,"{""contextFiles"":[""src/components/Modals.tsx""],""objective"":""Alerte cohérente entre réglages globaux et projet"",""constraints"":[""Pas de surcharge de limite par projet""],""doneCriteria"":""npm run build, puis vérification manuelle après redémarrage""}"
 cycl-6,cycle,feat-3,Cycle 3 : revue IA avec comparaison avant/après,"Le bouton « Revue IA » produit une critique et une version raccourcie, validée puis appliquée sur clic seulement. Fichiers : `src/lib/ai.ts`, `src/lib/promptsConfig.ts`, `src/components/Modals.tsx`, `src/lib/aiTelemetry.ts` (lecture).
 Fin : aucune écriture sans clic, les propositions invalides sont rejetées, tests et build passent.
 
@@ -286,19 +390,1489 @@ En dernier, car c'est la partie la plus incertaine (`skill-ai-agents` en DRAFT) 
 Risques :
 - Réponse non JSON, surtout avec un modèle local.
 - Proposition devenue périmée si l'utilisateur change de prompt ou édite pendant l'appel.
-- Prompt relu contenant des consignes que l'IA exécuterait au lieu de les relire.",todo,3,,,,2026-12-07,2026-12-07T13:51:03.187Z,,,,20,5,,,,,,,,
+- Prompt relu contenant des consignes que l'IA exécuterait au lieu de les relire.",done,3,,,,2026-12-07,2026-12-07T19:07:31.853Z,,,,20,5,,,,,,,317,
 puls-18,pulse,cycl-6,Appel IA et validation de la proposition,"Dans `src/lib/ai.ts`, ajouter `reviewPrompt` via `trackedAsk` et `extractJson`, avec la sortie `{critique, proposal}`. Mettre la validation pure dans `promptsConfig.ts` : refuser une proposition vide, qui perd ou invente une variable, ou qui dépasse la limite. Gérer l'absence de projet courant (réglages globaux) pour le dossier de travail et la télémétrie.
 Acceptation : les tests Node couvrent chaque motif de rejet et le cas valide.
 
 ## Réflexion & Décisions
-La validation reste côté code : la consigne seule ne garantit pas les variables. Sans limite définie, on demande seulement une version plus courte.",todo,1,,,,2026-12-07,2026-12-07T13:51:03.192Z,,,,,,,,STANDARD,AUTOPILOT,skill-ai-agents;skill-ts-strict,,,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/promptsConfig.ts"",""src/lib/aiTelemetry.ts"",""scripts/promptBudget.test.mjs""],""objective"":""Revue IA avec sortie JSON stricte et validée"",""constraints"":[""Délimiter le prompt relu et le traiter comme une donnée"",""Aucune relance automatique"",""Aucune écriture de réglages ou de fichiers"",""Ne pas journaliser le texte du prompt en télémétrie""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build""}"
+La validation reste côté code : la consigne seule ne garantit pas les variables. Sans limite définie, on demande seulement une version plus courte.",done,1,,,,2026-12-07,2026-12-07T19:05:40.192Z,,,,,,,,STANDARD,AUTOPILOT,skill-ai-agents;skill-ts-strict,,,"{""contextFiles"":[""src/lib/ai.ts"",""src/lib/promptsConfig.ts"",""src/lib/aiTelemetry.ts"",""scripts/promptBudget.test.mjs""],""objective"":""Revue IA avec sortie JSON stricte et validée"",""constraints"":[""Délimiter le prompt relu et le traiter comme une donnée"",""Aucune relance automatique"",""Aucune écriture de réglages ou de fichiers"",""Ne pas journaliser le texte du prompt en télémétrie""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build""}"
 puls-19,pulse,cycl-6,Interface de revue et application sur validation,"Dans `PromptsEditor`, ajouter le bouton « Revue IA », l'état de chargement, l'erreur ou le motif de rejet, la critique, puis les textes avant/après avec leurs estimations et les boutons « Appliquer » et « Ignorer ».
 Acceptation : « Appliquer » modifie seulement le brouillon, et « Enregistrer » le persiste. Changer de prompt ou éditer le texte invalide la proposition.
 
 ## Réflexion & Décisions
-Deux zones de texte côte à côte suffisent, sans bibliothèque de diff.",todo,2,,,,2026-12-07,2026-12-07T13:51:03.197Z,,,,,,,,STANDARD,COPILOT,skill-react-ui;skill-ai-agents,,,"{""contextFiles"":[""src/components/Modals.tsx"",""src/lib/ai.ts"",""src/lib/promptsConfig.ts""],""objective"":""Comparaison avant/après avec application explicite"",""constraints"":[""Jamais d'application automatique"",""Bouton désactivé pendant l'appel"",""Une réponse tardive ne s'applique pas à un autre prompt""],""doneCriteria"":""npm run build""}"
+Deux zones de texte côte à côte suffisent, sans bibliothèque de diff.",done,2,,,,2026-12-07,2026-12-07T19:07:01.946Z,,,,,,,,STANDARD,COPILOT,skill-react-ui;skill-ai-agents,,,"{""contextFiles"":[""src/components/Modals.tsx"",""src/lib/ai.ts"",""src/lib/promptsConfig.ts""],""objective"":""Comparaison avant/après avec application explicite"",""constraints"":[""Jamais d'application automatique"",""Bouton désactivé pendant l'appel"",""Une réponse tardive ne s'applique pas à un autre prompt""],""doneCriteria"":""npm run build""}"
 puls-20,pulse,cycl-6,Recette avec un moteur réel et garde-fou dans le skill,"Lancer la revue sur un prompt de session riche en variables et sur un prompt court, avec le moteur configuré et, si disponible, le modèle local. Noter les échecs dans `.pulsesdeck/skills/skill-ai-agents.md`.
 Acceptation : les critères de succès de feat-3 sont vérifiés et les preuves jointes à la Gate.
 
 ## Réflexion & Décisions
-Les tests purs ne montrent pas le comportement réel du modèle.",todo,3,,,,2026-12-07,2026-12-07T13:51:03.202Z,,,,,,,,LIGHT,COPILOT,skill-ai-agents,,,"{""contextFiles"":["".pulsesdeck/skills/skill-ai-agents.md""],""objective"":""Preuves de bout en bout pour la Gate"",""constraints"":[""Ne pas élargir au comptage exact ni au plafond de sortie""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build, puis recette manuelle validée""}"
+Les tests purs ne montrent pas le comportement réel du modèle.",done,3,,,,2026-12-07,2026-12-07T19:05:40.233Z,,,,,,,,LIGHT,COPILOT,skill-ai-agents,,,"{""contextFiles"":["".pulsesdeck/skills/skill-ai-agents.md""],""objective"":""Preuves de bout en bout pour la Gate"",""constraints"":[""Ne pas élargir au comptage exact ni au plafond de sortie""],""doneCriteria"":""node --test scripts/promptBudget.test.mjs && npm run build, puis recette manuelle validée""}"
+feat-4,feature,flow-3,Registre unifié des agents (IA & Scripts) et onglet général,"Objectif : créer le socle de gestion CRUD des agents (prompts IA et scripts locaux) et l'onglet général dédié à côté de Skills PULSE dans Hud.tsx. Périmètre : modèle AgentDefinition (id, label, icon, description, kind 'ai' | 'script', ticketTypes, promptTemplate ou scriptCommand/args, cwdMode), persistance (.pulsesdeck/agents.json via vault.ts et store.tsx avec seed des agents par défaut), onglet 'Agents' dans space='config' de Hud.tsx avec vue AgentsRegistryModal (créer, modifier, supprimer, dupliquer), et exécution sécurisée des agents-scripts via api.ts / run_local_shell (src-tauri/src/lib.rs). Fichiers P1/P2 : src/lib/types.ts, src/lib/featureAgents.ts, src/lib/vault.ts, src/lib/store.tsx, src/lib/api.ts, src/components/AgentsRegistryModal.tsx, src/components/Hud.tsx, src-tauri/src/lib.rs. Critères de succès : CRUD complet persistant sur disque, onglet visible à côté de Skills PULSE, exécution d'un agent script retournant stdout/stderr/exitCode, tests unitaires Node sur le modèle et la validation.
+
+## Réflexion & Décisions
+Frontière posée en premier car toutes les autres features (panneaux par type, découpeur, statistiques) consomment le registre d'agents et le support des scripts. Friction F3 (1.5x) justifiée par le couplage store/vault, la réutilisation du pattern SkillsRegistryModal et l'encadrement sécurité de run_local_shell (ADR : valider les commandes/chemins dans le workspace projet et journaliser chaque exécution dans aiTelemetry). Hors-périmètre : panneaux par ticket et page de stats détaillées.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src-tauri/src/lib.rs`
+  - `src/components/Hud.tsx`
+  - `src/lib/api.ts`
+  - `src/lib/featureAgents.ts`
+  - `src/lib/store.tsx`
+  - `src/lib/types.ts`
+  - `src/lib/vault.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src-tauri/src/detect.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/forgejo.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/github.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/local_agent.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/multiscreen.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/obsidian.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/pty.rs` (importé par src-tauri/src/lib.rs)
+  - `src/App.tsx` (importe src/lib/store.tsx)
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/vault.ts)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMapView.tsx` (importe src/lib/types.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/types.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/types.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/types.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/types.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/Modals.tsx` (importe src/lib/types.ts)
+  - `src/components/MultiscreenModal.tsx` (importe src/lib/api.ts)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Sessions.tsx` (importe src/lib/types.ts)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/types.ts)
+  - `src/components/Tree.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/ai.ts` (importe src/lib/types.ts)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/types.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/types.ts)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/csv.ts` (importé par src/lib/vault.ts)
+  - `src/lib/ghTicket.ts` (importe src/lib/api.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/types.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/types.ts)
+  - `src/lib/notebook.ts` (importe src/lib/types.ts)
+  - `src/lib/prAi.ts` (importe src/lib/types.ts)
+  - `src/lib/prompt.ts` (importe src/lib/types.ts)
+  - `src/lib/promptsConfig.ts` (importe src/lib/types.ts)
+  - `src/lib/proximity.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/types.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/voice.ts` (importé par src/lib/store.tsx)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/main.tsx` (importe src/App.tsx)
+- **À créer** :
+  - `src/components/AgentsRegistryModal.tsx` (absent du graphe)
+  - `.pulsesdeck/agents.json` (absent du graphe)
+- **P4 (Hors périmètre)** : 10 fichiers ignorés",running,1,,,,2026-12-07,2026-12-07T19:23:15.934Z,3,3,150,,,,,,,,,,
+feat-5,feature,flow-3,"Panneaux d'agents spécialisés pour cycle, pulse et bug","Objectif : étendre FeatureAgentsPanel et le catalogue d'agents pour fournir des agents spécialisés par type de ticket (feature, cycle, pulse, bug) et supporter les agents personnalisés/scripts. Périmètre : débloquer le panneau d'agents pour les tickets 'bug' dans TicketsView.tsx (actuellement limité à feature|cycle|pulse), filtrer les agents affichés selon ticket.type, ajouter les agents natifs spécialisés cycle (séquencement, gate readiness), pulse (contrat d'implémentation, cas limites/tests) et bug (diagnostic cause racine, reproduction, correctif minimal/régression) dans featureAgents.ts et promptsConfig.ts, et permettre l'exécution d'agents-scripts depuis FeatureAgentsPanel.tsx. Fichiers P1/P2 : src/lib/featureAgents.ts, src/lib/promptsConfig.ts, src/lib/types.ts, src/components/FeatureAgentsPanel.tsx, src/components/TicketsView.tsx. Critères de succès : chaque type (feature, cycle, pulse, bug) affiche ses agents dédiés + les agents custom/scripts ciblant ce type, exécution et sauvegarde du rapport dans localStorage/description fonctionnelles.
+
+## Réflexion & Décisions
+Regroupe toute l'UX ticket et la spécialisation métier des prompts par type de ticket dans le prolongement direct de FeatureAgentsPanel. Friction F2 (1.2x) car l'architecture de panneau et buildFeatureAgentPrompt existent déjà (skills skill-react-ui et skill-ts-strict VERIFIED). Risque principal : prompts trop génériques pour bug/pulse si les consignes ne sont pas ciblées par type. Hors-périmètre : logique de découpe ✨ Découper.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/components/FeatureAgentsPanel.tsx`
+  - `src/components/TicketsView.tsx`
+  - `src/lib/featureAgents.ts`
+  - `src/lib/promptsConfig.ts`
+  - `src/lib/types.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `src/components/CarnetView.tsx` (importé par src/components/TicketsView.tsx)
+  - `src/components/CodeMapView.tsx` (importe src/lib/promptsConfig.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/types.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/types.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/promptsConfig.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/types.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/Hud.tsx` (importe src/lib/types.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/Modals.tsx` (importe src/lib/promptsConfig.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/SessionLog.tsx` (importé par src/components/TicketsView.tsx)
+  - `src/components/Sessions.tsx` (importe src/lib/types.ts)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/Tree.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/ai.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/aiTelemetry.ts` (importé par src/lib/featureAgents.ts)
+  - `src/lib/api.ts` (importe src/lib/types.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/types.ts)
+  - `src/lib/consignes.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/ghTicket.ts` (importé par src/components/TicketsView.tsx)
+  - `src/lib/mcpBridge.ts` (importe src/lib/types.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/types.ts)
+  - `src/lib/notebook.ts` (importe src/lib/types.ts)
+  - `src/lib/prAi.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/prompt.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/proximity.ts` (importé par src/lib/featureAgents.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/store.tsx` (importe src/lib/promptsConfig.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/vault.ts` (importé par src/lib/featureAgents.ts)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/App.tsx` (importe src/lib/store.tsx)
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/vault.ts)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/MultiscreenModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/components/CodeMapView.tsx)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/csv.ts` (importé par src/lib/vault.ts)
+  - `src/lib/voice.ts` (importé par src/lib/store.tsx)
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",todo,2,depends_on:feat-4,,,2026-12-07,2026-12-07T19:17:40.782Z,2,2,90,,,,,,,,,,
+feat-6,feature,flow-3,Agent spécialisé d'analyse du travail et de découpe (✨ Découper),"Objectif : remplacer l'appel générique de ✨ Découper par un agent spécialisé dans l'analyse du travail, des contrats partagés, des dépendances et du découpage en cycles/pulses. Périmètre : définir l'agent découpeur dans le registre/promptsConfig (personnalisable par projet), enrichir buildProposeCyclesPrompt/buildProposePulsesPrompt et les parseurs JSON stricts dans ai.ts pour extraire contrats partagés, dépendances inter-cycles/pulses, fichiers probables et critères de fin, puis raccorder plan() dans store.tsx et l'onglet ✨ Découper de FeatureAgentsPanel.tsx (avec aperçu du prompt/contrats). Fichiers P1/P2 : src/lib/ai.ts, src/lib/promptsConfig.ts, src/lib/featureAgents.ts, src/lib/store.tsx, src/components/FeatureAgentsPanel.tsx, src/lib/types.ts. Critères de succès : ✨ Découper invoque l'agent spécialisé, produit des cycles/pulses avec dépendances et promptContract valides, gère les erreurs JSON sans casser le flux existant, couvert par tests unitaires sur le parsing.
+
+## Réflexion & Décisions
+Isolé comme feature indépendante pour sécuriser le contrat JSON strict (skill-ai-agents encore DRAFT) sans bloquer les panneaux d'analyse. Friction F3 (1.5x) due à la sensibilité des sorties structurées LLM et à la rétrocompatibilité avec proposeCycles/proposePulses. Risque : dérive de schéma JSON selon les modèles locaux/Claude, mitigé par validation/fallback strict.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/components/FeatureAgentsPanel.tsx`
+  - `src/lib/ai.ts`
+  - `src/lib/featureAgents.ts`
+  - `src/lib/promptsConfig.ts`
+  - `src/lib/store.tsx`
+  - `src/lib/types.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `src/App.tsx` (importe src/lib/store.tsx)
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/store.tsx)
+  - `src/components/CodeMapView.tsx` (importe src/lib/promptsConfig.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/store.tsx)
+  - `src/components/FilesView.tsx` (importe src/lib/types.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/promptsConfig.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/store.tsx)
+  - `src/components/GithubView.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/Hud.tsx` (importe src/lib/store.tsx)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/store.tsx)
+  - `src/components/Modals.tsx` (importe src/lib/ai.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/store.tsx)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/store.tsx)
+  - `src/components/Sessions.tsx` (importe src/lib/store.tsx)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/store.tsx)
+  - `src/components/TerminalsView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/store.tsx)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/ai.ts)
+  - `src/components/Tree.tsx` (importe src/lib/store.tsx)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/aiTelemetry.ts` (importé par src/lib/ai.ts)
+  - `src/lib/api.ts` (importé par src/lib/ai.ts)
+  - `src/lib/configCheck.ts` (importé par src/lib/store.tsx)
+  - `src/lib/consignes.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/mcpBridge.ts` (importé par src/lib/store.tsx)
+  - `src/lib/multiscreen.ts` (importé par src/lib/store.tsx)
+  - `src/lib/notebook.ts` (importe src/lib/types.ts)
+  - `src/lib/prAi.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/prompt.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/proximity.ts` (importé par src/lib/ai.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/vault.ts` (importé par src/lib/ai.ts)
+  - `src/lib/voice.ts` (importé par src/lib/store.tsx)
+  - `src/lib/workflow.ts` (importé par src/lib/store.tsx)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/components/CarnetView.tsx` (importé par src/components/TicketsView.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/MultiscreenModal.tsx` (importe src/lib/api.ts)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/TicketsView.tsx)
+  - `src/components/WorkflowTrack.tsx` (importe src/lib/workflow.ts)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/csv.ts` (importé par src/lib/vault.ts)
+  - `src/lib/ghTicket.ts` (importe src/lib/api.ts)
+  - `src/main.tsx` (importe src/App.tsx)
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 18 fichiers ignorés",todo,3,depends_on:feat-4,,,2026-12-07,2026-12-07T19:17:40.788Z,3,2,105,,,,,,,,,,
+feat-7,feature,flow-3,Page et vue de statistiques détaillées par agent,"Objectif : donner accès à une page dédiée pour consulter les statistiques d'exécution et de performance de chaque agent (IA et script). Périmètre : enrichir aiTelemetry.ts (action agent:<id> et exécutions scripts avec durée, succès/échec, type d'erreur, tokens estimés, moteur/modèle), ajouter les fonctions d'agrégation par agent dans pulseEngine.ts/aiTelemetry.ts, créer la vue AgentStatsView.tsx (KPIs, taux de réussite, latence moyenne, tokens, historique des derniers appels, répartition par moteur/modèle et type de ticket), et ajouter la navigation vers cette page depuis chaque fiche d'agent dans AgentsRegistryModal.tsx, PulseAnalyticsPanel.tsx et Hud.tsx. Fichiers P1/P2 : src/lib/aiTelemetry.ts, src/lib/pulseEngine.ts, src/components/AgentStatsView.tsx, src/components/AgentsRegistryModal.tsx, src/components/PulseAnalyticsPanel.tsx, src/components/Hud.tsx. Critères de succès : clic sur 'Statistiques' depuis un agent ouvre sa vue dédiée avec métriques réelles issues de .pulsesdeck/ai-events.json et états vides gérés proprement.
+
+## Réflexion & Décisions
+Feature d'observabilité découplée s'appuyant sur l'infrastructure aiTelemetry.ts et PulseAnalyticsPanel.tsx déjà en place. Friction F2 (1.2x) car les événements ai-events.json et token-ledger existent déjà; il s'agit surtout d'agréger par agentId (y compris les scripts) et de fournir une navigation fluide depuis l'onglet Agents.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/components/Hud.tsx`
+  - `src/components/PulseAnalyticsPanel.tsx`
+  - `src/lib/aiTelemetry.ts`
+  - `src/lib/pulseEngine.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMapView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/pulseEngine.ts)
+  - `src/components/FilesView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/ForgejoView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/pulseEngine.ts)
+  - `src/components/GithubView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Graph.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Modals.tsx` (importe src/lib/pulseEngine.ts)
+  - `src/components/MultiscreenModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/pulseEngine.ts)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Sessions.tsx` (importé par src/components/PulseAnalyticsPanel.tsx)
+  - `src/components/SkillsRegistryModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TerminalsView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TicketsBoardView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TicketsView.tsx` (importe src/lib/aiTelemetry.ts)
+  - `src/components/Tree.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowMap.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/ai.ts` (importe src/lib/aiTelemetry.ts)
+  - `src/lib/api.ts` (importé par src/lib/aiTelemetry.ts)
+  - `src/lib/configCheck.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/featureAgents.ts` (importe src/lib/aiTelemetry.ts)
+  - `src/lib/multiscreen.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/notebook.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/pulseEngine.ts)
+  - `src/lib/store.tsx` (importe src/lib/aiTelemetry.ts)
+  - `src/lib/types.ts` (importé par src/lib/aiTelemetry.ts)
+  - `src/lib/vault.ts` (importé par src/lib/aiTelemetry.ts)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/workflow.ts` (importé par src/components/PulseAnalyticsPanel.tsx)
+- **P3 (Périphérie — contexte / tests)** :
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/vault.ts)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/api.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/csv.ts` (importé par src/lib/vault.ts)
+  - `src/lib/ghTicket.ts` (importe src/lib/api.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/api.ts)
+  - `src/lib/prAi.ts` (importe src/lib/api.ts)
+  - `src/lib/prompt.ts` (importe src/lib/types.ts)
+  - `src/lib/promptsConfig.ts` (importe src/lib/types.ts)
+  - `src/lib/proximity.ts` (importe src/lib/api.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/main.tsx` (importe src/App.tsx)
+- **À créer** :
+  - `src/components/AgentStatsView.tsx` (absent du graphe)
+  - `src/components/AgentsRegistryModal.tsx` (absent du graphe)
+  - `pulseEngine.ts/aiTelemetry.ts` (absent du graphe)
+  - `.pulsesdeck/ai-events.json` (absent du graphe)
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",todo,4,depends_on:feat-4,,,2026-12-07,2026-12-07T19:17:40.794Z,2,2,80,,,,,,,,,,
+cycl-7,cycle,feat-4,"Modèle AgentDefinition, validation et tests Node","Définir le type AgentDefinition (id, label, icon, description, kind 'ai' | 'script', ticketTypes, promptTemplate, scriptCommand, args, cwdMode) dans types.ts, enrichir featureAgents.ts avec les agents par défaut et les fonctions pures de validation/normalisation, puis ajouter des tests unitaires Node. Critère de fin : tsc --noEmit et tests unitaires Node passent sur le modèle et la validation.
+
+## Réflexion & Décisions
+Poser le contrat de données strict et les validateurs en premier évite tout refactor en aval dans vault, store, Rust et UI. Risque faible, testable de façon isolée sans Tauri.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/lib/featureAgents.ts`
+  - `src/lib/types.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/components/CodeMapView.tsx` (importe src/lib/types.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/types.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/types.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/types.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/types.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/Hud.tsx` (importe src/lib/types.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/Modals.tsx` (importe src/lib/types.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Sessions.tsx` (importe src/lib/types.ts)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/types.ts)
+  - `src/components/Tree.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/ai.ts` (importe src/lib/types.ts)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/types.ts)
+  - `src/lib/api.ts` (importe src/lib/types.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/types.ts)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/types.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/types.ts)
+  - `src/lib/notebook.ts` (importe src/lib/types.ts)
+  - `src/lib/prAi.ts` (importe src/lib/types.ts)
+  - `src/lib/prompt.ts` (importe src/lib/types.ts)
+  - `src/lib/promptsConfig.ts` (importe src/lib/types.ts)
+  - `src/lib/proximity.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/types.ts)
+  - `src/lib/store.tsx` (importe src/lib/types.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/vault.ts` (importe src/lib/types.ts)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/AutoModeToggle.tsx` (importé par src/components/TicketsBoardView.tsx)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/MultiscreenModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/components/CodeMapView.tsx)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/csv.ts` (importé par src/lib/configCheck.ts)
+  - `src/lib/ghTicket.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",done,1,,,,2026-12-07,2026-12-07T19:26:27.247Z,,,,15,3,,,,,,,191,
+cycl-8,cycle,feat-4,Persistance .pulsesdeck/agents.json (vault & store),"Ajouter loadProjectAgents et saveProjectAgents dans vault.ts (lecture/écriture de .pulsesdeck/agents.json avec seed des agents par défaut si absent ou vide) et exposer agents, saveAgent, deleteAgent dans store.tsx sur le modèle de skills. Critère de fin : CRUD persistant sur disque au chargement/changement de projet et tsc --noEmit vert.
+
+## Réflexion & Décisions
+La couche persistance/état dépend directement d'AgentDefinition et doit être stable avant de brancher l'UI et l'exécution de scripts. Risque modéré lié à la synchronisation des refs dans store.tsx et au seed idempotent.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/lib/store.tsx`
+  - `src/lib/vault.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/App.tsx` (importe src/lib/store.tsx)
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/vault.ts)
+  - `src/components/CodeMapView.tsx` (importe src/lib/vault.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/vault.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/vault.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/vault.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/vault.ts)
+  - `src/components/Graph.tsx` (importe src/lib/vault.ts)
+  - `src/components/Hud.tsx` (importe src/lib/vault.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/store.tsx)
+  - `src/components/Modals.tsx` (importe src/lib/vault.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/vault.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/store.tsx)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/store.tsx)
+  - `src/components/Sessions.tsx` (importe src/lib/store.tsx)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/store.tsx)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/vault.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/vault.ts)
+  - `src/components/Tree.tsx` (importe src/lib/vault.ts)
+  - `src/lib/ai.ts` (importe src/lib/vault.ts)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/vault.ts)
+  - `src/lib/api.ts` (importé par src/lib/vault.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/vault.ts)
+  - `src/lib/csv.ts` (importé par src/lib/vault.ts)
+  - `src/lib/featureAgents.ts` (importe src/lib/vault.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/vault.ts)
+  - `src/lib/multiscreen.ts` (importé par src/lib/store.tsx)
+  - `src/lib/prAi.ts` (importe src/lib/vault.ts)
+  - `src/lib/prompt.ts` (importe src/lib/vault.ts)
+  - `src/lib/promptsConfig.ts` (importé par src/lib/vault.ts)
+  - `src/lib/proximity.ts` (importe src/lib/vault.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/vault.ts)
+  - `src/lib/types.ts` (importé par src/lib/vault.ts)
+  - `src/lib/voice.ts` (importé par src/lib/store.tsx)
+  - `src/lib/workflow.ts` (importé par src/lib/store.tsx)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/FilesView.tsx` (importe src/lib/api.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/api.ts)
+  - `src/components/MultiscreenModal.tsx` (importe src/lib/api.ts)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TerminalsView.tsx` (importe src/lib/api.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/consignes.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/ghTicket.ts` (importe src/lib/api.ts)
+  - `src/lib/notebook.ts` (importe src/lib/api.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/main.tsx` (importe src/App.tsx)
+- **À créer** :
+  - `.pulsesdeck/agents.json` (absent du graphe)
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",done,2,,,,2026-12-07,2026-12-07T19:30:43.326Z,,,,15,4,,,,,,,197,
+cycl-9,cycle,feat-4,Exécution sécurisée des agents-scripts (Rust & api.ts),"Implémenter la commande Tauri run_local_shell dans src-tauri/src/lib.rs (validation stricte du cwd dans le workspace projet et contrôle des commandes), ajouter son enveloppe typée dans api.ts retournant stdout/stderr/exitCode, et brancher l'exécution des agents 'script' dans featureAgents.ts avec journalisation dans aiTelemetry. Critère de fin : cargo check, tsc --noEmit et exécution d'un agent-script retournant stdout/stderr/exitCode + entrée télémétrie.
+
+## Réflexion & Décisions
+Isoler le pont Rust/IPC et ses garde-fous sécurité (ADR : confinement workspace + télémétrie) dans un cycle dédié permet une Gate focalisée sur la surface d'attaque avant l'exposition UI.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src-tauri/src/lib.rs`
+  - `src/lib/api.ts`
+  - `src/lib/featureAgents.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src-tauri/src/detect.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/forgejo.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/github.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/local_agent.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/multiscreen.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/obsidian.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/pty.rs` (importé par src-tauri/src/lib.rs)
+  - `src/components/CodeMapView.tsx` (importe src/lib/api.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/featureAgents.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/api.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/api.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/api.ts)
+  - `src/components/Hud.tsx` (importe src/lib/api.ts)
+  - `src/components/Modals.tsx` (importe src/lib/api.ts)
+  - `src/components/MultiscreenModal.tsx` (importe src/lib/api.ts)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/api.ts)
+  - `src/components/Sessions.tsx` (importe src/lib/api.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/api.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/api.ts)
+  - `src/components/Tree.tsx` (importe src/lib/api.ts)
+  - `src/lib/ai.ts` (importe src/lib/api.ts)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/api.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/api.ts)
+  - `src/lib/ghTicket.ts` (importe src/lib/api.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/api.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/api.ts)
+  - `src/lib/notebook.ts` (importe src/lib/api.ts)
+  - `src/lib/prAi.ts` (importe src/lib/api.ts)
+  - `src/lib/promptsConfig.ts` (importé par src/lib/featureAgents.ts)
+  - `src/lib/proximity.ts` (importe src/lib/api.ts)
+  - `src/lib/store.tsx` (importe src/lib/api.ts)
+  - `src/lib/types.ts` (importé par src/lib/api.ts)
+  - `src/lib/vault.ts` (importe src/lib/api.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/AutoModeToggle.tsx` (importé par src/components/Tree.tsx)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/types.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/csv.ts` (importé par src/lib/configCheck.ts)
+  - `src/lib/prompt.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/types.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 12 fichiers ignorés",running,3,,,,2026-12-07,2026-12-07T19:42:50.687Z,,,,25,5,,,,,,,,
+cycl-10,cycle,feat-4,Vue AgentsRegistryModal et onglet Agents dans Hud.tsx,"Créer AgentsRegistryModal.tsx (pattern SkillsRegistryModal : lister, créer, modifier, dupliquer, supprimer, bascule de champs 'ai' vs 'script') et ajouter l'onglet 'Agents' dans space='config' de Hud.tsx à côté de Skills PULSE. Critère de fin : onglet visible et fonctionnel, CRUD complet persistant via store, et npm run build sans erreur.
+
+## Réflexion & Décisions
+Dernier cycle qui assemble le registre dans l'interface une fois le modèle, le store et le backend prêts. Risque limité à la cohérence des classes HUD/Modal et à la gestion du stageView dans Hud.tsx.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/components/Hud.tsx`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMapView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/FilesView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/ForgejoView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/GithubView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Graph.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Modals.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/MultiscreenModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PulseFlowView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Sessions.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SkillsRegistryModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TerminalsView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TicketsBoardView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TicketsView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Tree.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowMap.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/api.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/configCheck.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/multiscreen.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/notebook.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/pulseEngine.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/store.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/types.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/vault.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/workflow.ts` (importé par src/components/Hud.tsx)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/components/AutoModeToggle.tsx` (importé par src/components/TicketsBoardView.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/DriftAuditModal.tsx` (importe src/components/Modals.tsx)
+  - `src/components/FeatureAgentsPanel.tsx` (importé par src/components/TicketsView.tsx)
+  - `src/components/GateReviewModal.tsx` (importe src/components/Modals.tsx)
+  - `src/components/MeetingsPanel.tsx` (importé par src/components/PulseFlowView.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/components/CarnetView.tsx)
+  - `src/components/ProximityPanel.tsx` (importé par src/components/TicketsView.tsx)
+  - `src/components/PulseAnalyticsPanel.tsx` (importé par src/components/PulseFlowView.tsx)
+  - `src/components/TicketsMapCanvas.tsx` (importé par src/components/Modals.tsx)
+  - `src/lib/ai.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/aiTelemetry.ts` (importé par src/components/TicketsView.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/csv.ts` (importé par src/lib/configCheck.ts)
+  - `src/lib/featureAgents.ts` (importe src/lib/types.ts)
+  - `src/lib/ghTicket.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/mcpBridge.ts` (importe src/lib/api.ts)
+  - `src/lib/prAi.ts` (importé par src/components/GithubView.tsx)
+  - `src/lib/prompt.ts` (importé par src/components/TicketsView.tsx)
+  - `src/lib/promptsConfig.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/proximity.ts` (importe src/lib/api.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/pulseEngine.ts)
+  - `src/lib/ticketMap.ts` (importé par src/components/Modals.tsx)
+  - `src/main.tsx` (importe src/App.tsx)
+- **À créer** :
+  - `src/components/AgentsRegistryModal.tsx` (absent du graphe)
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",todo,4,,,,2026-12-07,2026-12-07T19:19:59.183Z,,,,20,4,,,,,,,,
+puls-21,pulse,cycl-7,Définir le type AgentDefinition dans types.ts,"Ajouter les types AgentKind ('ai' | 'script'), AgentCwdMode ('project' | 'repo' | 'workspace') et l'interface AgentDefinition (id, label, icon, description, kind, ticketTypes, promptTemplate, scriptCommand, args, cwdMode) dans src/lib/types.ts.
+
+## Réflexion & Décisions
+Poser le contrat de données strict en premier évite tout refactor en aval dans featureAgents.ts, vault.ts, store.tsx, api.ts et l'UI. Risque faible si les types existants restent intacts.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/lib/featureAgents.ts`
+  - `src/lib/types.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/components/CodeMapView.tsx` (importe src/lib/types.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/types.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/types.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/types.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/types.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/Hud.tsx` (importe src/lib/types.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/Modals.tsx` (importe src/lib/types.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Sessions.tsx` (importe src/lib/types.ts)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/types.ts)
+  - `src/components/Tree.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/ai.ts` (importe src/lib/types.ts)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/types.ts)
+  - `src/lib/api.ts` (importe src/lib/types.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/types.ts)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/types.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/types.ts)
+  - `src/lib/notebook.ts` (importe src/lib/types.ts)
+  - `src/lib/prAi.ts` (importe src/lib/types.ts)
+  - `src/lib/prompt.ts` (importe src/lib/types.ts)
+  - `src/lib/promptsConfig.ts` (importe src/lib/types.ts)
+  - `src/lib/proximity.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/types.ts)
+  - `src/lib/store.tsx` (importe src/lib/types.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/vault.ts` (importe src/lib/types.ts)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/AutoModeToggle.tsx` (importé par src/components/TicketsBoardView.tsx)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/MultiscreenModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/components/CodeMapView.tsx)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/csv.ts` (importé par src/lib/configCheck.ts)
+  - `src/lib/ghTicket.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",done,1,,,,2026-12-07,2026-12-07T19:23:50.513Z,,,,,,,,LIGHT,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/types.ts"",""src/lib/featureAgents.ts""],""objective"":""Définir AgentKind, AgentCwdMode et AgentDefinition dans src/lib/types.ts avec typage strict."",""constraints"":[""Zéro any"",""Conserver tous les types existants intacts"",""Typer ticketTypes avec TicketType[]""],""doneCriteria"":""npx tsc --noEmit""}"
+puls-22,pulse,cycl-7,"Enrichir featureAgents.ts : seed par défaut, normalisation et validation","Définir DEFAULT_AGENTS: AgentDefinition[] dans src/lib/featureAgents.ts à partir des 6 agents d'analyse existants tout en préservant FEATURE_AGENTS, et ajouter des fonctions pures de normalisation (slug d'id, valeurs par défaut) et de validation selon kind ('ai' vs 'script').
+
+## Réflexion & Décisions
+Centraliser les fonctions pures dans featureAgents.ts permet de les réutiliser dans vault.ts, store.tsx et AgentsRegistryModal.tsx tout en restant testable sans Tauri. Attention à ne pas casser buildFeatureAgentPrompt ni runFeatureAgent utilisés par FeatureAgentsPanel.tsx.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/lib/featureAgents.ts`
+  - `src/lib/types.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/components/CodeMapView.tsx` (importe src/lib/types.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/types.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/types.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/types.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/types.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/Hud.tsx` (importe src/lib/types.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/Modals.tsx` (importe src/lib/types.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Sessions.tsx` (importe src/lib/types.ts)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/types.ts)
+  - `src/components/Tree.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/ai.ts` (importe src/lib/types.ts)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/types.ts)
+  - `src/lib/api.ts` (importe src/lib/types.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/types.ts)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/types.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/types.ts)
+  - `src/lib/notebook.ts` (importe src/lib/types.ts)
+  - `src/lib/prAi.ts` (importe src/lib/types.ts)
+  - `src/lib/prompt.ts` (importe src/lib/types.ts)
+  - `src/lib/promptsConfig.ts` (importe src/lib/types.ts)
+  - `src/lib/proximity.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/types.ts)
+  - `src/lib/store.tsx` (importe src/lib/types.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/vault.ts` (importe src/lib/types.ts)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/AutoModeToggle.tsx` (importé par src/components/TicketsBoardView.tsx)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/MultiscreenModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/components/CodeMapView.tsx)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/csv.ts` (importé par src/lib/configCheck.ts)
+  - `src/lib/ghTicket.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",done,2,,,,2026-12-07,2026-12-07T19:25:28.629Z,,,,,,,,STANDARD,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/types.ts"",""src/lib/featureAgents.ts""],""objective"":""Exporter DEFAULT_AGENTS, normalizeAgentDefinition et validateAgentDefinition comme fonctions pures dans src/lib/featureAgents.ts."",""constraints"":[""Fonctions pures sans effet de bord ni dépendance Tauri"",""Zéro any"",""Préserver FEATURE_AGENTS, buildFeatureAgentPrompt et runFeatureAgent sans régression""],""doneCriteria"":""npx tsc --noEmit""}"
+puls-23,pulse,cycl-7,Ajouter les tests unitaires Node sur le modèle et la validation,"Créer scripts/agents.test.mjs avec node:test (et vite.ssrLoadModule comme dans scripts/prompts.test.mjs) pour tester DEFAULT_AGENTS, la normalisation et la validation d'AgentDefinition sur les cas nominaux ('ai' et 'script'), cas limites et erreurs.
+
+## Réflexion & Décisions
+Vérifie de façon déterministe le contrat et les garde-fous de validation sans démarrer Tauri. L'usage de vite.ssrLoadModule résout proprement les imports TypeScript sans extension dans src/lib/.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `scripts/prompts.test.mjs`
+  - `src/lib/featureAgents.ts`
+  - `src/lib/types.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/components/CodeMapView.tsx` (importe src/lib/types.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/types.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/types.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/types.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/types.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/Hud.tsx` (importe src/lib/types.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/Modals.tsx` (importe src/lib/types.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Sessions.tsx` (importe src/lib/types.ts)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/types.ts)
+  - `src/components/Tree.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/ai.ts` (importe src/lib/types.ts)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/types.ts)
+  - `src/lib/api.ts` (importe src/lib/types.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/types.ts)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/types.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/types.ts)
+  - `src/lib/notebook.ts` (importe src/lib/types.ts)
+  - `src/lib/prAi.ts` (importe src/lib/types.ts)
+  - `src/lib/prompt.ts` (importe src/lib/types.ts)
+  - `src/lib/promptsConfig.ts` (importe src/lib/types.ts)
+  - `src/lib/proximity.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/types.ts)
+  - `src/lib/store.tsx` (importe src/lib/types.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/vault.ts` (importe src/lib/types.ts)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/AutoModeToggle.tsx` (importé par src/components/TicketsBoardView.tsx)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/MultiscreenModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/components/CodeMapView.tsx)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/csv.ts` (importé par src/lib/configCheck.ts)
+  - `src/lib/ghTicket.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+- **À créer** :
+  - `scripts/agents.test.mjs` (absent du graphe)
+- **P4 (Hors périmètre)** : 18 fichiers ignorés",done,3,,,,2026-12-07,2026-12-07T19:26:05.110Z,,,,,,,,LIGHT,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/types.ts"",""src/lib/featureAgents.ts"",""scripts/prompts.test.mjs""],""objective"":""Créer et faire passer scripts/agents.test.mjs couvrant DEFAULT_AGENTS, normalizeAgentDefinition et validateAgentDefinition."",""constraints"":[""Utiliser node:test et node:assert/strict"",""Tester les variantes kind 'ai' et 'script', les champs requis, les ids normalisés et les ticketTypes invalides ou vides""],""doneCriteria"":""node --test scripts/agents.test.mjs && npx tsc --noEmit""}"
+puls-24,pulse,cycl-8,Persistance agents.json et seed idempotent dans vault.ts,"Ajouter loadProjectAgents(slug) et saveProjectAgents(slug, agents) dans src/lib/vault.ts via readProjectJson/writeProjectJson pour lire et écrire .pulsesdeck/agents.json, avec seed automatique des agents par défaut si le fichier est absent ou vide.
+
+## Réflexion & Décisions
+Isoler la couche I/O et le seed idempotent avant le câblage React. Risque principal : écraser des agents personnalisés si le fichier est mal parsé ou si le seed est déclenché à tort ; on ne seed que si la liste lue est absente ou vide et on valide la structure.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/lib/featureAgents.ts`
+  - `src/lib/types.ts`
+  - `src/lib/vault.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/vault.ts)
+  - `src/components/CodeMapView.tsx` (importe src/lib/vault.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/vault.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/vault.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/types.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/vault.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/vault.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/vault.ts)
+  - `src/components/Hud.tsx` (importe src/lib/vault.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/Modals.tsx` (importe src/lib/vault.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/vault.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Sessions.tsx` (importe src/lib/types.ts)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/vault.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/vault.ts)
+  - `src/components/Tree.tsx` (importe src/lib/vault.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/ai.ts` (importe src/lib/vault.ts)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/vault.ts)
+  - `src/lib/api.ts` (importé par src/lib/vault.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/vault.ts)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/csv.ts` (importé par src/lib/vault.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/vault.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/types.ts)
+  - `src/lib/notebook.ts` (importe src/lib/types.ts)
+  - `src/lib/prAi.ts` (importe src/lib/vault.ts)
+  - `src/lib/prompt.ts` (importe src/lib/vault.ts)
+  - `src/lib/promptsConfig.ts` (importé par src/lib/vault.ts)
+  - `src/lib/proximity.ts` (importe src/lib/vault.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/vault.ts)
+  - `src/lib/store.tsx` (importe src/lib/vault.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/MultiscreenModal.tsx` (importe src/lib/api.ts)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/ghTicket.ts` (importe src/lib/api.ts)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+- **À créer** :
+  - `.pulsesdeck/agents.json` (absent du graphe)
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",done,1,,,,2026-12-07,2026-12-07T19:28:23.233Z,,,,,,,,STANDARD,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/vault.ts"",""src/lib/types.ts"",""src/lib/featureAgents.ts""],""objective"":""Implémenter et exporter loadProjectAgents et saveProjectAgents dans src/lib/vault.ts sur le modèle de loadProjectSkills/saveProjectSkills, en seedant les AgentDefinition par défaut lorsque .pulsesdeck/agents.json est absent ou vide."",""constraints"":[""Réutiliser readProjectJson et writeProjectJson existants dans src/lib/vault.ts"",""Garantir un seed idempotent qui n'écrase jamais des agents déjà persistés"",""Typage TypeScript strict sans any""],""doneCriteria"":""npx tsc --noEmit""}"
+puls-25,pulse,cycl-8,Exposition CRUD agents et synchro ref dans store.tsx,"Ajouter l'état agents, agentsRef, reloadAgents, saveAgent et deleteAgent dans Store et StoreProvider (src/lib/store.tsx) sur le modèle exact de skills, avec rechargement automatique lors du changement de projet (slug).
+
+## Réflexion & Décisions
+Centraliser l'état réactif des agents pour l'UI (Hud, AgentsRegistryModal) et éviter les closures périmées via agentsRef et slugRef, en miroir strict du pattern éprouvé de skills.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/lib/store.tsx`
+  - `src/lib/types.ts`
+  - `src/lib/vault.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/App.tsx` (importe src/lib/store.tsx)
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/store.tsx)
+  - `src/components/CodeMapView.tsx` (importe src/lib/vault.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/store.tsx)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/store.tsx)
+  - `src/components/FilesView.tsx` (importe src/lib/types.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/store.tsx)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/store.tsx)
+  - `src/components/GithubView.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/vault.ts)
+  - `src/components/Hud.tsx` (importe src/lib/store.tsx)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/store.tsx)
+  - `src/components/Modals.tsx` (importe src/lib/store.tsx)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/vault.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/store.tsx)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/store.tsx)
+  - `src/components/Sessions.tsx` (importe src/lib/store.tsx)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/store.tsx)
+  - `src/components/TerminalsView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/store.tsx)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/store.tsx)
+  - `src/components/Tree.tsx` (importe src/lib/store.tsx)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/ai.ts` (importé par src/lib/store.tsx)
+  - `src/lib/aiTelemetry.ts` (importé par src/lib/store.tsx)
+  - `src/lib/api.ts` (importé par src/lib/store.tsx)
+  - `src/lib/configCheck.ts` (importé par src/lib/store.tsx)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/csv.ts` (importé par src/lib/vault.ts)
+  - `src/lib/featureAgents.ts` (importe src/lib/vault.ts)
+  - `src/lib/mcpBridge.ts` (importé par src/lib/store.tsx)
+  - `src/lib/multiscreen.ts` (importé par src/lib/store.tsx)
+  - `src/lib/notebook.ts` (importe src/lib/types.ts)
+  - `src/lib/prAi.ts` (importe src/lib/vault.ts)
+  - `src/lib/prompt.ts` (importé par src/lib/store.tsx)
+  - `src/lib/promptsConfig.ts` (importé par src/lib/store.tsx)
+  - `src/lib/proximity.ts` (importé par src/lib/store.tsx)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/vault.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/voice.ts` (importé par src/lib/store.tsx)
+  - `src/lib/workflow.ts` (importé par src/lib/store.tsx)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/MultiscreenModal.tsx` (importe src/lib/api.ts)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importe src/lib/workflow.ts)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/ghTicket.ts` (importe src/lib/api.ts)
+  - `src/main.tsx` (importe src/App.tsx)
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 18 fichiers ignorés",done,2,,,,2026-12-07,2026-12-07T19:28:56.029Z,,,,,,,,STANDARD,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/store.tsx"",""src/lib/vault.ts"",""src/lib/types.ts""],""objective"":""Exposer agents, reloadAgents, saveAgent et deleteAgent dans le contexte Store de src/lib/store.tsx et déclencher reloadAgents dans l'effet lié à slug."",""constraints"":[""Suivre exactement le pattern de reloadSkills/saveSkill/deleteSkill avec slugRef"",""Maintenir agentsRef synchronisé à chaque rendu"",""Ne pas casser les valeurs initiales de createContext ni la rétrocompatibilité du Store""],""doneCriteria"":""npm run build""}"
+puls-26,pulse,cycl-8,Tests unitaires Node sur le seed et le CRUD agents,"Ajouter un script de test unitaire Node vérifiant l'idempotence du seed des agents par défaut et les opérations CRUD (création, mise à jour, suppression) sur le registre en mémoire/disque, puis valider le build complet.
+
+## Réflexion & Décisions
+Vérifier sans Tauri runtime que la logique de seed et de fusion/suppression d'AgentDefinition reste déterministe et sans régression avant d'ouvrir le cycle UI.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `scripts/promptBudget.test.mjs`
+  - `src/lib/types.ts`
+  - `src/lib/vault.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/vault.ts)
+  - `src/components/CodeMapView.tsx` (importe src/lib/vault.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/vault.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/vault.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/types.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/vault.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/vault.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/vault.ts)
+  - `src/components/Hud.tsx` (importe src/lib/vault.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/Modals.tsx` (importe src/lib/vault.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/vault.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Sessions.tsx` (importe src/lib/types.ts)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/vault.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/vault.ts)
+  - `src/components/Tree.tsx` (importe src/lib/vault.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/ai.ts` (importe src/lib/vault.ts)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/vault.ts)
+  - `src/lib/api.ts` (importé par src/lib/vault.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/vault.ts)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/csv.ts` (importé par src/lib/vault.ts)
+  - `src/lib/featureAgents.ts` (importe src/lib/vault.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/vault.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/types.ts)
+  - `src/lib/notebook.ts` (importe src/lib/types.ts)
+  - `src/lib/prAi.ts` (importe src/lib/vault.ts)
+  - `src/lib/prompt.ts` (importe src/lib/vault.ts)
+  - `src/lib/promptsConfig.ts` (importé par src/lib/vault.ts)
+  - `src/lib/proximity.ts` (importe src/lib/vault.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/vault.ts)
+  - `src/lib/store.tsx` (importe src/lib/vault.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/MultiscreenModal.tsx` (importe src/lib/api.ts)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/ghTicket.ts` (importe src/lib/api.ts)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",done,3,,,,2026-12-07,2026-12-07T19:30:08.702Z,,,,,,,,LIGHT,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/vault.ts"",""src/lib/types.ts"",""scripts/promptBudget.test.mjs""],""objective"":""Créer un test unitaire Node exécutable via node --test (ou node scripts/...) couvrant le seed idempotent et le CRUD d'agents, et vérifier tsc --noEmit + vite build."",""constraints"":[""Suivre les conventions des tests Node existants dans scripts/"",""Aucune dépendance externe ajoutée""],""doneCriteria"":""npm run build""}"
+puls-27,pulse,cycl-9,Durcir run_local_shell dans lib.rs,"Renforcer la commande Tauri run_local_shell dans src-tauri/src/lib.rs pour valider strictement que cwd est contenu dans le workspace projet (via canonicalize) et contrôler les commandes/arguments autorisés, tout en préservant les appelants existants.
+
+## Réflexion & Décisions
+run_local_shell existe déjà (l.848) sans confinement de chemin ni filtrage de commande et est utilisé par ForgejoView.tsx ; ajouter un workspace_root optionnel et une validation stricte évite les traversées de répertoire et les régressions.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src-tauri/src/lib.rs`
+- **P2 (Impact — appelants / contrats)** :
+  - `src-tauri/src/detect.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/forgejo.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/github.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/local_agent.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/multiscreen.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/obsidian.rs` (importé par src-tauri/src/lib.rs)
+  - `src-tauri/src/pty.rs` (importé par src-tauri/src/lib.rs)
+- **P3 (Périphérie — contexte / tests)** :
+  - *(aucun)*
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 74 fichiers ignorés",running,1,,,,2026-12-07,2026-12-07T19:42:50.909Z,,,,,,,,STANDARD,AUTOPILOT,,,,"{""contextFiles"":[""src-tauri/src/lib.rs""],""objective"":""Ajouter à run_local_shell la validation stricte de confinement du cwd dans workspace_root (std::fs::canonicalize + starts_with), le support d'arguments séparés ou d'une validation de commande non vide/sans séquences dangereuses, et des tests unitaires Rust."",""constraints"":[""Conserver la rétrocompatibilité avec les appels existants à run_local_shell(cwd, command)"",""Rejeter explicitement tout cwd hors du workspace_root ou inexistant"",""Ne pas bloquer les commandes git/build légitimes du projet""],""doneCriteria"":""cargo check --manifest-path src-tauri/Cargo.toml && cargo test --manifest-path src-tauri/Cargo.toml""}"
+puls-28,pulse,cycl-9,Enveloppe typée script dans api.ts,"Ajouter dans src/lib/api.ts l'interface LocalShellResult (stdout, stderr, exitCode, ok) et l'enveloppe typée pour exécuter un agent-script avec confinement workspaceRoot.
+
+## Réflexion & Décisions
+api.runLocalShell retourne actuellement { ok, code, stdout, stderr } pour ForgejoView.tsx ; exposer un wrapper typé retournant exitCode (mappé depuis code) respecte le contrat de cycl-9 sans casser les appelants P2.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/components/ForgejoView.tsx`
+  - `src/lib/api.ts`
+  - `src/lib/types.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/components/CodeMapView.tsx` (importe src/lib/api.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/types.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/api.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/types.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/api.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/Hud.tsx` (importe src/lib/api.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/Modals.tsx` (importe src/lib/api.ts)
+  - `src/components/MultiscreenModal.tsx` (importe src/lib/api.ts)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/api.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Sessions.tsx` (importe src/lib/api.ts)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/api.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/api.ts)
+  - `src/components/Tree.tsx` (importe src/lib/api.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/ai.ts` (importe src/lib/api.ts)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/api.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/api.ts)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/featureAgents.ts` (importe src/lib/types.ts)
+  - `src/lib/ghTicket.ts` (importe src/lib/api.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/api.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/api.ts)
+  - `src/lib/notebook.ts` (importe src/lib/api.ts)
+  - `src/lib/prAi.ts` (importe src/lib/api.ts)
+  - `src/lib/prompt.ts` (importe src/lib/types.ts)
+  - `src/lib/promptsConfig.ts` (importe src/lib/types.ts)
+  - `src/lib/proximity.ts` (importe src/lib/api.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/types.ts)
+  - `src/lib/store.tsx` (importe src/lib/api.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/vault.ts` (importe src/lib/api.ts)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/AutoModeToggle.tsx` (importé par src/components/Tree.tsx)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/csv.ts` (importé par src/lib/configCheck.ts)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",running,2,,,,2026-12-07,2026-12-07T19:42:50.953Z,,,,,,,,LIGHT,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/api.ts"",""src/lib/types.ts"",""src/components/ForgejoView.tsx""],""objective"":""Définir LocalShellResult ({ ok, exitCode, stdout, stderr }) et une méthode typée dans api.ts (ex. runAgentScript ou surcharge compatible de runLocalShell) passant cwd, workspaceRoot et la commande/args à invoke('run_local_shell')."",""constraints"":[""Typage TypeScript strict sans any"",""Ne pas casser les 8 appels existants à api.runLocalShell dans ForgejoView.tsx""],""doneCriteria"":""npx tsc --noEmit""}"
+puls-29,pulse,cycl-9,Exécution agents script et télémétrie,"Brancher l'exécution des agents de type 'script' dans src/lib/featureAgents.ts via api.ts avec gestion de cwdMode, retour structuré stdout/stderr/exitCode et journalisation dans aiTelemetry.ts.
+
+## Réflexion & Décisions
+runFeatureAgent n'appelle aujourd'hui que askAi ; supporter kind === 'script' permet d'exécuter un script local confiné au projet et de tracer succès/échecs/durée dans .pulsesdeck/ai-events.json.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/lib/aiTelemetry.ts`
+  - `src/lib/api.ts`
+  - `src/lib/featureAgents.ts`
+  - `src/lib/types.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/components/CodeMapView.tsx` (importe src/lib/api.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/types.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/featureAgents.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/api.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/api.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/types.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/api.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/Hud.tsx` (importe src/lib/api.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/Modals.tsx` (importe src/lib/api.ts)
+  - `src/components/MultiscreenModal.tsx` (importe src/lib/api.ts)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/api.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/aiTelemetry.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Sessions.tsx` (importe src/lib/api.ts)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/api.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/aiTelemetry.ts)
+  - `src/components/Tree.tsx` (importe src/lib/api.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/ai.ts` (importe src/lib/aiTelemetry.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/api.ts)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/ghTicket.ts` (importe src/lib/api.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/api.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/api.ts)
+  - `src/lib/notebook.ts` (importe src/lib/api.ts)
+  - `src/lib/prAi.ts` (importe src/lib/api.ts)
+  - `src/lib/prompt.ts` (importe src/lib/types.ts)
+  - `src/lib/promptsConfig.ts` (importé par src/lib/featureAgents.ts)
+  - `src/lib/proximity.ts` (importé par src/lib/featureAgents.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/aiTelemetry.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/types.ts)
+  - `src/lib/store.tsx` (importe src/lib/aiTelemetry.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/vault.ts` (importé par src/lib/featureAgents.ts)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/App.tsx` (importe src/lib/store.tsx)
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/vault.ts)
+  - `src/components/CarnetView.tsx` (importé par src/components/TicketsView.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/TicketsView.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/csv.ts` (importé par src/lib/vault.ts)
+  - `src/lib/voice.ts` (importé par src/lib/store.tsx)
+- **À créer** :
+  - `.pulsesdeck/ai-events.json` (absent du graphe)
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",todo,3,,,,2026-12-07,2026-12-07T19:22:14.934Z,,,,,,,,STANDARD,AUTOPILOT,skill-ts-strict;skill-ai-agents,,,"{""contextFiles"":[""src/lib/featureAgents.ts"",""src/lib/aiTelemetry.ts"",""src/lib/api.ts"",""src/lib/types.ts""],""objective"":""Étendre runFeatureAgent (et/ou exposer runScriptAgent) pour exécuter les agents 'script' via l'enveloppe api.ts, formater/retourner stdout/stderr/exitCode, gérer les erreurs non-zéro et enregistrer chaque exécution via recordAiEvent."",""constraints"":[""Valider que le cwd résolu selon cwdMode reste dans projectCwd(project)"",""Journaliser durée, ok, exitCode/erreur dans aiTelemetry sans casser les agents IA existants""],""doneCriteria"":""npx tsc --noEmit && npm run build""}"
+puls-30,pulse,cycl-9,Tests Node exécution script et télémétrie,"Ajouter des tests unitaires Node vérifiant l'exécution d'un agent-script (stdout/stderr/exitCode), le rejet d'un cwd invalide et l'enregistrement de l'entrée télémétrie.
+
+## Réflexion & Décisions
+Garantir la non-régression du contrat stdout/stderr/exitCode et du garde-fou workspace avant la Gate Review de cycl-9.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/lib/aiTelemetry.ts`
+  - `src/lib/api.ts`
+  - `src/lib/featureAgents.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/components/CodeMapView.tsx` (importe src/lib/api.ts)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/featureAgents.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/api.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/api.ts)
+  - `src/components/GithubView.tsx` (importe src/lib/api.ts)
+  - `src/components/Hud.tsx` (importe src/lib/api.ts)
+  - `src/components/Modals.tsx` (importe src/lib/api.ts)
+  - `src/components/MultiscreenModal.tsx` (importe src/lib/api.ts)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/api.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/aiTelemetry.ts)
+  - `src/components/Sessions.tsx` (importe src/lib/api.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/api.ts)
+  - `src/components/TicketsView.tsx` (importe src/lib/api.ts)
+  - `src/components/Tree.tsx` (importe src/lib/api.ts)
+  - `src/lib/ai.ts` (importe src/lib/api.ts)
+  - `src/lib/configCheck.ts` (importe src/lib/api.ts)
+  - `src/lib/ghTicket.ts` (importe src/lib/api.ts)
+  - `src/lib/mcpBridge.ts` (importe src/lib/api.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/api.ts)
+  - `src/lib/notebook.ts` (importe src/lib/api.ts)
+  - `src/lib/prAi.ts` (importe src/lib/api.ts)
+  - `src/lib/promptsConfig.ts` (importé par src/lib/featureAgents.ts)
+  - `src/lib/proximity.ts` (importé par src/lib/featureAgents.ts)
+  - `src/lib/pulseEngine.ts` (importe src/lib/aiTelemetry.ts)
+  - `src/lib/store.tsx` (importe src/lib/api.ts)
+  - `src/lib/types.ts` (importé par src/lib/featureAgents.ts)
+  - `src/lib/vault.ts` (importé par src/lib/featureAgents.ts)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/vault.ts)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/DriftAuditModal.tsx` (importe src/lib/types.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SkillsRegistryModal.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/consignes.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/csv.ts` (importé par src/lib/vault.ts)
+  - `src/lib/prompt.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/promptsConfig.ts)
+  - `src/lib/ticketMap.ts` (importe src/lib/types.ts)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/workflow.ts` (importe src/lib/types.ts)
+- **À créer** :
+  - *(à compléter si besoin)*
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",todo,4,,,,2026-12-07,2026-12-07T19:22:14.944Z,,,,,,,,LIGHT,AUTOPILOT,skill-ts-strict,,,"{""contextFiles"":[""src/lib/featureAgents.ts"",""src/lib/api.ts"",""src/lib/aiTelemetry.ts""],""objective"":""Créer un fichier de test unitaire Node (node:test) couvrant le cas nominal (stdout/stderr/exitCode), le cas d'échec (exitCode != 0) et la journalisation dans aiTelemetry avec mock de l'IPC Tauri."",""constraints"":[""Utiliser node:test et node:assert/strict sans dépendance externe"",""Tester les cas nominaux et dégradés sans effet de bord sur le repo""],""doneCriteria"":""node --test scripts/*.test.mjs && npx tsc --noEmit""}"
+puls-31,pulse,cycl-10,Créer le composant AgentsRegistryModal,"Implémenter src/components/AgentsRegistryModal.tsx sur le pattern de SkillsRegistryModal (mode inline et Modal) pour lister, créer, modifier, dupliquer et supprimer des AgentDefinition avec bascule de champs 'ai' vs 'script'.
+
+## Réflexion & Décisions
+Isoler la vue CRUD complète dans un composant dédié avant de la brancher dans Hud.tsx limite les risques de régression sur le shell principal. Le principal point d'attention est la validation conditionnelle selon kind ('ai' vs 'script') et la génération d'un id unique lors de la duplication.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/components/Modals.tsx`
+  - `src/components/SkillsRegistryModal.tsx`
+  - `src/lib/store.tsx`
+  - `src/lib/types.ts`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/App.tsx` (importe src/lib/store.tsx)
+  - `src/components/AutoModeToggle.tsx` (importe src/lib/store.tsx)
+  - `src/components/CodeMapView.tsx` (importe src/lib/types.ts)
+  - `src/components/DriftAuditModal.tsx` (importe src/components/Modals.tsx)
+  - `src/components/FeatureAgentsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/FilesView.tsx` (importe src/lib/types.ts)
+  - `src/components/ForgejoView.tsx` (importe src/lib/types.ts)
+  - `src/components/GateReviewModal.tsx` (importe src/components/Modals.tsx)
+  - `src/components/GithubView.tsx` (importe src/lib/types.ts)
+  - `src/components/Graph.tsx` (importe src/lib/types.ts)
+  - `src/components/Hud.tsx` (importe src/components/SkillsRegistryModal.tsx)
+  - `src/components/MeetingsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/ProximityPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseAnalyticsPanel.tsx` (importe src/lib/types.ts)
+  - `src/components/PulseFlowView.tsx` (importe src/lib/types.ts)
+  - `src/components/Sessions.tsx` (importe src/lib/types.ts)
+  - `src/components/TerminalsView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsBoardView.tsx` (importe src/lib/types.ts)
+  - `src/components/TicketsMapCanvas.tsx` (importé par src/components/Modals.tsx)
+  - `src/components/TicketsView.tsx` (importe src/lib/types.ts)
+  - `src/components/Tree.tsx` (importe src/lib/types.ts)
+  - `src/components/WorkflowMap.tsx` (importe src/lib/types.ts)
+  - `src/lib/ai.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/aiTelemetry.ts` (importe src/lib/types.ts)
+  - `src/lib/api.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/configCheck.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/featureAgents.ts` (importe src/lib/types.ts)
+  - `src/lib/ghTicket.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/mcpBridge.ts` (importe src/lib/types.ts)
+  - `src/lib/multiscreen.ts` (importe src/lib/types.ts)
+  - `src/lib/notebook.ts` (importe src/lib/types.ts)
+  - `src/lib/prAi.ts` (importe src/lib/types.ts)
+  - `src/lib/prompt.ts` (importe src/lib/types.ts)
+  - `src/lib/promptsConfig.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/proximity.ts` (importe src/lib/types.ts)
+  - `src/lib/pulseEngine.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/types.ts)
+  - `src/lib/ticketMap.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/vault.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/voice.ts` (importé par src/lib/store.tsx)
+  - `src/lib/workflow.ts` (importé par src/components/Modals.tsx)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/promptBudget.test.mjs` (importe src/lib/promptsConfig.ts)
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/MultiscreenModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/lib/api.ts)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/csv.ts` (importé par src/lib/configCheck.ts)
+  - `src/main.tsx` (importe src/App.tsx)
+- **À créer** :
+  - `src/components/AgentsRegistryModal.tsx` (absent du graphe)
+- **P4 (Hors périmètre)** : 18 fichiers ignorés",todo,1,,,,2026-12-07,2026-12-07T19:23:08.061Z,,,,,,,,STANDARD,AUTOPILOT,skill-react-ui;skill-ts-strict,,,"{""contextFiles"":[""src/components/SkillsRegistryModal.tsx"",""src/components/Modals.tsx"",""src/lib/types.ts"",""src/lib/store.tsx""],""objective"":""Créer src/components/AgentsRegistryModal.tsx exposant AgentsRegistryModal({ onClose, inline }) connecté au store (agents, saveAgent, deleteAgent), supportant le CRUD complet + duplication et la bascule conditionnelle des champs selon kind ('ai' : promptTemplate ; 'script' : scriptCommand, args, cwdMode) ainsi que ticketTypes, id, label, icon et description."",""constraints"":[""TypeScript strict sans aucun any."",""Réutiliser les classes HUD/Modal existantes (ps-page, Modal, btn, btn-primary, field, muted) comme dans SkillsRegistryModal.tsx."",""Valider avant sauvegarde : id normalisé et label non vides, promptTemplate requis si kind === 'ai', scriptCommand requis si kind === 'script'.""],""doneCriteria"":""npx tsc --noEmit""}"
+puls-32,pulse,cycl-10,Ajouter l'onglet Agents dans Hud.tsx,"Brancher stageView === 'agents' dans space='config' de src/components/Hud.tsx à côté de Skills PULSE et afficher AgentsRegistryModal en mode inline.
+
+## Réflexion & Décisions
+Une fois AgentsRegistryModal prêt, l'intégration dans Hud.tsx est une modification ciblée sur stageView, space, fullStage et la tablist de config. Le risque est d'oublier un point de routage de stageView (notamment fullStage ou space) qui casserait l'affichage plein cadre.
+
+## Périmètre & Proximité
+- **P1 (Direct — à modifier)** :
+  - `src/components/Hud.tsx`
+- **P2 (Impact — appelants / contrats)** :
+  - `src/App.tsx` (importe src/components/Hud.tsx)
+  - `src/components/CarnetView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/CodeMapView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/FilesView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/ForgejoView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/GithubView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Graph.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Modals.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/MultiscreenModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PageTutorialModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/PulseFlowView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Reactor.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SessionLog.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Sessions.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/SkillsRegistryModal.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TerminalsView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TicketsBoardView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/TicketsView.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/Tree.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowMap.tsx` (importé par src/components/Hud.tsx)
+  - `src/components/WorkflowTrack.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/api.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/configCheck.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/multiscreen.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/notebook.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/pulseEngine.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/store.tsx` (importé par src/components/Hud.tsx)
+  - `src/lib/types.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/vault.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/voice.ts` (importé par src/components/Hud.tsx)
+  - `src/lib/workflow.ts` (importé par src/components/Hud.tsx)
+- **P3 (Périphérie — contexte / tests)** :
+  - `scripts/pulseEngine.test.mjs` (importe src/lib/pulseEngine.ts)
+  - `src/components/AutoModeToggle.tsx` (importé par src/components/TicketsBoardView.tsx)
+  - `src/components/CodeMap3D.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapFocusContext.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapGravity.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapHeatmap.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/CodeMapLayers.tsx` (importé par src/components/CodeMapView.tsx)
+  - `src/components/DriftAuditModal.tsx` (importe src/components/Modals.tsx)
+  - `src/components/FeatureAgentsPanel.tsx` (importé par src/components/TicketsView.tsx)
+  - `src/components/GateReviewModal.tsx` (importe src/components/Modals.tsx)
+  - `src/components/MeetingsPanel.tsx` (importé par src/components/PulseFlowView.tsx)
+  - `src/components/PanelWindow.tsx` (importe src/components/CarnetView.tsx)
+  - `src/components/ProximityPanel.tsx` (importé par src/components/TicketsView.tsx)
+  - `src/components/PulseAnalyticsPanel.tsx` (importé par src/components/PulseFlowView.tsx)
+  - `src/components/TicketsMapCanvas.tsx` (importé par src/components/Modals.tsx)
+  - `src/lib/ai.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/aiTelemetry.ts` (importé par src/components/TicketsView.tsx)
+  - `src/lib/codeFlow.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/codeMapMetrics.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/consignes.ts` (importe src/lib/types.ts)
+  - `src/lib/csv.ts` (importé par src/lib/configCheck.ts)
+  - `src/lib/featureAgents.ts` (importe src/lib/types.ts)
+  - `src/lib/ghTicket.ts` (importé par src/components/Modals.tsx)
+  - `src/lib/mcpBridge.ts` (importe src/lib/api.ts)
+  - `src/lib/prAi.ts` (importé par src/components/GithubView.tsx)
+  - `src/lib/prompt.ts` (importé par src/components/TicketsView.tsx)
+  - `src/lib/promptsConfig.ts` (importé par src/components/CodeMapView.tsx)
+  - `src/lib/proximity.ts` (importe src/lib/api.ts)
+  - `src/lib/pulseMeetings.ts` (importe src/lib/pulseEngine.ts)
+  - `src/lib/ticketMap.ts` (importé par src/components/Modals.tsx)
+  - `src/main.tsx` (importe src/App.tsx)
+- **À créer** :
+  - `src/components/AgentsRegistryModal.tsx` (absent du graphe)
+- **P4 (Hors périmètre)** : 19 fichiers ignorés",todo,2,,,,2026-12-07,2026-12-07T19:23:08.077Z,,,,,,,,LIGHT,AUTOPILOT,skill-react-ui;skill-ts-strict,,,"{""contextFiles"":[""src/components/Hud.tsx"",""src/components/AgentsRegistryModal.tsx""],""objective"":""Importer AgentsRegistryModal dans src/components/Hud.tsx, ajouter 'agents' au type de stageView, aux conditions de space === 'config' et fullStage, ajouter le bouton onglet 'Agents' à côté de 'Skills PULSE' et rendre <AgentsRegistryModal inline onClose={() => setStageView('ticket')} /> quand stageView === 'agents'."",""constraints"":[""Ne modifier aucun autre espace ou onglet existant dans Hud.tsx."",""Conserver l'accessibilité (role='tab', aria-selected) et le style stage-switch."",""Vérifier que le build complet passe sans erreur.""],""doneCriteria"":""npm run build""}"

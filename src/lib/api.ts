@@ -308,8 +308,33 @@ export const api = {
       prTitle: a.prTitle ?? null,
       prBody: a.prBody ?? null,
     }),
-  runLocalShell: (cwd: string, command: string) =>
-    invoke<{ ok: boolean; code: number; stdout: string; stderr: string }>("run_local_shell", { cwd, command }),
+  runLocalShell: (cwd: string, command: string, workspaceRoot?: string) =>
+    invoke<{ ok: boolean; code: number; stdout: string; stderr: string }>("run_local_shell", {
+      cwd,
+      command,
+      ...(workspaceRoot !== undefined ? { workspaceRoot } : {}),
+    }),
+  runAgentScript: async (options: RunAgentScriptOptions): Promise<LocalShellResult> => {
+    const workspaceRoot = normalizeWorkspacePath(options.workspaceRoot);
+    const cwd = normalizeWorkspacePath(options.cwd);
+    if (!workspaceRoot || !isPathWithinRoot(cwd, workspaceRoot)) {
+      throw new Error(
+        `Confinement workspaceRoot violé : "${options.cwd}" est hors de "${options.workspaceRoot}".`,
+      );
+    }
+    const fullCommand = formatShellCommand(options.command, options.args);
+    const res = await invoke<RawLocalShellResponse>("run_local_shell", {
+      cwd,
+      command: fullCommand,
+      workspaceRoot,
+    });
+    return {
+      ok: res.ok,
+      exitCode: res.exitCode ?? res.code,
+      stdout: res.stdout,
+      stderr: res.stderr,
+    };
+  },
   llamaServerStatus: (port?: number) =>
     invoke<{ running: boolean; listening: boolean; managedPid: number | null; port: number }>("llama_server_status", {
       port: port ?? null,
@@ -394,6 +419,67 @@ export interface ForgejoComment {
   author: string;
   body: string;
   createdAt: string;
+}
+
+export interface LocalShellResult {
+  ok: boolean;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+
+export interface RunAgentScriptOptions {
+  cwd: string;
+  workspaceRoot: string;
+  command: string;
+  args?: string[];
+}
+
+interface RawLocalShellResponse {
+  ok: boolean;
+  code: number;
+  exitCode?: number;
+  stdout: string;
+  stderr: string;
+}
+
+function normalizeWorkspacePath(rawPath: string): string {
+  const cleaned = rawPath.trim().replace(/\\/g, "/");
+  if (!cleaned) return "";
+  const isAbs = cleaned.startsWith("/");
+  const parts: string[] = [];
+  for (const seg of cleaned.split("/")) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") {
+      if (parts.length > 0 && parts[parts.length - 1] !== "..") {
+        parts.pop();
+      } else if (!isAbs) {
+        parts.push("..");
+      }
+    } else {
+      parts.push(seg);
+    }
+  }
+  return isAbs ? `/${parts.join("/")}` : parts.join("/");
+}
+
+function isPathWithinRoot(targetPath: string, rootPath: string): boolean {
+  if (!targetPath || !rootPath) return false;
+  if (targetPath === rootPath) return true;
+  const prefix = rootPath === "/" ? "/" : `${rootPath}/`;
+  return targetPath.startsWith(prefix);
+}
+
+function formatShellCommand(command: string, args?: string[]): string {
+  const base = command.trim();
+  if (!base) {
+    throw new Error("Commande agent-script vide.");
+  }
+  if (!args || args.length === 0) return base;
+  const escapedArgs = args.map((arg) =>
+    /^[A-Za-z0-9_./:=+-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, `'\\''`)}'`,
+  );
+  return `${base} ${escapedArgs.join(" ")}`;
 }
 
 export interface ForgejoPrDetail {
