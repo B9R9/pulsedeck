@@ -3,3 +3,11 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 .DS_Store
+
+# Artefacts d'exécution locaux (logs bruts, carnets de run, compteurs, worktrees)
+.pulsesdeck/logs/
+.pulsesdeck/token-ledger.json
+.pulsesdeck/ai-events.json
+.pulsesdeck/worktrees/
+docs/runs/
+.claude/worktrees/
